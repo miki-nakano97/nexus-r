@@ -1,0 +1,79 @@
+import { z } from 'zod';
+
+export function localFileKey(value: string): string | null {
+  if (!value.startsWith('/api/files?')) return null;
+  try {
+    const url = new URL(value, 'https://nexus.invalid');
+    if (url.pathname !== '/api/files' || url.hash || [...url.searchParams.keys()].length !== 1)
+      return null;
+    return url.searchParams.get('key') || null;
+  } catch { return null; }
+}
+
+export function validImage(value: string) {
+  if (!value) return true;
+  if (localFileKey(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !!url.hostname && !url.username && !url.password;
+  } catch { return false; }
+}
+
+const image = z.string().max(2000).refine(validImage, 'Usa una imagen subida o una URL HTTPS válida.');
+const status = z.enum(['Pendiente', 'En curso', 'Completado']);
+export const entrySchema = z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Identificador de ficha no válido.'),
+  kind: z.enum(['game', 'anime', 'story']),
+  title: z.string().trim().min(1, 'Escribe un título.').max(160, 'El título admite hasta 160 caracteres.'),
+  synopsis: z.string().max(12000).default(''),
+  cover: image.default(''),
+  status: status.default('Pendiente'),
+  platform: z.enum(['Steam', 'PlayStation', '']).default(''),
+  hours: z.number().finite().min(0).max(1e7).default(0),
+  rating: z.number().finite().min(0).max(10).default(0),
+  genre: z.string().trim().max(100).default(''),
+  seasons: z.array(z.object({
+    name: z.string().trim().min(1, 'Escribe el nombre de la temporada.').max(100),
+    watched: z.number().int().min(0).max(10000),
+    total: z.number().int().min(1).max(10000),
+    status,
+  }).refine(s => s.watched <= s.total, 'Los episodios vistos no pueden superar el total.')).max(100).default([]),
+  characters: z.array(z.object({
+    role: z.enum(['character','antagonist']).optional(),
+    name: z.string().trim().min(1, 'Escribe el nombre del personaje.').max(100),
+    description: z.string().max(3000),
+    image,
+    transformations: z.array(z.object({
+      name: z.string().trim().min(1, 'Escribe el nombre de la transformación.').max(100),
+      description: z.string().max(3000).default(''),
+      image: image.default(''),
+      abilities: z.string().max(3000).default(''),
+      trigger: z.string().max(1500).default(''),
+    })).max(30).optional(),
+  })).max(100).default([]),
+  pdf: z.string().max(2000).refine(s => !s || !!localFileKey(s), 'Selecciona un PDF subido.').default(''),
+  appid: z.number().int().positive().optional(),
+  achievements: z.object({
+    steamId: z.string(), state: z.enum(['verified','unavailable']),
+    unlocked: z.number().int().nonnegative(), total: z.number().int().nonnegative(),
+    reason: z.string().max(160).optional(), source: z.enum(['stats','store','community']).optional(),
+    checkedAt: z.string(), nextCheckAt: z.string(), hours: z.number(),
+  }).nullable().optional(),
+}).superRefine((entry, ctx) => {
+  if (entry.kind === 'game' && !entry.platform)
+    ctx.addIssue({ code: 'custom', path: ['platform'], message: 'Selecciona Steam o PlayStation.' });
+});
+export type Entry = z.infer<typeof entrySchema>;
+export function isPerfect(entry: Entry) {
+  const a=entry.achievements;
+  return entry.kind==='game' && entry.platform==='Steam' && a?.state==='verified' && a.total>0 && a.unlocked===a.total;
+}
+export function effectiveStatus(entry: Entry) {return isPerfect(entry)?'Completado':entry.status;}
+export function achievementLabel(entry: Entry) {
+  const a=entry.achievements;
+  if(!a)return 'Logros pendientes de sincronizar';
+  if(a.state!=='verified')return (a.reason||'Logros no disponibles')+' · se reintentará';
+  if(!a.total)return a.source==='store'?'Sin logros anunciados en Steam':'Sin logros · no cuenta como 100 %';
+  return a.unlocked+' / '+a.total+' logros · '+Math.floor(a.unlocked/a.total*100)+' %';
+}
+

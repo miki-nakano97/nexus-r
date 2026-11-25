@@ -1,0 +1,17 @@
+CREATE TABLE IF NOT EXISTS anime_library (
+ user TEXT NOT NULL, id TEXT NOT NULL, media TEXT NOT NULL, personal TEXT NOT NULL,
+ revision INTEGER NOT NULL DEFAULT 1, added TEXT NOT NULL, updated TEXT NOT NULL,
+ PRIMARY KEY(user,id)
+);
+CREATE TABLE IF NOT EXISTS anime_settings (user TEXT PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS anime_shelves (user TEXT NOT NULL,id TEXT NOT NULL,kind TEXT NOT NULL,title TEXT NOT NULL,description TEXT NOT NULL,PRIMARY KEY(user,id));
+CREATE TABLE IF NOT EXISTS anime_shelf_items (
+ user TEXT NOT NULL,shelf TEXT NOT NULL,position INTEGER NOT NULL,data TEXT NOT NULL,
+ PRIMARY KEY(user,shelf,position),
+ FOREIGN KEY(user,shelf) REFERENCES anime_shelves(user,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS anime_characters (user TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(user,id));
+CREATE TABLE IF NOT EXISTS anime_activity (user TEXT NOT NULL,id TEXT NOT NULL,title TEXT NOT NULL,date TEXT NOT NULL,delta INTEGER NOT NULL,status TEXT NOT NULL,PRIMARY KEY(user,id));
+CREATE INDEX IF NOT EXISTS anime_activity_date ON anime_activity(user,date);
+CREATE TABLE IF NOT EXISTS anime_migrations (user TEXT PRIMARY KEY, imported TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS anime_series (user TEXT NOT NULL,id TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(user,id));
