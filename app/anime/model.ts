@@ -24,7 +24,8 @@ export const personalSchema=z.object({
  group:z.string().trim().max(160).default(''),
  seriesId:z.string().max(100).default(''),seasonOrder:z.number().int().min(0).max(10000).default(0),
  seasonKind:z.enum(['season','movie','special']).default('season'),
- aspects:z.record(z.enum(['Historia','Personajes','Animación','Música','Emoción','Disfrute']),z.number().min(0).max(10).multipleOf(.5)).default({}),
+ // Zod 4: an enum-keyed z.record requires every key; ratings by aspect are optional.
+ aspects:z.partialRecord(z.enum(['Historia','Personajes','Animación','Música','Emoción','Disfrute']),z.number().min(0).max(10).multipleOf(.5)).default({}),
 }).superRefine((p,c)=>{if(p.started&&p.finished&&p.finished<p.started)c.addIssue({code:'custom',message:'La fecha final no puede preceder a la inicial.'});});
 export function completedProgress(media:{episodes:number|null},personal:z.infer<typeof personalSchema>){
  return personal.status==='Completado'&&media.episodes!==null?{...personal,watched:media.episodes}:personal;

@@ -35,7 +35,7 @@ async function storeConfirmsNoAchievements(appid:number){
   steam_appid:z.literal(appid),name:z.string().min(1),
   categories:z.array(z.object({id:z.number().int()})).default([]),
   achievements:z.object({total:z.number().int().nonnegative()}).optional(),
- })}).safeParse(z.record(z.unknown()).safeParse(raw).data?.[String(appid)]);
+ })}).safeParse(z.record(z.string(),z.unknown()).safeParse(raw).data?.[String(appid)]);
  return item.success&&!item.data.data.categories.some(c=>c.id===22)&&(!item.data.data.achievements||item.data.data.achievements.total===0);
 }
 async function communityAchievements(steamId:string,appid:number,names:string[]){

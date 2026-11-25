@@ -2,7 +2,7 @@
 
 Portfolio privado de Miki: Gaming (Steam + PlayStation manual), Anime (Kitsu) e Historias (PDF + personajes). Estética negra y roja, textos de la interfaz en español.
 
-Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Miniflare), D1 (`env.DB`), R2 (`env.BUCKET`), autenticación de ChatGPT Sites (cabeceras `oai-authenticated-*`; en local, simulador con la identidad `seedy@sites.test`). Validación con Zod. Sin Tailwind en las pantallas propias: CSS a mano.
+Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado en local (Miniflare), D1 (`env.DB`), R2 (`env.BUCKET`), autenticación de ChatGPT Sites (cabeceras `oai-authenticated-*`; en local, simulador con la identidad `seedy@sites.test`). Validación con Zod 4: un `z.record` con claves de un enum exige todas las claves, así que los registros parciales usan `z.partialRecord`, y `z.record` siempre lleva el tipo de la clave. Sin Tailwind en las pantallas propias: CSS a mano.
 
 ## Datos reales: no tocar
 - `.wrangler/state/` contiene la base de datos y los archivos reales del usuario (≈600 juegos de Steam, biblioteca de anime, historias). Nunca borrarla, recrearla ni ejecutar SQL destructivo contra ella.
@@ -22,7 +22,10 @@ Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Minifla
 - `npm run build`
 - Sin servidor: `npm run test:regression` (65), `test:gaming` (15), `test:anime` (32), `test:stories` (5).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
-- Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona. `npm audit --omit=dev` deja un aviso alto en zod 3, que solo se corrige con zod 4 (cambio mayor). Las entradas ya llegan con tamaño limitado por `readJson`. Vinext sigue en 1.0.0-beta.5: pasar a 1.x estable es otro cambio mayor pendiente.
+- Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
+- El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
+- Vinext 1.x ya no acepta `--hostname`: el lanzador usa `--host 127.0.0.1`.
+- Para cambiar esquemas o dependencias, repetir esa comparación con los datos exportados desde `/api/entries` y `/api/anime/library`.
 
 ## Mapa del código
 - `app/nexus.tsx`: Archivo y Gaming (componente cliente único; Anime e Historias redirigen a sus rutas).
