@@ -2,7 +2,7 @@
 Fecha: 20 de octubre de 2026.
 
 ## Cambios
-- Dos intentos ante errores transitorios de red o respuestas 5xx, con tiempos de espera acotados. Los errores 429 detienen las consultas alternativas de ese juego.
+- Dos intentos ante errores transitorios de red o respuestas 5xx, con tiempos de espera acotados. Los errores 429 detienen las consultas alternativas de ese juego. Desde el 25/11/2026 también pausan la cola sin degradar la ficha (ver LOGROS-STEAM.md).
 - Si el catálogo no contiene estadísticas, se contrasta con la ficha completa de la tienda del mismo AppID. Cuando no anuncia logros, se registra cero con origen «store» y la etiqueta «Sin logros anunciados en Steam». Es una conclusión basada en ambas respuestas, no un porcentaje obtenido del jugador.
 - Se rechazan fichas de tienda redirigidas a otro AppID, respuestas fallidas y fichas que anuncien logros.
 - Si GetPlayerAchievements falla, se consulta GetUserStatsForGame, validando la identidad y la lista de desbloqueados contra el catálogo.

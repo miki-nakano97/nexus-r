@@ -82,7 +82,7 @@ Se ha integrado la API pública de Kitsu, sin scraping ni credenciales nuevas:
 - Repositorio oficial: https://github.com/hummingbird-me/api-docs
 - API: https://kitsu.io/api/edge/
 
-El proveedor usa identificadores `kitsu-ID`, normaliza metadatos, consulta solo páginas solicitadas y almacena respuestas completadas en una caché acotada de 80 consultas durante 15 minutos. Las peticiones nuevas se separan por un mínimo de 650 ms por instancia; un 429 respeta `Retry-After` con pausa acotada. No se comparten promesas de red pendientes entre solicitudes de Workers.
+El proveedor usa identificadores `kitsu-ID`, normaliza metadatos, consulta solo páginas solicitadas y almacena respuestas completadas en una caché acotada de 80 consultas durante 15 minutos. Las peticiones nuevas se separan por un mínimo de 650 ms por instancia: desde el 25/11/2026 una petición cercana espera su turno (hasta 2,5 s) en vez de fallar. Un 429 respeta `Retry-After` con pausa acotada. No se comparten promesas de red pendientes entre solicitudes de Workers.
 
 No se rellenan episodios, puntuaciones o fechas con datos ficticios. Para las horas estimadas se emplean 24 minutos por episodio cuando falta la duración, indicándolo en pantalla. Las revisualizaciones no suman horas automáticamente. Las sinopsis se conservan en el idioma proporcionado por Kitsu.
 

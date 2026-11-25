@@ -20,8 +20,9 @@ Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Minifla
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (64), `test:gaming` (14), `test:anime` (31), `test:stories` (5).
-- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`.
+- Sin servidor: `npm run test:regression` (65), `test:gaming` (15), `test:anime` (32), `test:stories` (5).
+- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
+- Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona. `npm audit --omit=dev` deja un aviso alto en zod 3, que solo se corrige con zod 4 (cambio mayor). Las entradas ya llegan con tamaño limitado por `readJson`. Vinext sigue en 1.0.0-beta.5: pasar a 1.x estable es otro cambio mayor pendiente.
 
 ## Mapa del código
 - `app/nexus.tsx`: Archivo y Gaming (componente cliente único; Anime e Historias redirigen a sus rutas).
@@ -45,5 +46,6 @@ Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Minifla
   - la sincronización de Steam solo cambia `updated` si cambian el título, las horas o el appid;
   - al cambiar de sección se vuelve arriba;
   - los títulos se recortan a 3 líneas y "Últimos registros" muestra solo filas completas.
+- Límites externos: un 429 de Steam pausa la cola de logros por usuario (Retry-After o 120 s, entre 1 y 300 s) sin tocar la ficha, que conserva su resultado anterior. Kitsu espera su turno de 650 ms y solo responde 429 si la espera supera 2,5 s.
 - Git local (sin remoto) desde el 25/11/2026. Hacer commit de cada cambio.
 - Documentación por área: `STEAM-CONEXION.md`, `LOGROS-STEAM.md`, `REVISION-LOGROS.md`, `GAMING-*.md`, `CARGA-AUTOMATICA.md`, `ANIME-PORTFOLIO.md`, `HISTORIAS.md`, `REVISION-NEXUS-R.md`.

@@ -15,8 +15,15 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
 - La edición de historias modifica la ficha, no el texto del PDF.
 
 ## Estado de revisión
-Consulta REVISION-NEXUS-R.md para las correcciones, 53 comprobaciones superadas, resultados de dependencias y limitaciones.
-El arranque local y los datos funcionan. La revisión visual en navegador no pudo ejecutarse por la política de acceso.
+Consulta REVISION-NEXUS-R.md para la revisión de octubre.
+El 25 de noviembre de 2026 se revisó la web en el navegador (escritorio y móvil), se creó un repositorio git local y se corrigieron:
+- el lector de PDF;
+- la revisión de logros al abrir;
+- los límites de Steam y Kitsu;
+- detalles de interfaz.
+
+También se actualizaron Next, Vite, undici y fast-uri. El estado, las reglas y cómo probar están en CLAUDE.md.
+Hay copias de seguridad de los datos en `C:\Users\jvila\Documents\NEXUS-copias\`.
 La sincronización automática con PSNProfiles sigue pendiente.
 La web no está publicada. El ID de Sites existente es appgprj_6ad53878ba7081919a3b2315ad0f6508; no recrearlo.
 
