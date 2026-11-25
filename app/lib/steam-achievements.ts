@@ -4,13 +4,16 @@ import {entrySchema, type Entry} from './model';
 const statsSchema=z.object({playerstats:z.object({success:z.literal(true),steamID:z.string().optional(),achievements:z.array(z.object({apiname:z.string().min(1),achieved:z.union([z.literal(0),z.literal(1)])})).max(20000)})});
 const schemaSchema=z.object({game:z.object({availableGameStats:z.object({achievements:z.array(z.object({name:z.string().min(1)})).max(20000).optional()})})});
 class SteamReadError extends Error{
- constructor(public status:number){super(status===403?'Steam restringe estos datos':status===429?'Límite temporal de Steam':'Steam no responde');}
+ constructor(public status:number,public retryAfter?:number){super(status===403?'Steam restringe estos datos':status===429?'Límite temporal de Steam':'Steam no responde');}
 }
+const retryAfter=(r:Response)=>Number(r.headers.get('Retry-After'))||undefined;
+// Per-user pause after a 429. Only plain timestamps are shared between requests.
+const limitedUntil=new Map<string,number>();
 async function readUrl(url:URL){
  for(let attempt=0;attempt<2;attempt++){
   try{
    const r=await fetch(url,{signal:AbortSignal.timeout(5000)});
-   if(!r.ok)throw new SteamReadError(r.status);
+   if(!r.ok)throw new SteamReadError(r.status,retryAfter(r));
    return await r.json();
   }catch(error){
    if(error instanceof SteamReadError && error.status<500)throw error;
@@ -38,6 +41,7 @@ async function storeConfirmsNoAchievements(appid:number){
 async function communityAchievements(steamId:string,appid:number,names:string[]){
  const url=new URL('https://steamcommunity.com/profiles/'+steamId+'/stats/'+appid+'/?xml=1');
  const r=await fetch(url,{signal:AbortSignal.timeout(5000)});
+ if(r.status===429)throw new SteamReadError(429,retryAfter(r));
  if(!r.ok)throw new Error('Steam Community no disponible');
  const xml=await r.text();
  if(xml.length>8*1024*1024||!xml.trimEnd().endsWith('</playerstats>')||!xml.includes('<privacyState>public</privacyState>')||!xml.includes('<steamID64>'+steamId+'</steamID64>')||!xml.includes('https://steamcommunity.com/app/'+appid+']]></gameLink>'))throw new Error('Steam no proporciona los logros del jugador');
@@ -87,8 +91,11 @@ export async function syncAchievements(user:string,key:string,steamId:string,for
  const games=rows.results.map(r=>entrySchema.safeParse(JSON.parse(r.data))).filter(r=>r.success).map(r=>r.data!);
  const due=games.filter(e=>e.platform==='Steam'&&e.appid&&(!e.achievements||e.achievements.steamId!==steamId||Date.parse(e.achievements.nextCheckAt)<=Date.now()||(e.achievements.state==='verified'&&e.achievements.hours!==e.hours)));
  due.sort((a,b)=>Date.parse(a.achievements?.checkedAt||'1970-01-01')-Date.parse(b.achievements?.checkedAt||'1970-01-01'));
- const batch=due.slice(0,8);let verified=0,unavailable=0;
+ const batch=due.slice(0,8);let verified=0,unavailable=0,limited=0;
+ const pausedUntil=limitedUntil.get(user)||0;
+ if(pausedUntil>Date.now())return {checked:0,remaining:due.length,verified,unavailable,rateLimitedUntil:new Date(pausedUntil).toISOString()};
  async function check(e:Entry){
+  if(limited)return;
   const old=e.achievements?.steamId===steamId?e.achievements:null;
   const now=new Date().toISOString();
   let result:NonNullable<Entry['achievements']>={steamId,state:'unavailable',unlocked:old?.unlocked||0,total:old?.total||0,checkedAt:now,nextCheckAt:new Date(Date.now()+30*60*1000).toISOString(),hours:e.hours};
@@ -96,13 +103,21 @@ export async function syncAchievements(user:string,key:string,steamId:string,for
    const verifiedResult=await checkAchievements(key,steamId,e.appid!);
    result={...result,...verifiedResult,state:'verified',nextCheckAt:new Date(Date.now()+6*60*60*1000).toISOString()};
    verified++;
-  }catch(error){result.reason=error instanceof Error&&error.name==='Error'?error.message.slice(0,160):'No se ha podido verificar';unavailable++;}
+  }catch(error){
+   // A rate limit says nothing about this game: keep its previous result and pause the queue instead.
+   if(error instanceof SteamReadError&&error.status===429){
+    limited=Math.max(limited,Date.now()+Math.min(300,Math.max(1,error.retryAfter??120))*1000);
+    limitedUntil.set(user,limited);return;
+   }
+   result.reason=error instanceof Error&&error.name==='Error'?error.message.slice(0,160):'No se ha podido verificar';unavailable++;
+  }
   // Only merge the server-owned field; preserve notes and avoid restoring a deleted game.
   await env.DB!.prepare("UPDATE records SET data=json_set(data,'$.achievements',json(?)) WHERE user=? AND id=? AND kind='game' AND json_extract(data,'$.platform')='Steam' AND json_extract(data,'$.appid')=? AND EXISTS (SELECT 1 FROM steam_connections WHERE user=? AND steam_id=?)")
    .bind(JSON.stringify(result),user,e.id,e.appid!,user,steamId).run();
  }
  for(let i=0;i<batch.length;i+=4)await Promise.all(batch.slice(i,i+4).map(check));
- return {checked:batch.length,remaining:Math.max(0,due.length-batch.length),verified,unavailable};
+ const checked=verified+unavailable;
+ return {checked,remaining:Math.max(0,due.length-checked),verified,unavailable,...(limited?{rateLimitedUntil:new Date(limited).toISOString()}:{})};
 }
 
 

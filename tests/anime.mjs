@@ -51,7 +51,16 @@ await test('provider normalization retains IDs and unknown data rather than gues
 await test('cache uses completed data and repeated query avoids extra upstream request',async()=>{
  let n=0;globalThis.fetch=async()=>{n++;return Response.json({data:[],links:{}});};
  const p=new URLSearchParams({q:'test',page:'1'});await provider.catalog(p);await provider.catalog(p);assert.equal(n,1);
- await assert.rejects(()=>provider.catalog(new URLSearchParams({q:'different'})),e=>e.status===429);
+ const started=Date.now();await provider.catalog(new URLSearchParams({q:'different'}));
+ assert.equal(n,2);assert.ok(Date.now()-started>=550,'a close second query waits for its slot instead of failing');
+});
+await test('catalog bursts wait a little and only fail when the queue gets long',async()=>{
+ let n=0;globalThis.fetch=async()=>{n++;return Response.json({data:[],links:{}});};
+ const results=await Promise.allSettled(Array.from({length:6},(_,i)=>provider.catalog(new URLSearchParams({q:'burst-'+i}))));
+ const rejected=results.filter(r=>r.status==='rejected');
+ assert.ok(results.filter(r=>r.status==='fulfilled').length>=3);assert.ok(rejected.length>=1);
+ assert.ok(rejected.every(r=>r.reason.status===429));assert.equal(n,results.length-rejected.length);
+ await new Promise(resolve=>setTimeout(resolve,3200));
 });
 await test('React views render real values and escape notes and titles',async()=>{const {default:Dashboard}=await mod('dashboard');const a=await load();a.prefs.name='<script>';const html=renderToStaticMarkup(createElement(Dashboard,{archive:a,open(){},navigate(){}}));assert.ok(html.includes('&lt;script&gt;'));assert.ok(html.includes('EPISODIOS VISTOS'));assert.ok(!html.includes('<script>'));});
 await test('saved anime opens in reading mode without an edit form',async()=>{const {default:Details}=await mod('details');const a=await load();const html=renderToStaticMarkup(createElement(Details,{media:a.library[0].media,archive:a,save(){},remove(){},back(){},open(){},favoriteCharacter(){}}));assert.ok(html.includes('Mi seguimiento'));assert.ok(html.includes('Modo vista'));assert.ok(html.includes('Editar ficha'));assert.ok(!html.includes('<form'));assert.ok(!html.includes('<textarea'));});

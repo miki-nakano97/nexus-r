@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {Plus,Search} from 'lucide-react';
-import {states,groups,groupSummary,seriesSummary,title,type Archive,type Media,type LibraryItem} from '../model';
+import {states,groups,seriesSummary,title,type Archive,type Media,type LibraryItem} from '../model';
 import {PosterCard,Empty,Head} from './common';
 import GroupEditor from './group-editor';
 

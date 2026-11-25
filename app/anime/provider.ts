@@ -6,9 +6,15 @@ const cache=new Map<string,{expires:number;value:Payload}>();
 let nextAllowed=0;
 export async function kitsu(path:string):Promise<Payload>{
  const cached=cache.get(path);if(cached&&cached.expires>Date.now())return cached.value;
- if(Date.now()<nextAllowed)throw new HttpError(429,'El catálogo necesita una pausa. Espera unos segundos y vuelve a intentarlo.');
- // Reserve synchronously; never share pending fetch promises between Worker requests.
- nextAllowed=Date.now()+650;
+ // Reserve the next 650 ms slot synchronously and wait for it (never share pending fetch promises between Worker requests).
+ // Only fail when the wait would be long: a burst of requests or a Retry-After from Kitsu.
+ const now=Date.now(),slot=Math.max(now,nextAllowed);
+ if(slot-now>2500)throw new HttpError(429,'El catálogo necesita una pausa. Espera unos segundos y vuelve a intentarlo.');
+ nextAllowed=slot+650;
+ if(slot>now){
+  await new Promise(resolve=>setTimeout(resolve,slot-now));
+  const ready=cache.get(path);if(ready&&ready.expires>Date.now())return ready.value;
+ }
  let response:Response;
  try{response=await fetch('https://kitsu.io/api/edge/'+path,{headers:{Accept:'application/vnd.api+json'},signal:AbortSignal.timeout(12000)});}
  catch{throw new HttpError(503,'Kitsu no responde. Tu biblioteca guardada sigue disponible.');}

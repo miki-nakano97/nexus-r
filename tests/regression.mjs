@@ -127,7 +127,25 @@ const communityXml=(names=['a','b'],identity='76561199213316247')=>'<playerstats
 const mockCommunity=(xml,names=['A','B'])=>{globalThis.fetch=async url=>{const u=new URL(url);return u.hostname==='steamcommunity.com'?new Response(xml):Response.json(u.pathname.includes('GetSchemaForGame')?{game:{availableGameStats:{achievements:names.map(name=>({name}))}}}:{playerstats:{success:false}});};};
 test('community fallback matches case-insensitive IDs and verifies exact catalogue',async()=>{mockCommunity(communityXml());await steam.POST(achievementReq(true));const a=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(a.state,'verified');assert.equal(a.source,'community');assert.equal(a.unlocked,1);assert.equal(a.total,2);});
 test('community fallback rejects another account, missing rows, truncation and ambiguous IDs',async()=>{for(const [xml,names]of [[communityXml(['a','b'],'other'),['A','B']],[communityXml(['a']),['A','B']],[communityXml().slice(0,-14),['A','B']],[communityXml(['a','a']),['A','a']]]){mockCommunity(xml,names);await steam.POST(achievementReq(true));assert.equal((await list()).find(x=>x.id==='steam-123').achievements.state,'unavailable');}});
-test('429 stops fallback calls rather than bypassing Steam rate limits',async()=>{let calls=0;globalThis.fetch=async()=>{calls++;return new Response('',{status:429});};await steam.POST(achievementReq(true));assert.equal(calls,1);assert.equal((await list()).find(x=>x.id==='steam-123').achievements.state,'unavailable');});
+test('429 pauses the queue, keeps previous results and resumes after Retry-After',async()=>{
+ mockAchievements();await steam.POST(achievementReq(true));
+ const before=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(before.state,'verified');
+ let calls=0;globalThis.fetch=async()=>{calls++;return new Response('',{status:429,headers:{'Retry-After':'1'}});};
+ const limited=await (await steam.POST(achievementReq(true))).json();
+ assert.equal(calls,1,'no fallback calls after a 429');assert.equal(limited.checked,0);assert.ok(limited.rateLimitedUntil);assert.ok(limited.remaining>=1);
+ const kept=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(kept.state,'verified');assert.equal(kept.unlocked,before.unlocked);assert.equal(kept.checkedAt,before.checkedAt);
+ globalThis.fetch=async()=>{throw new Error('must not call Steam during the pause');};
+ const paused=await (await steam.POST(achievementReq())).json();assert.equal(paused.checked,0);assert.ok(paused.rateLimitedUntil);
+ await new Promise(resolve=>setTimeout(resolve,1100));
+ mockAchievements();const resumed=await (await steam.POST(achievementReq())).json();assert.equal(resumed.checked,1);assert.equal(resumed.rateLimitedUntil,undefined);
+});
+test('a 429 in Steam Community fallback also pauses instead of marking the game unavailable',async()=>{
+ const before=(await list()).find(x=>x.id==='steam-123').achievements;
+ globalThis.fetch=async url=>{const u=new URL(url);if(u.hostname==='steamcommunity.com')return new Response('',{status:429,headers:{'Retry-After':'1'}});if(u.pathname.includes('GetSchemaForGame'))return Response.json({game:{availableGameStats:{achievements:[{name:'A'}]}}});return new Response('',{status:403});};
+ const r=await (await steam.POST(achievementReq(true))).json();assert.ok(r.rateLimitedUntil);assert.equal(r.unavailable,0);
+ assert.equal((await list()).find(x=>x.id==='steam-123').achievements.state,before.state);
+ await new Promise(resolve=>setTimeout(resolve,1100));
+});
 test('forget connection removes key but preserves games',async()=>{const before=(await list()).length;assert.equal((await steam.DELETE(req('/api/steam','DELETE'))).status,200);assert.equal((await list()).length,before);assert.equal((await (await steam.GET(req('/api/steam'))).json()).configured,false);assert.equal((await steam.POST(req('/api/steam','POST',{}))).status,428);});
 test('art endpoint requires identity and validates IDs',async()=>{globalThis.testUser=null;assert.equal((await art.GET(req('/api/steam-art?appid=123'))).status,401);globalThis.testUser='test-miki';assert.equal((await art.GET(req('/api/steam-art?appid=bad'))).status,400);});
 test('art serves same-origin image bytes without redirect and caches downloads',async()=>{let count=0;const url='https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/123/hash/header.jpg';const bytes=new Uint8Array([255,216,255,224,1,2,3,255,217]);globalThis.fetch=async target=>{count++;return String(target)===url?new Response(bytes,{headers:{'Content-Type':'image/jpeg'}}):Response.json({'123':{success:true,data:{header_image:url}}});};for(let i=0;i<2;i++){const response=await art.GET(req('/api/steam-art?appid=123'));assert.equal(response.status,200);assert.equal(response.headers.get('location'),null);assert.equal(response.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await response.arrayBuffer()),bytes);}assert.equal(count,2);});

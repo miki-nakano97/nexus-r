@@ -48,6 +48,11 @@ await test('manual scan propagates failures and rejects stalled or malformed bat
  await assert.rejects(()=>scanLibrary(async()=>({checked:0,remaining:1,unavailable:0}),async()=>{},true),/avanzar/);
  await assert.rejects(()=>scanLibrary(async()=>({checked:undefined,remaining:0,unavailable:0}),async()=>{},true),/incompleta/);
 });
+await test('manual scan stops calmly when Steam asks for a pause',async()=>{
+ let calls=0;const until='2030-01-01T00:00:00.000Z';
+ const result=await scanLibrary(async()=>++calls===1?{checked:8,remaining:20,unavailable:1}:{checked:0,remaining:20,unavailable:0,rateLimitedUntil:until},async()=>{},true,async()=>{});
+ assert.equal(calls,2);assert.equal(result.rateLimitedUntil,until);assert.equal(result.checked,8);assert.equal(result.remaining,20);
+});
 await test('dashboard renders real tables, categories and remaining achievements',()=>{
  const html=renderToStaticMarkup(createElement(Dashboard,{entries:[game('Near',12,9,10),game('Perfect',20,10,10)],onOpen:()=>{},onFilter:()=>{},filter:'Todos'}));
  assert.equal((html.match(/<table>/g)||[]).length,2);
