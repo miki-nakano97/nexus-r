@@ -1,7 +1,9 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import type {PDFDocumentProxy,RenderTask} from 'pdfjs-dist';
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+// Served from public/ so the dev server does not inject its browser client into the worker.
+// Keep it identical to node_modules/pdfjs-dist/build/pdf.worker.min.mjs (checked by tests/stories.mjs).
+const workerUrl='/pdfjs/pdf.worker.min.mjs';
 export default function Reader({url,title}:{url:string;title:string}){
  const [doc,setDoc]=useState<PDFDocumentProxy|null>(null),[page,setPage]=useState(1),[mode,setMode]=useState<'page'|'text'>('page'),[text,setText]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true),[font,setFont]=useState(20),[theme,setTheme]=useState('paper');
  const canvas=useRef<HTMLCanvasElement>(null),container=useRef<HTMLDivElement>(null),[width,setWidth]=useState(750);

@@ -20,7 +20,7 @@ Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Minifla
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (63), `test:gaming`, `test:anime`, `test:stories`.
+- Sin servidor: `npm run test:regression` (64), `test:gaming` (14), `test:anime` (31), `test:stories` (5).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`.
 
 ## Mapa del código
@@ -39,5 +39,11 @@ Stack: Next 16 sobre Vinext/Vite 8, Cloudflare Workers emulado en local (Minifla
 - No compartir promesas de red pendientes entre peticiones del Worker; solo valores ya resueltos.
 - No publicar el sitio. Está registrado como privado (`appgprj_6ad53878ba7081919a3b2315ad0f6508`, en `.openai/hosting.json`; no recrearlo) y nunca se ha desplegado. Publicar exigiría migrar los datos locales y configurar `NEXUS_SECRET` como secreto.
 - Pendiente conocido: sin sincronización PSN, sin perfil público, las subidas huérfanas no se limpian solas.
-- Revisión visual (25/11/2026, navegador integrado, escritorio y móvil): Archivo, Gaming, Anime e Historias funcionan. Fallos vistos: (1) el worker de PDF.js pasa por Vite en desarrollo, recibe `/@vite/client` y falla ("window is not defined", superposición roja); PDF.js cae a "fake worker" en el hilo principal. (2) Cada carga de página relanza la revisión completa de logros con `force`, que invalida la caché de 6 h (≈610 juegos contra Steam y avisos de límite 429). (3) Cambiar de sección no vuelve arriba. (4) "Últimos registros" lo acaparan los juegos de Steam porque cada sincronización actualiza `updated` de todos. (5) Los títulos largos no se recortan en las tarjetas.
+- Revisión visual (25/11/2026, navegador integrado, escritorio y móvil): Archivo, Gaming, Anime e Historias funcionan. Se corrigieron cinco fallos:
+  - el worker de PDF.js se sirve desde `public/pdfjs/pdf.worker.min.mjs`, porque si pasa por Vite recibe `/@vite/client` y falla; debe coincidir con `node_modules`, lo comprueba `tests/stories.mjs`;
+  - la apertura recorre solo la cola pendiente, sin `force`, y únicamente «Sincronizar ahora» fuerza la revisión completa;
+  - la sincronización de Steam solo cambia `updated` si cambian el título, las horas o el appid;
+  - al cambiar de sección se vuelve arriba;
+  - los títulos se recortan a 3 líneas y "Últimos registros" muestra solo filas completas.
+- Git local (sin remoto) desde el 25/11/2026. Hacer commit de cada cambio.
 - Documentación por área: `STEAM-CONEXION.md`, `LOGROS-STEAM.md`, `REVISION-LOGROS.md`, `GAMING-*.md`, `CARGA-AUTOMATICA.md`, `ANIME-PORTFOLIO.md`, `HISTORIAS.md`, `REVISION-NEXUS-R.md`.
