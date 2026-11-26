@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -183,5 +183,68 @@ await test('showcase and game page render real data, accessible meters and escap
  const d=renderToStaticMarkup(createElement(GameDetail,{entry:games[1],events:[ev('steam-2',0,1.5),ev('steam-2',1,2,'achievements',{total:5})],busy:false,edit(){},remove(){}}));
  assert.ok(d.includes('id="detail-title"'));assert.ok(d.includes('role="meter"'));assert.ok(d.includes('aria-valuenow="5"'));assert.ok(d.includes('variant=hero'));assert.ok(d.includes('Horas por semana'));assert.ok(d.includes('VER EN STEAM'));
  const ps=renderToStaticMarkup(createElement(GameDetail,{entry:games[3],events:[],busy:false,edit(){},remove(){}}));assert.ok(ps.includes('sin verificación de trofeos'));assert.ok(!ps.includes('VER EN STEAM'));assert.ok(ps.includes('Todavía no hay cambios registrados'));
+});
+
+// ---- Play layer: badges, roulette, cinema, ambient colour and the Konami code ----
+const {badges,nextBadge,longestStreak,bestWeek,tierNames}=await mod('badges');
+const {BadgeGrid,BadgeTeaser}=await mod('badges-view');
+const {roulettePool,spinSequence,spinDelays}=await mod('roulette');
+const {default:BacklogRoulette}=await mod('roulette-view');
+const {default:Cinema}=await mod('cinema');
+const {vividColor,sequenceDetector,KONAMI}=await mod('ambient');
+await test('badge tiers, progress and thresholds come from real numbers',()=>{
+ const list=badges(games,anime,{games:[ev('steam-1',0,6),ev('steam-1',1,6),ev('steam-1',2,1),ev('steam-1',9,2)],stories:[]});
+ const by=Object.fromEntries(list.map(b=>[b.id,b]));
+ assert.equal(list.length,9);
+ assert.equal(by.completist.value,2);assert.equal(by.completist.tier,-1);assert.equal(by.completist.tierName,null);assert.equal(by.completist.next,5);assert.equal(by.completist.progress,0.4);
+ assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Bronce');assert.equal(by.veteran.next,500);
+ assert.equal(by.marathon.value,13,'Mon 23 Nov week: 6 + 6 + 1');assert.equal(by.streak.value,3);assert.equal(by.streak.tierName,'Bronce');
+ assert.equal(by.otaku.value,77);assert.equal(by.creator.value,2);assert.equal(by.metamorphosis.value,0);
+ assert.equal(by.collector.tier,-1);
+ const top=badges(Array.from({length:1200},(_,i)=>({id:'g'+i,kind:'game',title:'G'+i,platform:'PlayStation',hours:0,characters:[]})),null,null).find(b=>b.id==='collector');
+ assert.equal(top.tierName,'Leyenda');assert.equal(top.next,null);assert.equal(top.progress,1);assert.equal(tierNames.length,5);
+});
+await test('streak and best week read the history correctly',()=>{
+ assert.equal(longestStreak([ev('a',0,1),ev('a',1,1),ev('b',1,2),ev('a',2,1),ev('a',5,1),ev('a',6,1)]),3);
+ assert.equal(longestStreak([ev('a',0,1,'achievements')]),0,'achievements alone are not play days');
+ assert.equal(longestStreak([]),0);assert.equal(bestWeek([]),0);
+ assert.equal(bestWeek([ev('a',0,2),ev('a',1,3),ev('a',8,10)]),10);
+});
+await test('next badge is the closest one to its next tier',()=>{
+ const list=badges(games,anime,null);const next=nextBadge(list);
+ assert.ok(next&&next.next!==null);assert.ok(list.filter(b=>b.next!==null&&b.value>0).every(b=>b.progress<=next.progress));
+ assert.equal(nextBadge([]),null);
+});
+await test('roulette pools, reels without consecutive repeats and an easing that slows down',()=>{
+ const lib=[...games,{id:'steam-9',kind:'game',title:'Nuevo',platform:'Steam',appid:9,hours:0,status:'Pendiente',characters:[]}];
+ assert.deepEqual(roulettePool(lib,'fresh').map(e=>e.id),['steam-9']);
+ assert.deepEqual(roulettePool(lib,'close').map(e=>e.id),['steam-2'],'started, verified, not complete');
+ assert.equal(roulettePool(lib,'any').length,5);
+ let seed=0.42;const rng=()=>(seed=(seed*9301+0.49297)%1);
+ const reel=spinSequence(['a','b','c'],40,rng);assert.equal(reel.length,40);assert.ok(reel.every((x,i)=>i===0||x!==reel[i-1]));
+ assert.deepEqual(spinSequence(['solo'],5,rng),['solo','solo','solo','solo','solo']);assert.deepEqual(spinSequence([],5),[]);
+ const d=spinDelays(22);assert.equal(d.length,22);assert.equal(d[0],55);assert.equal(d.at(-1),420);assert.ok(d.every((x,i)=>i===0||x>=d[i-1]));
+});
+await test('ambient colour favours vivid pixels and ignores grey, dark and transparent ones',()=>{
+ const px=(...colors)=>colors.flat();
+ assert.equal(vividColor(px([128,128,128,255],[20,20,20,255],[255,0,0,0])),null,'grey, black and transparent: keep the NEXUS red');
+ const c=vividColor(px([200,30,60,255],[128,128,128,255],[190,40,70,255]));
+ assert.ok(c[0]>c[1]&&c[0]>c[2]);assert.equal(Math.max(...c),225,'brightened to a fixed peak');
+ const blue=vividColor(px([40,90,220,255],[30,80,200,255]));assert.ok(blue[2]===225&&blue[0]<blue[2]);
+});
+await test('Konami detector: full sequence, case-insensitive, resets on mistakes',()=>{
+ const d=sequenceDetector();assert.deepEqual(KONAMI.map(k=>d(k)),[...Array(9).fill(false),true]);
+ const e=sequenceDetector();for(const k of ['ArrowUp','ArrowUp','ArrowDown','x'])e(k);assert.equal(KONAMI.map(k=>e(k)).at(-1),true,'a mistake resets, then the full code works');
+ const f=sequenceDetector();assert.equal([...KONAMI.slice(0,8),'B','A'].map(k=>f(k)).at(-1),true);
+ const g=sequenceDetector();assert.equal(['ArrowUp',...KONAMI].map(k=>g(k)).at(-1),true,'an extra first arrow still works');
+});
+await test('badges, roulette and cinema render accessible markup',()=>{
+ const list=badges(games,anime,null);
+ const grid=renderToStaticMarkup(createElement(BadgeGrid,{list}));assert.ok(grid.includes('Insignias NEXUS'));assert.ok(grid.includes('role="meter"'));assert.ok(grid.includes('Completista'));assert.ok(grid.includes('DESBLOQUEADAS'));
+ const t=renderToStaticMarkup(createElement(BadgeTeaser,{badge:nextBadge(list),open(){}}));assert.ok(t.includes('PRÓXIMA INSIGNIA'));
+ assert.equal(renderToStaticMarkup(createElement(BadgeTeaser,{badge:null,open(){}})),'');
+ const r=renderToStaticMarkup(createElement(BacklogRoulette,{entries:games,close(){},open(){}}));assert.ok(r.includes('role="dialog"'));assert.ok(r.includes('role="radiogroup"'));assert.ok(r.includes('GIRAR'));
+ const c=renderToStaticMarkup(createElement(Cinema,{games:perfectShelf(games),close(){},open(){}}));assert.ok(c.includes('Modo cine'));assert.ok(c.includes('Terraria'));assert.ok(c.includes('1 de 2'));assert.ok(c.includes('variant=hero'));
+ assert.equal(renderToStaticMarkup(createElement(Cinema,{games:[],close(){},open(){}})),'');
 });
 console.log(passed+' evolution tests passed.');

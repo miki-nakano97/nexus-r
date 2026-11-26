@@ -1,0 +1,68 @@
+import { isPerfect, type Entry } from './model';
+import { type ActivityData, type GameEvent, localDay, startOfWeek } from './activity';
+import { groups, type Archive } from '../anime/model';
+
+export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
+export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis';
+export type Badge = {
+  id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; description: string;
+  value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
+};
+
+/** Longest run of consecutive local days with playtime in the history. */
+export function longestStreak(events: GameEvent[]) {
+  const days = [...new Set(events.filter(e => e.kind === 'playtime').map(e => localDay(e.at)))].sort();
+  let best = 0, run = 0, prev: Date | null = null;
+  for (const day of days) {
+    const d = new Date(day + 'T00:00:00');
+    const consecutive = prev && Math.round((d.getTime() - prev.getTime()) / 86400000) === 1;
+    run = consecutive ? run + 1 : 1; best = Math.max(best, run); prev = d;
+  }
+  return best;
+}
+
+/** Most hours recorded in a single Monday-to-Sunday week. */
+export function bestWeek(events: GameEvent[]) {
+  const weeks = new Map<string, number>();
+  for (const e of events) if (e.kind === 'playtime') {
+    const key = localDay(startOfWeek(new Date(e.at)));
+    weeks.set(key, (weeks.get(key) || 0) + e.delta);
+  }
+  return Math.max(0, ...weeks.values());
+}
+
+function badge(id: BadgeId, name: string, world: Badge['world'], unit: string, description: string, value: number, tiers: number[]): Badge {
+  const tier = tiers.reduce((t, threshold, i) => value >= threshold ? i : t, -1);
+  const next = tier + 1 < tiers.length ? tiers[tier + 1] : null;
+  const floor = tier >= 0 ? tiers[tier] : 0;
+  return {
+    id, name, world, unit, description, value, tiers, tier,
+    tierName: tier >= 0 ? tierNames[tier] : null, next,
+    progress: next === null ? 1 : Math.max(0, Math.min(1, (value - floor) / (next - floor))),
+  };
+}
+
+/** The archive's own achievements, computed from real data only. */
+export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null): Badge[] {
+  const games = entries.filter(e => e.kind === 'game');
+  const stories = entries.filter(e => e.kind === 'story');
+  const events = activity?.games || [];
+  const characters = stories.reduce((n, e) => n + e.characters.length, 0);
+  const forms = stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0);
+  return [
+    badge('completist', 'Completista', 'game', 'juegos al 100 %', 'Juegos de Steam con todos sus logros verificados.', games.filter(isPerfect).length, [5, 15, 50, 100, 200]),
+    badge('collector', 'Coleccionista', 'game', 'juegos', 'Juegos en tu biblioteca.', games.length, [25, 100, 250, 500, 1000]),
+    badge('veteran', 'Veterano', 'game', 'horas', 'Horas de juego en toda tu biblioteca.', Math.floor(games.reduce((n, e) => n + e.hours, 0)), [100, 500, 1000, 2500, 5000]),
+    badge('marathon', 'Maratón', 'game', 'horas en una semana', 'Tu semana con más horas registradas.', Math.floor(bestWeek(events)), [5, 10, 20, 35, 50]),
+    badge('streak', 'Racha', 'game', 'días seguidos', 'Tu mejor racha de días seguidos jugando.', longestStreak(events), [3, 7, 14, 30, 60]),
+    badge('otaku', 'Otaku', 'anime', 'episodios', 'Episodios de anime vistos.', (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0), [50, 200, 500, 1000, 2000]),
+    badge('constellation', 'Constelación', 'anime', 'series', 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
+    badge('creator', 'Creador', 'story', 'personajes', 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),
+    badge('metamorphosis', 'Metamorfosis', 'story', 'transformaciones', 'Formas y transformaciones de tus personajes.', forms, [1, 3, 10, 25, 50]),
+  ];
+}
+
+/** The badge closest (relatively) to its next tier, for a motivating line on the home page. */
+export function nextBadge(list: Badge[]) {
+  return list.filter(b => b.next !== null && b.value > 0).sort((a, b) => b.progress - a.progress || a.name.localeCompare(b.name, 'es'))[0] || null;
+}

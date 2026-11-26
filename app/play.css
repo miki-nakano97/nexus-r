@@ -1,0 +1,115 @@
+/* NEXUS-R play layer (26/11/2026): badges, backlog roulette, cinema mode, ambient colour, living
+   emblem and the secret arcade mode. Loaded last. Base states are always visible: animations only
+   start from hidden, so the global prefers-reduced-motion rule leaves everything readable and still. */
+
+/* Ambient glow from the latest game's artwork (--ambient is "r, g, b"; NEXUS red by default). */
+body{background:radial-gradient(1200px 600px at 92% -8%,rgba(var(--ambient,255, 48, 74),.14),transparent 60%),radial-gradient(900px 500px at -10% 105%,rgba(var(--ambient,255, 48, 74),.08),transparent 60%),var(--bg);background-attachment:fixed}
+.spot-game:hover{box-shadow:0 0 0 1px rgba(var(--ambient,255, 48, 74),.5),0 20px 60px -20px rgba(var(--ambient,255, 48, 74),.45)}
+
+/* Living emblem: the N draws itself, then follows the pointer. */
+@keyframes nx-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes nx-fade{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.hero-symbol .mark-draw{stroke-dasharray:1;stroke-dashoffset:0;animation:nx-draw 1.8s cubic-bezier(.6,0,.2,1) both}
+.hero-symbol .mark-late{animation-delay:.35s}
+.hero-symbol .mark-slash{animation-delay:.9s;animation-duration:1.1s}
+.hero-symbol .mark-fill{transform-origin:50% 50%;animation:nx-fade .9s 1.1s cubic-bezier(.2,.7,.2,1) both}
+.hero-symbol svg{transform:translate(calc(var(--mx,0) * 22px),calc(var(--my,0) * 14px)) rotate(calc(var(--mx,0) * 3deg));transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+@media(prefers-reduced-motion:reduce){.hero-symbol svg{transform:none!important}}
+
+/* Badges */
+.badges{margin-top:10px}
+.badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.badge-card{display:flex;gap:16px;align-items:flex-start;border:1px solid var(--line);background:linear-gradient(150deg,#17121a,#111013 70%);padding:18px}
+.badge-card.locked{background:#111013}
+.badge-body{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.badge-tier{display:inline-flex;align-items:center;gap:7px;font:10px 'IBM Plex Mono',monospace;letter-spacing:1px;text-transform:uppercase;color:#c4bcc6}
+.badge-tier i{width:9px;height:9px;transform:rotate(45deg)}
+.badge-card h3{font:700 24px 'Barlow Condensed',sans-serif;letter-spacing:.3px}
+.badge-card p{font-size:12px;line-height:1.5;color:var(--muted)}
+.badge-card strong{font:600 22px 'Barlow Condensed',sans-serif;margin-top:4px;color:var(--text)}
+.badge-card strong small{font:12px Barlow,sans-serif;color:#a99fab}
+.badge-meter{display:block;position:relative;height:5px;background:#2c2430;border-radius:3px;margin-top:6px}
+.badge-meter i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:3px}
+.badge-next{font:10px 'IBM Plex Mono',monospace;color:#8f8794;letter-spacing:.3px;margin-top:2px}
+.emblem{position:relative;display:grid;place-items:center;flex-shrink:0;color:var(--metal)}
+.emblem>svg:first-child{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.emblem-outer{fill:color-mix(in srgb,var(--metal) 16%,#0c0b0e);stroke:var(--metal);stroke-width:3}
+.emblem-inner{fill:#0f0d11;stroke:color-mix(in srgb,var(--metal) 55%,transparent);stroke-width:1.5}
+.emblem>svg+svg{position:relative;z-index:1}
+.emblem.locked{filter:grayscale(1);opacity:.45}
+@keyframes nx-legend{0%,100%{filter:drop-shadow(0 0 4px #ff304a66)}50%{filter:drop-shadow(0 0 14px #ff304acc)}}
+.emblem.legend{animation:nx-legend 2.6s ease-in-out infinite}
+.badge-card:not(.locked):hover .emblem{transform:rotate(-8deg) scale(1.06);transition:transform .35s}
+.badge-teaser{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:12px 16px;border:1px solid var(--line);background:#111013;text-align:left;transition:border-color .2s}
+.badge-teaser:hover{border-color:var(--red)}
+.badge-teaser>span:nth-child(2){display:flex;flex-direction:column;gap:2px;min-width:0}
+.badge-teaser small{font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#8f8794}
+.badge-teaser b{font:700 18px 'Barlow Condensed',sans-serif;color:var(--text)}
+.badge-teaser em{font-style:normal;font-size:12px;color:#a99fab}
+.badge-teaser-meter{flex:1;position:relative;height:5px;background:#2c2430;border-radius:3px;max-width:320px;margin-left:auto}
+.badge-teaser-meter i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:3px}
+
+/* Backlog roulette */
+.roulette-open{margin-left:auto;margin-right:10px}
+.collection-heading .roulette-open{margin-top:0}
+.roulette-modal{max-width:640px}
+.roulette-modes{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 6px}
+.roulette-modes button{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid #3b2c3b;font-size:13px;color:#c4bcc6;background:#0f0d11}
+.roulette-modes button small{font:10px 'IBM Plex Mono',monospace;color:#8f8794}
+.roulette-modes button.selected{border-color:var(--red);color:#fff;background:#2a1820}
+.roulette-reel{position:relative;margin:14px 0 18px;aspect-ratio:460/215;border:1px solid #3b2c3b;background:#0c0b0e;overflow:hidden;display:grid}
+.roulette-art{position:absolute;inset:0}
+.roulette-art img{width:100%;height:100%;object-fit:cover}
+.roulette-art .image-loading{position:absolute;inset:0;display:grid;place-items:center;font:9px 'IBM Plex Mono',monospace;color:#6f6874}
+.roulette-art .image-loading[hidden]{display:none}
+.roulette-art .placeholder{position:absolute;inset:0}
+.roulette-caption{position:absolute;left:0;right:0;bottom:0;padding:40px 16px 14px;background:linear-gradient(transparent,#0c0b0ef0);display:flex;flex-direction:column;gap:3px}
+.roulette-caption b{font:700 26px/1.05 'Barlow Condensed',sans-serif;color:#fff}
+.roulette-caption small{font-size:12px;color:#cfc7d0}
+.roulette-empty{place-self:center;display:flex;flex-direction:column;align-items:center;gap:12px;color:#9f97a4;font-size:13px;text-align:center;padding:20px}
+.roulette-empty svg{color:var(--red)}
+@keyframes nx-reel{0%{filter:blur(2px) brightness(1.2);transform:translateY(-4%)}100%{filter:none;transform:none}}
+.roulette-reel.spinning .roulette-art{animation:nx-reel .12s linear}
+@keyframes nx-land{0%{box-shadow:0 0 0 0 #ff304a00}40%{box-shadow:0 0 0 3px #ff304a,0 0 40px 4px #ff304a88}100%{box-shadow:0 0 0 1px #ff304a,0 0 24px 0 #ff304a44}}
+.roulette-reel.landed{border-color:var(--red);animation:nx-land .9s ease-out both}
+.roulette-actions{display:flex;gap:10px;flex-wrap:wrap}
+.roulette-actions .primary,.roulette-actions .outline{margin:0}
+
+/* Cinema mode */
+.cinema{position:fixed;inset:0;z-index:40;background:#050406;overflow:hidden}
+@keyframes nx-slide{from{opacity:0}to{opacity:1}}
+.cinema-slide{position:absolute;inset:0;animation:nx-slide .9s ease both}
+.cinema-art{position:absolute;inset:0}
+.cinema-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:nx-kenburns 14s ease-in-out both}
+.cinema-art .image-loading{position:absolute;inset:0;display:grid;place-items:center;font:10px 'IBM Plex Mono',monospace;color:#6f6874}
+.cinema-art .image-loading[hidden]{display:none}
+.cinema-art .placeholder{position:absolute;inset:0}
+.cinema-shade{position:absolute;inset:0;background:linear-gradient(0deg,#050406 0%,#050406cc 22%,transparent 60%),linear-gradient(90deg,#050406cc,transparent 55%)}
+@keyframes nx-title{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.cinema-text{position:absolute;left:min(7vw,90px);bottom:min(12vh,110px);right:30vw;display:flex;flex-direction:column;gap:12px;animation:nx-title 1s .2s cubic-bezier(.2,.7,.2,1) both}
+.cinema-kicker{display:inline-flex;align-items:center;gap:8px;font:600 12px 'IBM Plex Mono',monospace;letter-spacing:1.6px;color:#ff8597}
+.cinema-text h2{font:800 clamp(44px,7.5vw,108px)/.92 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 6px 40px #000;overflow-wrap:anywhere}
+.cinema-text p{font:14px 'IBM Plex Mono',monospace;color:#d9cfd6}
+.cinema-text .outline{align-self:flex-start;margin:6px 0 0;background:#0c0b0ecc}
+.cinema-controls{position:absolute;right:24px;bottom:28px;display:flex;gap:6px}
+.cinema-controls button{display:grid;place-items:center;width:42px;height:42px;border:1px solid #ffffff2e;background:#0c0b0ecc;color:#fff}
+.cinema-controls button:hover{border-color:var(--red);color:var(--red)}
+.cinema-progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff14}
+@keyframes nx-progress{from{width:0}to{width:100%}}
+.cinema-progress i{display:block;height:100%;background:var(--red);animation:nx-progress linear both}
+.cinema-progress i.paused{animation-play-state:paused}
+.shelf-cinema{color:#ff8597!important}
+
+/* Secret arcade mode (Konami code). */
+.nx-arcade body::after{content:'';position:fixed;inset:0;z-index:70;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 2px,#0000002e 2px 3px);box-shadow:inset 0 0 180px #000000b0}
+.nx-arcade body::before{content:'MODO ARCADE · ↑↑↓↓←→←→BA';position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:71;pointer-events:none;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:2px;color:#ff304a;text-shadow:0 0 8px #ff304a;background:#0c0b0ed0;padding:5px 10px;border:1px solid #ff304a66}
+.nx-arcade h1,.nx-arcade h2,.nx-arcade .brand{text-shadow:2px 0 #ff304a99,-2px 0 #36d6ff66}
+@keyframes nx-glitch{0%,92%,100%{transform:none}93%{transform:translate(2px,-1px) skewX(-6deg)}95%{transform:translate(-2px,1px)}97%{transform:translate(1px,0) skewX(4deg)}}
+.nx-arcade .brand,.nx-arcade .hero h1{animation:nx-glitch 3.2s steps(1) infinite}
+
+@media(max-width:850px){.badge-teaser-meter{display:none}.cinema-text{right:6vw}}
+@media(max-width:600px){
+ .badge-card{padding:14px;gap:12px}.badge-card .emblem{width:52px!important;height:52px!important}
+ .collection-heading .roulette-open{margin:0;align-self:flex-start}
+ .cinema-text{left:20px;right:20px;bottom:100px}.cinema-controls{left:20px;right:20px;justify-content:space-between}
+}

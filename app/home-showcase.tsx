@@ -31,7 +31,7 @@ function Counter({value,label,detail,format=(n:number)=>Math.round(n).toLocaleSt
 
 export function PulseStrip({data}:{data:ReturnType<typeof pulse>}){
  return <section className="pulse-strip" aria-label="Tu archivo en cifras">
-  <Counter value={data.hours} label="Horas de juego" detail="en toda tu biblioteca" format={n=>Math.round(n).toLocaleString('es-ES')+' h'}/>
+  <Counter value={data.hours} label="Horas de juego" detail="en toda tu biblioteca" format={n=>Math.floor(n).toLocaleString('es-ES')+' h'}/>
   <Counter value={data.games} label="Juegos" detail="Steam y PlayStation"/>
   <Counter value={data.perfect} label="Al 100 %" detail="todos los logros"/>
   <Counter value={data.episodes} label="Episodios" detail="de anime vistos"/>
@@ -84,7 +84,7 @@ export function Spotlight({data,open}:{data:ReturnType<typeof spotlight>;open:(t
  </section>;
 }
 
-export function PerfectShelf({games,open,seeAll}:{games:Entry[];open:(t:Target)=>void;seeAll:()=>void}){
+export function PerfectShelf({games,open,seeAll,cinema}:{games:Entry[];open:(t:Target)=>void;seeAll:()=>void;cinema?:()=>void}){
  const track=useRef<HTMLDivElement>(null);
  if(!games.length)return null;
  const scroll=(dir:number)=>track.current?.scrollBy({left:dir*Math.max(280,track.current.clientWidth*0.8),behavior:'smooth'});
@@ -92,6 +92,7 @@ export function PerfectShelf({games,open,seeAll}:{games:Entry[];open:(t:Target)=
   <div className="section-heading"><h2 id="perfect-title"><Trophy size={20} className="red"/><span>Vitrina del 100 %<span className="red">.</span></span></h2>
    <div className="shelf-controls"><span className="mono">{games.length} JUEGOS CON TODOS SUS LOGROS</span>
     <button aria-label="Anteriores" onClick={()=>scroll(-1)}><ChevronLeft size={18}/></button><button aria-label="Siguientes" onClick={()=>scroll(1)}><ChevronRight size={18}/></button>
+    {cinema&&<button className="shelf-all shelf-cinema" onClick={cinema}><Play size={13}/> Modo cine</button>}
     <button className="shelf-all" onClick={seeAll}>Ver todos <ArrowUpRight size={14}/></button></div></div>
   <div className="shelf-track" ref={track} tabIndex={0} aria-label="Juegos completados al 100 %">
    {games.slice(0,24).map(e=><button key={e.id} className="shelf-card" onClick={()=>open({kind:'game',id:e.id})}>

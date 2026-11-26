@@ -31,7 +31,7 @@ export default function GlobalSearch({entries,anime,open,actions}:{entries:Entry
   const key=(e:KeyboardEvent)=>{
    const target=e.target as HTMLElement;
    const typing=['INPUT','TEXTAREA','SELECT'].includes(target.tagName)||target.isContentEditable;
-   if(document.querySelector('.modal'))return;
+   if(document.querySelector('.modal,.cinema'))return;
    if((e.key==='k'||e.key==='K')&&(e.ctrlKey||e.metaKey)){e.preventDefault();input.current?.focus();input.current?.select();return;}
    if(e.key==='/'&&!typing){e.preventDefault();input.current?.focus();}
   };

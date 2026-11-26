@@ -27,7 +27,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (71), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (15: historial, actividad conjunta, búsqueda, informe y escaparate).
+- Sin servidor: `npm run test:regression` (71), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (22: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental y Konami).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
@@ -45,6 +45,13 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - `global-search.tsx`: además de buscar, es paleta de comandos con Ctrl/⌘+K (`matchActions`; las acciones las define `nexus.tsx`);
   - `lib/spotlight.ts`: la lógica pura del escaparate;
   - `/api/steam-art?variant=hero`: banner `library_hero.jpg` con caché R2 en `steam-art/hero/v1/<appid>`. La portada (`header`) mantiene su clave antigua. `heroCandidates()` cae a la portada si no hay banner.
+- Capa de juego del 26/11/2026 (`app/play.css`, cargado después de `showcase.css`). Todo se calcula en el cliente con los datos ya cargados, sin tablas ni rutas nuevas:
+  - `lib/badges.ts` y `badges.tsx`: nueve insignias con cinco niveles (Bronce, Plata, Oro, Platino, Leyenda; `tier` -1 es bloqueada). Rejilla al final de Informe (`#badges-title`) y aviso de la siguiente en Archivo (`nextBadge`). Racha y mejor semana salen de `game_activity`, así que empiezan el día en que se instaló el historial;
+  - `lib/roulette.ts` y `backlog-roulette.tsx`: "¿A qué juego hoy?" en la colección de Gaming, con cuatro grupos. `spinSequence` nunca repite la misma cara seguida; con movimiento reducido elige al instante;
+  - `cinema.tsx`: modo cine a pantalla completa con los juegos al 100 % desde la vitrina. Avanza solo cada 7 s; ←/→, Espacio y Escape (escucha en captura para adelantarse a los atajos globales);
+  - `lib/ambient.ts`: `vividColor()` saca el color del arte del juego de "Ahora mismo" (solo URLs del mismo origen, lienzo 48×24) y lo pone en `--ambient`; sin color claro se queda el rojo NEXUS. `sequenceDetector()` es una ventana deslizante: el código Konami (↑↑↓↓←→←→BA) activa o quita el modo arcade (clase `nx-arcade` en `<html>`, guardado en `localStorage` `nexus-arcade`, propio de cada origen);
+  - el emblema de la portada se dibuja al cargar (`pathLength=1`) y sigue al ratón con `--mx`/`--my`; todo se desactiva con `prefers-reduced-motion`;
+  - la paleta Ctrl/⌘+K tiene las acciones ruleta, modo cine, insignias y modo arcade. `global-search.tsx` ignora sus atajos mientras hay un `.modal` o `.cinema` abiertos.
 - Lecciones de interfaz:
   - un `<button>` centra su contenido en vertical: los botones-tarjeta usan `display:flex;flex-direction:column`;
   - `Picture()` oculta su texto de carga con `[hidden]`, así que ningún `display:` propio debe anularlo;
