@@ -21,6 +21,8 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - Solución: renombrar `node_modules`, `npm ci` y borrar la copia vieja. Si Vite detecta otra copia de React, borrar también `node_modules/.vite` y reiniciar.
   - Para detectarlo, mirar los atributos de los archivos: 0x400000 (RecallOnDataAccess) o 0x1000 (Offline).
   - Ese día `.wrangler/state` seguía entero en local.
+  - Desde el 26/11/2026 toda la carpeta está marcada como "Mantener siempre en este dispositivo" (`attrib +P -U … /S /D`). Lo que se cree después también queda marcado.
+  - `attrib` no cambia elementos ocultos sin `+H`. Solo `.git` debe estar oculta: no poner `+H` en su contenido.
 
 ## Comprobar
 - `npx tsc --noEmit`
