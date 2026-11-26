@@ -95,7 +95,7 @@ export function PerfectShelf({games,open,seeAll,cinema}:{games:Entry[];open:(t:T
     {cinema&&<button className="shelf-all shelf-cinema" onClick={cinema}><Play size={13}/> Modo cine</button>}
     <button className="shelf-all" onClick={seeAll}>Ver todos <ArrowUpRight size={14}/></button></div></div>
   <div className="shelf-track" ref={track} tabIndex={0} aria-label="Juegos completados al 100 %">
-   {games.slice(0,24).map(e=><button key={e.id} className="shelf-card" onClick={()=>open({kind:'game',id:e.id})}>
+   {games.slice(0,24).map(e=><button key={e.id} className="shelf-card holo" onClick={()=>open({kind:'game',id:e.id})}><span className="holo-foil" aria-hidden="true"/>
     <span className="shelf-art"><Picture src={e.cover} title={e.title} appid={e.platform==='Steam'?e.appid:undefined}/><span className="shelf-badge"><Trophy size={12}/> 100 %</span></span>
     <strong title={e.title}>{e.title}</strong>
     <small>{achievementCount(e.achievements!.total)} · {formatDuration(e.hours)}</small>

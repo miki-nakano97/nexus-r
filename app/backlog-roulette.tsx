@@ -8,6 +8,8 @@ import {formatDuration} from './lib/activity';
 import {roulettePool,rouletteModes,spinSequence,spinDelays,type RouletteMode} from './lib/roulette';
 import Picture from './picture';
 import {artworkCandidates} from './lib/artwork';
+import {sfx} from './lib/sound';
+import {confetti} from './lib/confetti';
 
 /** "¿A qué juego hoy?": a slot-machine pick from the backlog. Instant result when the system asks for less motion. */
 export default function BacklogRoulette({entries,close,open}:{entries:Entry[];close:()=>void;open:(e:Entry)=>void}){
@@ -24,7 +26,7 @@ export default function BacklogRoulette({entries,close,open}:{entries:Entry[];cl
   for(const f of new Set(faces)){const url=artworkCandidates(f.cover,f.platform==='Steam'?f.appid:undefined)[0];if(url){const img=new Image();img.src=url;}}
   setSpinning(true);setDone(false);
   let t=0;
-  faces.forEach((f,i)=>{t+=reduce?0:delays[i];timers.current.push(window.setTimeout(()=>{setFace(f);if(i===faces.length-1){setSpinning(false);setDone(true);}},t));});
+  faces.forEach((f,i)=>{t+=reduce?0:delays[i];timers.current.push(window.setTimeout(()=>{setFace(f);if(i===faces.length-1){setSpinning(false);setDone(true);sfx.land();const r=document.querySelector('.roulette-reel')?.getBoundingClientRect();if(r&&!reduce)confetti({x:(r.left+r.width/2)/window.innerWidth,y:(r.top+r.height/2)/window.innerHeight,count:80});}else sfx.tick();},t));});
  }
  useEffect(()=>{setFace(null);setDone(false);},[mode]);
  return <div className="overlay"><section className="modal roulette-modal" role="dialog" aria-modal="true" aria-labelledby="roulette-title">

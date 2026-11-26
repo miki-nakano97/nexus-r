@@ -25,6 +25,13 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Modo cine con los juegos al 100 %, desde la vitrina.
   - La página toma el color del arte del último juego.
   - Hay un modo secreto. Pista: ↑↑↓↓←→←→BA.
+- Desde el 27/11/2026:
+  - Nivel NEXUS con XP y rangos (de Novato a Mito), en la barra lateral y en Informe.
+  - Tres misiones nuevas cada semana en Archivo, que dan XP.
+  - "Explorar mi universo": todo tu archivo como una galaxia que puedes recorrer.
+  - NEXUS Recap: tu archivo contado en historias, con una tarjeta para descargar.
+  - Fichas holográficas para los juegos al 100 %.
+  - Sonido opcional (botón del altavoz) y confeti en los grandes momentos.
 
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.

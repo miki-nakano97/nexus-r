@@ -5,6 +5,7 @@ import type {Entry} from './lib/model';
 import {achievementCount,formatDuration} from './lib/activity';
 import {heroCandidates} from './lib/artwork';
 import Picture from './picture';
+import {sfx} from './lib/sound';
 
 const SLIDE_MS=7000;
 
@@ -25,6 +26,7 @@ export default function Cinema({games,close,open}:{games:Entry[];close:()=>void;
   };
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
  },[total,close]);
+ useEffect(()=>{if(index>0||total>1)sfx.whoosh();},[index]);// eslint-disable-line react-hooks/exhaustive-deps
  // Warm the next slide's banner.
  useEffect(()=>{const next=games[(index+1)%Math.max(1,total)];if(next?.appid){const img=new Image();img.src=heroCandidates(next.cover,next.appid)[0];}},[index,games,total]);
  if(!game)return null;

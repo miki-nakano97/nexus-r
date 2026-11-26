@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -252,5 +252,100 @@ await test('badges, roulette and cinema render accessible markup',()=>{
  const r=renderToStaticMarkup(createElement(BacklogRoulette,{entries:games,close(){},open(){}}));assert.ok(r.includes('role="dialog"'));assert.ok(r.includes('role="radiogroup"'));assert.ok(r.includes('GIRAR'));
  const c=renderToStaticMarkup(createElement(Cinema,{games:perfectShelf(games),close(){},open(){}}));assert.ok(c.includes('Modo cine'));assert.ok(c.includes('Terraria'));assert.ok(c.includes('1 de 2'));assert.ok(c.includes('variant=hero'));
  assert.equal(renderToStaticMarkup(createElement(Cinema,{games:[],close(){},open(){}})),'');
+});
+
+// ---- Cosmos layer: NEXUS level, weekly missions, galaxy map, Recap, sound and confetti ----
+const {nexusLevel,xpForLevel,levelFor,rankFor,nextRank}=await mod('level');
+const {LevelPanel,SidebarLevel,LevelUp}=await mod('level-view');
+const {weeklyMissions,missionFor,missionsCompleted,timeLeft,weekOf,MISSION_XP}=await mod('missions');
+const {default:MissionBoard}=await mod('missions-view');
+const {galaxy,project,pickStar,zoomAt,worldColors,dust}=await mod('universe');
+const {default:Universe}=await mod('universe-view');
+const {archetype,recapData}=await mod('recap');
+const {default:Recap}=await mod('recap-view');
+const {sfx,setSound}=await mod('sound');
+const {confetti}=await mod('confetti');
+const {installHolo}=await mod('holo');
+await test('NEXUS level: XP curve, ranks and every source from real numbers',()=>{
+ for(const l of [1,2,14,49,80])assert.equal(levelFor(xpForLevel(l)),l);
+ assert.equal(levelFor(xpForLevel(15)-1),14);assert.equal(levelFor(0),1);assert.equal(levelFor(-5),1);
+ assert.equal(rankFor(1),'Novato');assert.equal(rankFor(17),'Explorador');assert.equal(rankFor(18),'Cazador');assert.equal(rankFor(200),'Mito');
+ assert.deepEqual(nextRank(14),[18,'Cazador']);assert.equal(nextRank(90),null);
+ const list=badges(games,anime,null);const lv=nexusLevel(games,anime,list,2);
+ const by=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+ assert.equal(by.hours.count,270);assert.equal(by.achievements.count,22,'verified Steam unlocks only');assert.equal(by.perfect.count,2);
+ assert.equal(by.episodes.count,77);assert.equal(by.anime.count,2);assert.equal(by.stories.count,1);assert.equal(by.characters.count,2);assert.equal(by.forms.count,0);
+ assert.equal(by.badges.count,list.reduce((n,b)=>n+b.tier+1,0));assert.equal(by.missions.xp,2*MISSION_XP);
+ assert.equal(lv.xp,lv.sources.reduce((n,s)=>n+s.xp,0));assert.equal(lv.xp,7065);
+ assert.equal(lv.level,14);assert.equal(lv.rank,'Explorador');assert.ok(lv.floor<=lv.xp&&lv.xp<lv.next);assert.ok(lv.progress>=0&&lv.progress<1);
+ assert.equal(nexusLevel([],null,[],0).level,1);
+});
+const msrc={games:[ev('steam-1',0,2),ev('steam-2',1,1.5),ev('steam-1',2,1),ev('steam-9',0,1,'playtime',{total:1.5}),ev('steam-2',0,4,'achievements',{total:16}),ev('steam-3',1,7,'perfect',{total:7}),ev('steam-1',10,8),ev('steam-2',20,4)],
+ anime,activity:{games:[],stories:[{id:'story-1',title:'x',updated:at(1)}]},entries:games};
+await test('missions measure the week from real history, with targets from the weeks before',()=>{
+ const m=k=>missionFor(k,now,msrc);
+ const hours=m('hours');assert.equal(hours.target,3,'(8 + 4) h over the previous 4 weeks = 3 h a week');assert.equal(hours.progress,5.5);assert.equal(hours.done,true);assert.ok(hours.detail.includes('3 h'));
+ assert.equal(m('days').progress,3);assert.ok([3,4,5].includes(m('days').target));
+ assert.equal(m('variety').progress,3,'Hades, Celeste and the new game');
+ assert.equal(m('achievements').progress,4);
+ assert.equal(m('backlog').progress,1,'steam-9 had half an hour before this session');assert.equal(m('backlog').done,true);
+ assert.equal(m('close').progress,1,'Celeste: 16 of 20 after the new achievements');
+ assert.equal(m('perfect').progress,1);
+ assert.equal(m('episodes').progress,12,'only this week: the +2 on Saturday belongs to last week');
+ assert.equal(m('finish').progress,1);assert.equal(m('story').progress,1);
+ const quiet=missionFor('hours',now,{...msrc,games:[]});assert.equal(quiet.progress,0);assert.equal(quiet.done,false);assert.ok([4,6,8].includes(quiet.target));
+ assert.equal(m('hours').id,'2026-11-23:hours');assert.equal(m('hours').xp,MISSION_XP);
+});
+await test('three stable missions a week: volume, challenge and another world',()=>{
+ const a=weeklyMissions(now,msrc),b=weeklyMissions(new Date(2026,10,29,23,0),msrc);
+ assert.equal(a.length,3);assert.deepEqual(a.map(x=>x.id),b.map(x=>x.id),'Sunday night is still the same week');
+ assert.ok(['hours','days','variety'].includes(a[0].kind));assert.ok(['achievements','backlog','close','perfect'].includes(a[1].kind));assert.ok(['episodes','finish','story'].includes(a[2].kind));
+ const solo=weeklyMissions(now,{games:msrc.games,anime:null,activity:null,entries:games.filter(e=>e.kind==='game')});
+ assert.equal(new Set(solo.map(x=>x.kind)).size,3,'without anime or stories the third is another volume goal');
+ let differs=false;for(let w=1;w<12&&!differs;w++){const d=new Date(now);d.setDate(d.getDate()+7*w);differs=weeklyMissions(d,msrc).map(x=>x.kind).join()!==a.map(x=>x.kind).join();}
+ assert.ok(differs,'other weeks bring other missions');
+ assert.equal(weekOf(now).key,'2026-11-23');assert.equal(timeLeft(now),'Quedan 4 días');assert.equal(timeLeft(new Date(2026,10,29,23,0)),'Último día');
+ const weeks=[new Date(2026,10,2),new Date(2026,10,9),new Date(2026,10,16),new Date(2026,10,23)];
+ assert.equal(missionsCompleted(now,msrc),weeks.reduce((n,w)=>n+weeklyMissions(w,msrc).filter(x=>x.done).length,0));
+ assert.equal(missionsCompleted(now,{games:[],anime:null,activity:null,entries:[]}),0);
+});
+await test('galaxy: one arm per world, heaviest near the core, stable positions and screen picking',()=>{
+ const stars=galaxy(games,anime);
+ assert.equal(stars.length,7,'4 games, 1 story and 2 anime series');assert.deepEqual(galaxy(games,anime),stars);
+ const by=Object.fromEntries(stars.map(s=>[s.id,s]));const r=s=>Math.hypot(s.x,s.y);
+ assert.ok(r(by['steam-3'])<r(by['ps-1']),'120 h is closer to the core than 20 h');
+ assert.ok(stars.every(s=>r(s)<1.1));
+ assert.equal(by['steam-1'].perfect,true);assert.equal(by['steam-2'].perfect,false);
+ assert.equal(by['anime-kitsu-1'].detail,'2 temporadas · 37 episodios vistos');assert.deepEqual(by['anime-kitsu-1'].target,{kind:'anime',id:'kitsu-1'});assert.equal(by['anime-kitsu-1'].perfect,true);
+ assert.equal(by['story-1'].detail,'Fantasía · 2 personajes');assert.equal(by['steam-9'],undefined);
+ assert.deepEqual(worldColors,{game:'#ff304a',anime:'#3399e8',story:'#c4861e'});
+ const cam={w:800,h:600,x:0,y:0,scale:1,angle:0.7};const s=by['steam-2'],p=project(cam,s.x,s.y);
+ assert.equal(pickStar(cam,stars,p.x+3,p.y-2)?.id,'steam-2');assert.equal(pickStar(cam,stars,-500,-500),null);
+ const z={...cam,...zoomAt(cam,2.5,p.x,p.y)},q=project(z,s.x,s.y);assert.ok(Math.abs(q.x-p.x)<1e-6&&Math.abs(q.y-p.y)<1e-6,'zoom keeps the cursor point');
+ assert.equal(zoomAt(cam,100,0,0).scale,9);assert.equal(dust(50).length,50);
+});
+await test('Recap data, class and the stories markup',()=>{
+ assert.equal(archetype(games,anime),'devoted','67 h per played game');
+ assert.equal(archetype([],null),'explorer');
+ const list=badges(games,anime,null),lv=nexusLevel(games,anime,list,0);
+ const d=recapData(2026,games,anime,{games:[],stories:[]},list,lv);
+ assert.equal(d.top[0].title,'Terraria');assert.equal(d.hours,270);assert.equal(d.perfect,2);assert.equal(d.achievements,22);
+ assert.equal(d.episodes,77);assert.equal(d.series,2);assert.equal(d.favourite.title,'Shingeki no Kyojin');assert.equal(d.favourite.rating,9);
+ assert.equal(d.characters,2);assert.equal(d.badges.total,9);assert.equal(d.archetype.name,'El devoto');
+ const html=renderToStaticMarkup(createElement(Recap,{data:d,close(){}}));
+ assert.ok(html.includes('NEXUS RECAP · 2026'));assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('1 / 9'));assert.ok(html.includes('Miki, esto es lo que has construido'));
+ const noAnime=renderToStaticMarkup(createElement(Recap,{data:{...d,series:0},close(){}}));assert.ok(noAnime.includes('1 / 8'),'no anime, no anime slide');
+});
+await test('missions, level and universe render accessible markup; sound and confetti are safe on the server',()=>{
+ const ms=weeklyMissions(now,msrc);const board=renderToStaticMarkup(createElement(MissionBoard,{missions:ms,now}));
+ assert.ok(board.includes('Misiones de la semana'));assert.ok(board.includes('role="meter"'));assert.ok(board.includes('QUEDAN 4 DÍAS'));assert.ok(board.includes('+300 XP'));
+ assert.equal(renderToStaticMarkup(createElement(MissionBoard,{missions:[],now})),'');
+ const lv=nexusLevel(games,anime,badges(games,anime,null),2);
+ const panel=renderToStaticMarkup(createElement(LevelPanel,{data:lv}));assert.ok(panel.includes('Nivel NEXUS'));assert.ok(panel.includes('De dónde sale tu XP'));assert.ok(panel.includes('aria-current="step"'));assert.ok(panel.includes('7065')||panel.includes('7.065'));
+ assert.ok(renderToStaticMarkup(createElement(SidebarLevel,{data:lv,open(){}})).includes('NIVEL 14 · EXPLORADOR'));
+ assert.ok(renderToStaticMarkup(createElement(LevelUp,{level:15,rank:'Explorador',newRank:false,close(){}})).includes('¡SUBES DE NIVEL!'));
+ const u=renderToStaticMarkup(createElement(Universe,{entries:games,anime,close(){},open(){}}));
+ assert.ok(u.includes('role="dialog"'));assert.ok(u.includes('Tu universo'));assert.ok(u.includes('aria-pressed="true"'));assert.ok(u.includes('4 juegos, 2 series, 1 historia'));
+ setSound(true);sfx.tick();sfx.land();sfx.whoosh();confetti();assert.equal(typeof installHolo(),'function');
 });
 console.log(passed+' evolution tests passed.');
