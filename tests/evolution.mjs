@@ -150,6 +150,8 @@ await test('spotlight falls back honestly: most played game, latest anime, no st
  assert.equal(s.anime.watching,false);assert.equal(s.anime.title,'Attack on Titan','grouped seasons show their series');assert.equal(s.anime.season,'Shingeki no Kyojin');
  assert.equal(s.story,null);
  assert.deepEqual(spotlight([],null,null,now),{game:null,anime:null,story:null});
+ const sameSync=[{...ev('steam-3',0,0.1),at:at(0)},{...ev('steam-2',0,15.9),at:at(0)},{...ev('steam-1',0,0.5),at:at(0)}];
+ assert.equal(spotlight(games,{games:sameSync,stories:[]},anime,now).game.entry.id,'steam-2','one sync, several games: the longest session wins');
 });
 await test('100 % shelf, pulse and achievement progress',()=>{
  assert.deepEqual(perfectShelf(games).map(e=>e.title),['Terraria','Hades'],'only verified Steam 100 %, most played first');

@@ -9,8 +9,9 @@ export function spotlight(entries: Entry[], activity: ActivityData | null, anime
   const byId = new Map(entries.map(e => [e.id, e]));
   const events = activity?.games || [];
 
-  // Game: the last one played (history), otherwise the most played one.
-  const lastPlay = events.filter(e => e.kind === 'playtime' && byId.has(e.game)).sort((a, b) => b.at.localeCompare(a.at))[0];
+  // Game: the last one played (history), otherwise the most played one. One sync records every game
+  // played since the previous one at the same instant; among those, the longest session wins.
+  const lastPlay = events.filter(e => e.kind === 'playtime' && byId.has(e.game)).sort((a, b) => b.at.localeCompare(a.at) || b.delta - a.delta)[0];
   const games = entries.filter(e => e.kind === 'game');
   const gameEntry = lastPlay ? byId.get(lastPlay.game)! : [...games].sort((a, b) => b.hours - a.hours || a.title.localeCompare(b.title, 'es'))[0];
   const game = gameEntry ? {
