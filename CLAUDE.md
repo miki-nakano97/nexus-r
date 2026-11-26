@@ -27,7 +27,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (70), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (9: historial, actividad conjunta, búsqueda e informe).
+- Sin servidor: `npm run test:regression` (71), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (15: historial, actividad conjunta, búsqueda, informe y escaparate).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
@@ -35,7 +35,20 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Para cambiar esquemas o dependencias, repetir esa comparación con los datos exportados desde `/api/entries` y `/api/anime/library`.
 
 ## Mapa del código
-- `app/nexus.tsx`: componente cliente con las secciones Archivo, Gaming e Informe y los modales (Conexiones, Tus datos, ficha y editor). Anime e Historias redirigen a sus rutas.
+- `app/nexus.tsx`: componente cliente con las secciones Archivo, Gaming e Informe y los modales (Conexiones, Tus datos, ficha y editor).
+  - Cada sección tiene su dirección (`/`, `/?s=game`, `/?s=report`; `&f=100` filtra al 100 %) y el botón Atrás funciona.
+  - Anime e Historias son rutas propias (`/anime`, `/stories`, con `?tab=read` para abrir el lector).
+- Escaparate del 26/11/2026 (`app/showcase.css`, cargado después de `evolution.css`):
+  - `home-showcase.tsx`: en Archivo, cifras que cuentan hacia arriba con la cifra final en `aria-label`, "Ahora mismo" (último juego con arte panorámico, anime en curso o el último, última historia) y la vitrina del 100 %;
+  - `game-detail.tsx`: ficha de juego con banner, cifras, barra de logros (`role=meter`), horas por semana e historial;
+  - `world-nav.tsx`: la misma barra de cinco mundos en Anime e Historias;
+  - `global-search.tsx`: además de buscar, es paleta de comandos con Ctrl/⌘+K (`matchActions`; las acciones las define `nexus.tsx`);
+  - `lib/spotlight.ts`: la lógica pura del escaparate;
+  - `/api/steam-art?variant=hero`: banner `library_hero.jpg` con caché R2 en `steam-art/hero/v1/<appid>`. La portada (`header`) mantiene su clave antigua. `heroCandidates()` cae a la portada si no hay banner.
+- Lecciones de interfaz:
+  - un `<button>` centra su contenido en vertical: los botones-tarjeta usan `display:flex;flex-direction:column`;
+  - `Picture()` oculta su texto de carga con `[hidden]`, así que ningún `display:` propio debe anularlo;
+  - con el panel del navegador oculto, las animaciones CSS se congelan y las capturas salen vacías: ejecutar `document.getAnimations().forEach(a=>a.finish())` antes de capturar.
 - Componentes del 26/11/2026:
   - `gaming-activity.tsx`: panel "Tu actividad" de Gaming;
   - `column-chart.tsx`: gráfico de columnas de una serie, con detalle al pasar el ratón y tabla;

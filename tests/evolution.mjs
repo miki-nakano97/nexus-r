@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -122,5 +122,64 @@ await test('views render real numbers, honest empty states and escape titles',()
  const report=renderToStaticMarkup(createElement(YearReport,{entries,activity:{games:[],stories:[]},anime,loading:false,open(){}}));
  assert.ok(report.includes('Informe '+new Date().getFullYear()));assert.ok(report.includes('Desde siempre'));
  const feed=renderToStaticMarkup(createElement(ArchiveFeed,{items:[],loading:false,open(){}}));assert.ok(feed.includes('Todavía no hay movimientos'));
+});
+// ---- Showcase: home spotlight, pulse, 100 % shelf, hero art, palette and the cinematic game page ----
+const {spotlight,perfectShelf,pulse,achievementProgress}=await mod('spotlight');
+const {heroCandidates,artworkCandidates}=await mod('artwork');
+const {matchActions}=await mod('palette');
+const {PulseStrip,Spotlight,PerfectShelf}=await mod('showcase');
+const {default:GameDetail}=await mod('game-detail');
+const games=[
+ {id:'steam-1',kind:'game',title:'Hades',platform:'Steam',appid:1,hours:50,status:'Pendiente',cover:'',synopsis:'',rating:0,characters:[],achievements:{state:'verified',unlocked:10,total:10}},
+ {id:'steam-2',kind:'game',title:'Celeste',platform:'Steam',appid:2,hours:80,status:'Pendiente',cover:'',synopsis:'',rating:0,characters:[],achievements:{state:'verified',unlocked:5,total:20}},
+ {id:'steam-3',kind:'game',title:'Terraria',platform:'Steam',appid:3,hours:120,status:'Pendiente',cover:'',synopsis:'',rating:0,characters:[],achievements:{state:'verified',unlocked:7,total:7}},
+ {id:'ps-1',kind:'game',title:'Horizon',platform:'PlayStation',hours:20,status:'Completado',cover:'',synopsis:'',rating:0,characters:[]},
+ {id:'story-1',kind:'story',title:'Cuando el cielo olvidó',genre:'Fantasía',cover:'',pdf:'/api/files?key=u%2Fp',characters:[{name:'Élan'},{name:'Noct'}]},
+];
+await test('spotlight picks the last game played, the anime being watched and the last edited story',()=>{
+ const activity={games:[ev('steam-2',3,1),ev('steam-1',0,2),ev('deleted',0,5)],stories:[{id:'story-1',title:'x',updated:at(1)}]};
+ const s=spotlight(games,activity,anime,now);
+ assert.equal(s.game.entry.id,'steam-1','the deleted game is ignored');assert.equal(s.game.lastPlayed,at(0));assert.equal(s.game.weekHours,2);
+ assert.equal(s.anime.item.media.id,'kitsu-3');assert.equal(s.anime.watching,true);assert.equal(s.anime.title,'Pokémon');
+ assert.equal(s.story.entry.id,'story-1');assert.equal(s.story.updated,at(1));
+});
+await test('spotlight falls back honestly: most played game, latest anime, no story',()=>{
+ const finished={...anime,library:anime.library.filter(x=>x.personal.status==='Completado')};
+ const s=spotlight(games.filter(e=>e.kind==='game'),null,finished,now);
+ assert.equal(s.game.entry.title,'Terraria');assert.equal(s.game.lastPlayed,null);
+ assert.equal(s.anime.watching,false);assert.equal(s.anime.title,'Attack on Titan','grouped seasons show their series');assert.equal(s.anime.season,'Shingeki no Kyojin');
+ assert.equal(s.story,null);
+ assert.deepEqual(spotlight([],null,null,now),{game:null,anime:null,story:null});
+});
+await test('100 % shelf, pulse and achievement progress',()=>{
+ assert.deepEqual(perfectShelf(games).map(e=>e.title),['Terraria','Hades'],'only verified Steam 100 %, most played first');
+ assert.deepEqual(pulse(games,anime),{hours:270,games:4,perfect:2,episodes:77,series:2,characters:2});
+ assert.deepEqual(achievementProgress(games[1]),{unlocked:5,total:20,percent:25});
+ assert.equal(achievementProgress(games[3]),null,'PlayStation is not verified');
+});
+await test('hero art tries the wide banner first and keeps the cover chain as fallback',()=>{
+ assert.deepEqual(heroCandidates('',42),['/api/steam-art?appid=42&variant=hero&v=1','/api/steam-art?appid=42&v=4']);
+ assert.deepEqual(heroCandidates('https://x.example/c.png',42),['/api/steam-art?appid=42&variant=hero&v=1','https://x.example/c.png','/api/steam-art?appid=42&v=4']);
+ assert.deepEqual(heroCandidates('https://x.example/c.png'),['https://x.example/c.png']);
+ assert.deepEqual(artworkCandidates('',42),['/api/steam-art?appid=42&v=4']);
+});
+await test('palette actions match labels, hints and keywords without accents',()=>{
+ const actions=[{id:'r',label:'Ver el informe',hint:'Tu año en NEXUS-R',keywords:'resumen estadisticas'},{id:'d',label:'Tus datos',hint:'Copia completa',keywords:'backup'},{id:'s',label:'Sincronizar Steam ahora',hint:'Biblioteca'}];
+ assert.equal(matchActions(actions,'').length,3);
+ assert.deepEqual(matchActions(actions,'año').map(a=>a.id),['r']);assert.deepEqual(matchActions(actions,'ESTADÍSTICAS').map(a=>a.id),['r']);
+ assert.deepEqual(matchActions(actions,'backup').map(a=>a.id),['d']);assert.deepEqual(matchActions(actions,'sinc').map(a=>a.id),['s']);
+ assert.deepEqual(matchActions(actions,'zzz'),[]);
+});
+await test('showcase and game page render real data, accessible meters and escaped titles',()=>{
+ const p=renderToStaticMarkup(createElement(PulseStrip,{data:pulse(games,anime)}));
+ assert.ok(p.includes('aria-label="270 h"'),'screen readers get the final number, not the animation');assert.ok(p.includes('Al 100 %'));
+ const s=renderToStaticMarkup(createElement(Spotlight,{data:spotlight(games,{games:[{...ev('steam-2',0,1),title:'<b>x</b>'}],stories:[]},anime,now),open(){}}));
+ assert.ok(s.includes('Ahora mismo'));assert.ok(s.includes('5 / 20 logros · 25 %'));assert.ok(s.includes('VIENDO AHORA'));assert.ok(s.includes('Seguir leyendo'));assert.ok(!s.includes('<b>x</b>'));
+ assert.equal(renderToStaticMarkup(createElement(Spotlight,{data:{game:null,anime:null,story:null},open(){}})),'');
+ const shelf=renderToStaticMarkup(createElement(PerfectShelf,{games:perfectShelf(games),open(){},seeAll(){}}));assert.ok(shelf.includes('2 JUEGOS CON TODOS SUS LOGROS'));assert.ok(shelf.includes('Terraria'));
+ assert.equal(renderToStaticMarkup(createElement(PerfectShelf,{games:[],open(){},seeAll(){}})),'');
+ const d=renderToStaticMarkup(createElement(GameDetail,{entry:games[1],events:[ev('steam-2',0,1.5),ev('steam-2',1,2,'achievements',{total:5})],busy:false,edit(){},remove(){}}));
+ assert.ok(d.includes('id="detail-title"'));assert.ok(d.includes('role="meter"'));assert.ok(d.includes('aria-valuenow="5"'));assert.ok(d.includes('variant=hero'));assert.ok(d.includes('Horas por semana'));assert.ok(d.includes('VER EN STEAM'));
+ const ps=renderToStaticMarkup(createElement(GameDetail,{entry:games[3],events:[],busy:false,edit(){},remove(){}}));assert.ok(ps.includes('sin verificación de trofeos'));assert.ok(!ps.includes('VER EN STEAM'));assert.ok(ps.includes('Todavía no hay cambios registrados'));
 });
 console.log(passed+' evolution tests passed.');
