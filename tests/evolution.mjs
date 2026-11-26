@@ -9,7 +9,7 @@ const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/l
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
-const {playtimeSummary,localDay,startOfWeek,formatDuration,relativeDay,describeEvent,gameHistory}=await mod('activity');
+const {playtimeSummary,localDay,startOfWeek,formatDuration,relativeDay,describeEvent,gameHistory,achievementCount}=await mod('activity');
 const {buildFeed,searchAll}=await mod('feed');
 const {yearReport,reportYears}=await mod('report');
 const {niceCeil}=await mod('chart');
@@ -50,6 +50,8 @@ await test('durations, relative days and event descriptions read naturally',()=>
  assert.equal(relativeDay(at(0),now),'hoy');assert.equal(relativeDay(at(1),now),'ayer');assert.equal(relativeDay(at(3),now),'hace 3 días');
  assert.equal(describeEvent(ev('a',0,1,'achievements',{total:5})),'+1 logro · 5 en total');
  assert.equal(describeEvent(ev('a',0,12,'perfect')),'100 % conseguido · 12 logros');
+ assert.equal(describeEvent(ev('a',0,1,'perfect')),'100 % conseguido · 1 logro');
+ assert.equal(achievementCount(1),'1 logro');assert.equal(achievementCount(12345),'12.345 logros');
  assert.equal(describeEvent(ev('a',0,0.5,'playtime',{source:'manual'})),'+30 min (registro manual)');
  assert.deepEqual(gameHistory([ev('x',3,1),ev('y',0,1),ev('x',0,1)],'x').map(e=>e.at),[at(0),at(3)]);
 });
@@ -186,7 +188,7 @@ await test('showcase and game page render real data, accessible meters and escap
 });
 
 // ---- Play layer: badges, roulette, cinema, ambient colour and the Konami code ----
-const {badges,nextBadge,longestStreak,bestWeek,tierNames}=await mod('badges');
+const {badges,nextBadge,longestStreak,bestWeek,tierNames,badgeUnit}=await mod('badges');
 const {BadgeGrid,BadgeTeaser}=await mod('badges-view');
 const {roulettePool,spinSequence,spinDelays}=await mod('roulette');
 const {default:BacklogRoulette}=await mod('roulette-view');
@@ -214,6 +216,10 @@ await test('next badge is the closest one to its next tier',()=>{
  const list=badges(games,anime,null);const next=nextBadge(list);
  assert.ok(next&&next.next!==null);assert.ok(list.filter(b=>b.next!==null&&b.value>0).every(b=>b.progress<=next.progress));
  assert.equal(nextBadge([]),null);
+ const streak=list.find(b=>b.id==='streak');assert.equal(badgeUnit(streak,1),'día seguido');assert.equal(badgeUnit(streak,3),'días seguidos');assert.equal(badgeUnit(streak,0),'días seguidos');
+ const one={...streak,value:2,next:3,progress:0.5,tier:-1};
+ assert.ok(renderToStaticMarkup(createElement(BadgeTeaser,{badge:one,open(){}})).includes('Te falta 1 día seguido'));
+ assert.ok(renderToStaticMarkup(createElement(BadgeGrid,{list:[{...streak,value:1}]})).includes('día seguido<'));
 });
 await test('roulette pools, reels without consecutive repeats and an easing that slows down',()=>{
  const lib=[...games,{id:'steam-9',kind:'game',title:'Nuevo',platform:'Steam',appid:9,hours:0,status:'Pendiente',characters:[]}];

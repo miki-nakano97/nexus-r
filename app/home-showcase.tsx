@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ArrowUpRight,BookOpen,ChevronLeft,ChevronRight,Flame,Gamepad2,Play,Trophy} from 'lucide-react';
 import type {Entry} from './lib/model';
 import type {Target} from './lib/feed';
-import {formatDuration,relativeDay} from './lib/activity';
+import {achievementCount,formatDuration,relativeDay} from './lib/activity';
 import {achievementProgress,type pulse,type spotlight} from './lib/spotlight';
 import Picture from './picture';
 
@@ -98,7 +98,7 @@ export function PerfectShelf({games,open,seeAll,cinema}:{games:Entry[];open:(t:T
    {games.slice(0,24).map(e=><button key={e.id} className="shelf-card" onClick={()=>open({kind:'game',id:e.id})}>
     <span className="shelf-art"><Picture src={e.cover} title={e.title} appid={e.platform==='Steam'?e.appid:undefined}/><span className="shelf-badge"><Trophy size={12}/> 100 %</span></span>
     <strong title={e.title}>{e.title}</strong>
-    <small>{e.achievements!.total} logros · {formatDuration(e.hours)}</small>
+    <small>{achievementCount(e.achievements!.total)} · {formatDuration(e.hours)}</small>
    </button>)}
   </div>
  </section>;

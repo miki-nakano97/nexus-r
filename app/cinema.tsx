@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {Trophy,X,Pause,Play,SkipBack,SkipForward,Maximize2,ArrowUpRight} from 'lucide-react';
 import type {Entry} from './lib/model';
-import {formatDuration} from './lib/activity';
+import {achievementCount,formatDuration} from './lib/activity';
 import {heroCandidates} from './lib/artwork';
 import Picture from './picture';
 
@@ -34,7 +34,7 @@ export default function Cinema({games,close,open}:{games:Entry[];close:()=>void;
    <span className="cinema-art" aria-hidden="true"><Picture src={game.cover} title={game.title} appid={game.platform==='Steam'?game.appid:undefined} variant="hero"/></span>
    <span className="cinema-shade" aria-hidden="true"/>
    <div className="cinema-text" aria-live="polite">
-    <span className="cinema-kicker"><Trophy size={15}/> 100 %{a?' · '+a.total.toLocaleString('es-ES')+' logros':''}</span>
+    <span className="cinema-kicker"><Trophy size={15}/> 100 %{a?' · '+achievementCount(a.total):''}</span>
     <h2>{game.title}</h2>
     <p>{formatDuration(game.hours)} jugadas · {index+1} de {total}</p>
     <button className="outline" onClick={()=>open(game)}>ABRIR FICHA <ArrowUpRight size={15}/></button>

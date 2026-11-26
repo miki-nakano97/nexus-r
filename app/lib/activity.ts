@@ -68,9 +68,12 @@ export function gameHistory(events: GameEvent[], game: string, limit = 12) {
   return events.filter(e => e.game === game).sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit);
 }
 
+/** "1 logro", "88 logros". */
+export function achievementCount(n: number) { return n.toLocaleString('es-ES') + (n === 1 ? ' logro' : ' logros'); }
+
 export function describeEvent(e: GameEvent) {
-  if (e.kind === 'perfect') return '100 % conseguido · ' + e.delta + ' logros';
-  if (e.kind === 'achievements') return '+' + e.delta + (e.delta === 1 ? ' logro' : ' logros') + ' · ' + e.total + ' en total';
+  if (e.kind === 'perfect') return '100 % conseguido · ' + achievementCount(e.delta);
+  if (e.kind === 'achievements') return '+' + achievementCount(e.delta) + ' · ' + e.total + ' en total';
   return '+' + formatDuration(e.delta) + (e.source === 'manual' ? ' (registro manual)' : '');
 }
 

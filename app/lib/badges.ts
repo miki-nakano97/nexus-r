@@ -5,7 +5,7 @@ import { groups, type Archive } from '../anime/model';
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
 export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis';
 export type Badge = {
-  id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; description: string;
+  id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; one: string; description: string;
   value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
 };
 
@@ -31,12 +31,12 @@ export function bestWeek(events: GameEvent[]) {
   return Math.max(0, ...weeks.values());
 }
 
-function badge(id: BadgeId, name: string, world: Badge['world'], unit: string, description: string, value: number, tiers: number[]): Badge {
+function badge(id: BadgeId, name: string, world: Badge['world'], [one, unit]: [string, string], description: string, value: number, tiers: number[]): Badge {
   const tier = tiers.reduce((t, threshold, i) => value >= threshold ? i : t, -1);
   const next = tier + 1 < tiers.length ? tiers[tier + 1] : null;
   const floor = tier >= 0 ? tiers[tier] : 0;
   return {
-    id, name, world, unit, description, value, tiers, tier,
+    id, name, world, unit, one, description, value, tiers, tier,
     tierName: tier >= 0 ? tierNames[tier] : null, next,
     progress: next === null ? 1 : Math.max(0, Math.min(1, (value - floor) / (next - floor))),
   };
@@ -50,17 +50,20 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
   const characters = stories.reduce((n, e) => n + e.characters.length, 0);
   const forms = stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0);
   return [
-    badge('completist', 'Completista', 'game', 'juegos al 100 %', 'Juegos de Steam con todos sus logros verificados.', games.filter(isPerfect).length, [5, 15, 50, 100, 200]),
-    badge('collector', 'Coleccionista', 'game', 'juegos', 'Juegos en tu biblioteca.', games.length, [25, 100, 250, 500, 1000]),
-    badge('veteran', 'Veterano', 'game', 'horas', 'Horas de juego en toda tu biblioteca.', Math.floor(games.reduce((n, e) => n + e.hours, 0)), [100, 500, 1000, 2500, 5000]),
-    badge('marathon', 'Maratón', 'game', 'horas en una semana', 'Tu semana con más horas registradas.', Math.floor(bestWeek(events)), [5, 10, 20, 35, 50]),
-    badge('streak', 'Racha', 'game', 'días seguidos', 'Tu mejor racha de días seguidos jugando.', longestStreak(events), [3, 7, 14, 30, 60]),
-    badge('otaku', 'Otaku', 'anime', 'episodios', 'Episodios de anime vistos.', (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0), [50, 200, 500, 1000, 2000]),
-    badge('constellation', 'Constelación', 'anime', 'series', 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
-    badge('creator', 'Creador', 'story', 'personajes', 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),
-    badge('metamorphosis', 'Metamorfosis', 'story', 'transformaciones', 'Formas y transformaciones de tus personajes.', forms, [1, 3, 10, 25, 50]),
+    badge('completist', 'Completista', 'game', ['juego al 100 %', 'juegos al 100 %'], 'Juegos de Steam con todos sus logros verificados.', games.filter(isPerfect).length, [5, 15, 50, 100, 200]),
+    badge('collector', 'Coleccionista', 'game', ['juego', 'juegos'], 'Juegos en tu biblioteca.', games.length, [25, 100, 250, 500, 1000]),
+    badge('veteran', 'Veterano', 'game', ['hora', 'horas'], 'Horas de juego en toda tu biblioteca.', Math.floor(games.reduce((n, e) => n + e.hours, 0)), [100, 500, 1000, 2500, 5000]),
+    badge('marathon', 'Maratón', 'game', ['hora en una semana', 'horas en una semana'], 'Tu semana con más horas registradas.', Math.floor(bestWeek(events)), [5, 10, 20, 35, 50]),
+    badge('streak', 'Racha', 'game', ['día seguido', 'días seguidos'], 'Tu mejor racha de días seguidos jugando.', longestStreak(events), [3, 7, 14, 30, 60]),
+    badge('otaku', 'Otaku', 'anime', ['episodio', 'episodios'], 'Episodios de anime vistos.', (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0), [50, 200, 500, 1000, 2000]),
+    badge('constellation', 'Constelación', 'anime', ['serie', 'series'], 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
+    badge('creator', 'Creador', 'story', ['personaje', 'personajes'], 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),
+    badge('metamorphosis', 'Metamorfosis', 'story', ['transformación', 'transformaciones'], 'Formas y transformaciones de tus personajes.', forms, [1, 3, 10, 25, 50]),
   ];
 }
+
+/** The unit that goes with a count: "1 día seguido", "3 días seguidos". */
+export function badgeUnit(b: Badge, n: number) { return n === 1 ? b.one : b.unit; }
 
 /** The badge closest (relatively) to its next tier, for a motivating line on the home page. */
 export function nextBadge(list: Badge[]) {

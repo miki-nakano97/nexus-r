@@ -1,6 +1,6 @@
 'use client';
 import {Trophy,Library,Clock3,Zap,CalendarCheck,Tv,Sparkles,Users,WandSparkles,ArrowUpRight} from 'lucide-react';
-import {type Badge,type BadgeId,tierNames} from './lib/badges';
+import {type Badge,type BadgeId,badgeUnit,tierNames} from './lib/badges';
 
 const icons:Record<BadgeId,typeof Trophy>={completist:Trophy,collector:Library,veteran:Clock3,marathon:Zap,streak:CalendarCheck,otaku:Tv,constellation:Sparkles,creator:Users,metamorphosis:WandSparkles};
 // Tier metals; used only for the emblem, never for text.
@@ -25,7 +25,7 @@ export function BadgeGrid({list}:{list:Badge[]}){
     <span className="badge-tier"><i style={{background:b.tier>=0?tierColors[b.tier]:'#3a3440'}}/>{b.tierName||'Bloqueada'}</span>
     <h3>{b.name}</h3>
     <p>{b.description}</p>
-    <strong>{fmt(b.value)} <small>{b.unit}</small></strong>
+    <strong>{fmt(b.value)} <small>{badgeUnit(b,b.value)}</small></strong>
     {b.next!==null?<>
      <span className="badge-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(b.progress*100)} aria-label={'Progreso hacia '+b.name+' '+tierNames[b.tier+1]}><i style={{width:b.progress*100+'%'}}/></span>
      <small className="badge-next">Siguiente: {tierNames[b.tier+1]} con {fmt(b.next)} · faltan {fmt(b.next-b.value)}</small>
@@ -40,7 +40,7 @@ export function BadgeTeaser({badge,open}:{badge:Badge|null;open:()=>void}){
  if(!badge||badge.next===null)return null;
  return <button className="badge-teaser" onClick={open}>
   <Emblem badge={badge} size={44}/>
-  <span><small>PRÓXIMA INSIGNIA</small><b>{badge.name} {tierNames[badge.tier+1]}</b><em>Te faltan {fmt(badge.next-badge.value)} {badge.unit} · llevas {fmt(badge.value)}</em></span>
+  <span><small>PRÓXIMA INSIGNIA</small><b>{badge.name} {tierNames[badge.tier+1]}</b><em>{badge.next-badge.value===1?'Te falta':'Te faltan'} {fmt(badge.next-badge.value)} {badgeUnit(badge,badge.next-badge.value)} · llevas {fmt(badge.value)}</em></span>
   <span className="badge-teaser-meter" aria-hidden="true"><i style={{width:badge.progress*100+'%'}}/></span>
   <ArrowUpRight size={16}/>
  </button>;

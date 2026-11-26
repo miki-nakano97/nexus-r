@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {Entry} from './lib/model';
 import type {Archive} from './anime/model';
-import {type ActivityData,formatDuration} from './lib/activity';
+import {type ActivityData,achievementCount,formatDuration} from './lib/activity';
 import {monthNames,reportYears,yearReport} from './lib/report';
 import type {Target} from './lib/feed';
 import ColumnChart from './column-chart';
@@ -44,7 +44,7 @@ export default function YearReport({entries,activity,anime,loading,open}:{entrie
     columns={r.gaming.months.map((v,i)=>({key:String(i),label:monthNames[i],axisLabel:monthNames[i].slice(0,3),value:v}))}/>
    <section className="activity-list" aria-labelledby="report-perfect">
     <h3 id="report-perfect">Juegos llevados al 100 %</h3>
-    {r.gaming.perfect.length?<ul>{r.gaming.perfect.map(e=><li key={e.id} className="perfect"><button onClick={()=>open({kind:'game',id:e.game})}>{e.title}</button><span>{e.delta} logros · {longDate(e.at)}</span></li>)}</ul>:<p className="gaming-note">Ninguno registrado en {year}.</p>}
+    {r.gaming.perfect.length?<ul>{r.gaming.perfect.map(e=><li key={e.id} className="perfect"><button onClick={()=>open({kind:'game',id:e.game})}>{e.title}</button><span>{achievementCount(e.delta)} · {longDate(e.at)}</span></li>)}</ul>:<p className="gaming-note">Ninguno registrado en {year}.</p>}
    </section>
   </div>
   <div className="activity-grid">
