@@ -16,6 +16,11 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Iniciar sesión en local: `/signin-with-chatgpt?return_to=/`.
 - Node: el lanzador prefiere `~/.cache/codex-runtimes/.../node.exe` y, si no existe, usa el `node` del sistema.
 - Al abrir la web con la sesión iniciada se lanza sola una sincronización completa con Steam (llamadas reales a la API de Steam con la clave guardada).
+- OneDrive: la carpeta está en OneDrive con archivos a petición.
+  - El 26/11/2026 dejó 558 archivos de `node_modules` solo en la nube, con el motor de OneDrive sin responder. El servidor no arrancaba: "Cannot read package config … unknown error" y "El proveedor de archivos de nube no se está ejecutando".
+  - Solución: renombrar `node_modules`, `npm ci` y borrar la copia vieja. Si Vite detecta otra copia de React, borrar también `node_modules/.vite` y reiniciar.
+  - Para detectarlo, mirar los atributos de los archivos: 0x400000 (RecallOnDataAccess) o 0x1000 (Offline).
+  - Ese día `.wrangler/state` seguía entero en local.
 
 ## Comprobar
 - `npx tsc --noEmit`
