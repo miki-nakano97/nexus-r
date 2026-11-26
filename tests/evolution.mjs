@@ -110,6 +110,8 @@ await test('yearly report: hours by month, top games, 100 %, anime completions, 
  assert.equal(r.busiest,10);assert.equal(r.stories.edited,1);assert.equal(r.stories.characters,2);assert.equal(r.stories.transformations,1);
  assert.deepEqual(r.totals,{games:2,hours:70,perfect:1,anime:2,episodes:77,stories:1});
  assert.equal(yearReport(2025,entries,activity,anime).gaming.hours,5);
+ const inflated={...anime,activity:[...anime.activity,{id:'a9',title:'Pokémon',date:at(1),delta:500,status:'Viendo'}]};
+ assert.equal(yearReport(2026,entries,activity,inflated).anime.episodes,77,'the year never exceeds the episodes watched today');
  assert.deepEqual(reportYears(activity,anime,now),[2026,2025]);
 });
 await test('views render real numbers, honest empty states and escape titles',()=>{

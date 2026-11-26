@@ -27,7 +27,7 @@ let r:Response;
 try{r=await fetch(url,{...options,signal:AbortSignal.timeout(90000)});}catch{throw new Error('No se pudo contactar con NEXUS-R. Comprueba que el servidor siga abierto y vuelve a intentarlo.');}
 let data:{error?:string;entries:Entry[];entry:Entry;url:string;count:number;configured?:boolean;steamId?:string;lastSync?:string|null;skipped?:boolean;checked?:number;remaining?:number;unavailable?:number;rateLimitedUntil?:string};
 try{data=await r.json() as typeof data;}catch{throw new Error('La respuesta del servidor está incompleta. Recarga la página o vuelve a abrir el acceso directo.');}
-if(!r.ok)throw new Error(r.status===401?'Tu sesión ha terminado. Vuelve a abrir NEXUS-R desde el acceso directo o inicia sesión.':data.error||'No se pudo completar la operación.');
+if(!r.ok)throw Object.assign(new Error(r.status===401?'Tu sesión ha terminado. Vuelve a abrir NEXUS-R desde el acceso directo o inicia sesión.':data.error||'No se pudo completar la operación.'),{status:r.status});
 return data;
 }
 function scanSummary(p:ScanProgress){
@@ -95,7 +95,12 @@ async function runSavedSync(automatic=false,libraryUpdated=false,retryFailed=fal
    !automatic,
   );
   if(!automatic&&!startup)setMessage(completed.rateLimitedUntil?'Steam ha pausado la revisión tras '+completed.checked+' juegos. Continuará sola en unos minutos; se conservan los datos anteriores.':'Revisión completa: '+completed.checked+' juegos analizados. '+completed.unavailable+' sin logros verificables; se reintentarán. Clasificación y tablas actualizadas.');
- }catch(e){setSteamError((e as Error).message);setAchievementProgress('Revisión interrumpida. Se conservan los resultados; la cola pendiente se reintentará automáticamente.');}
+ }catch(e){
+  // 409: a sync started by a previous page (e.g. before visiting Anime) is still finishing on the server.
+  // Not an error for an automatic run; the 30-second loop picks the queue up afterwards.
+  if((e as {status?:number}).status===409&&(automatic||startup)){setAchievementProgress('Otra sincronización está terminando; la revisión continuará sola en unos segundos.');return;}
+  setSteamError((e as Error).message);setAchievementProgress('Revisión interrumpida. Se conservan los resultados; la cola pendiente se reintentará automáticamente.');
+ }
  finally{syncActive.current=false;setSteamSyncing(false);}
 }
 useEffect(()=>{

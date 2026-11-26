@@ -31,8 +31,10 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
   const completedByEvent = new Set(animeEvents.filter(a => a.status === 'Completado').map(a => a.title));
   const completed = (anime?.library || []).filter(x => x.personal.status === 'Completado' &&
     (x.personal.finished ? x.personal.finished.startsWith(String(year)) : completedByEvent.has(x.media.title)));
-  // Net change: lowering a counter (a correction) takes episodes back, so the year never exceeds what was watched.
-  const episodes = Math.max(0, animeEvents.reduce((n, a) => n + a.delta, 0));
+  // Net change: lowering a counter (a correction) takes episodes back. The activity log is a record of edits,
+  // not a ledger (some counter changes leave no event), so the year is also capped at what is watched today.
+  const watchedNow = (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0);
+  const episodes = Math.min(watchedNow, Math.max(0, animeEvents.reduce((n, a) => n + a.delta, 0)));
   const genres = new Map<string, number>();
   for (const x of completed) for (const g of x.media.genres) genres.set(g, (genres.get(g) || 0) + 1);
   const animeMonths = Array(12).fill(0) as number[];
