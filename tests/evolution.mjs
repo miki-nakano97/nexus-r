@@ -67,6 +67,7 @@ activity:[
  {id:'a2',title:'Shingeki no Kyojin Season 2',date:at(0,11),delta:9,status:'Completado'},
  {id:'a3',title:'Pokémon',date:at(5),delta:2,status:'Viendo'},
  {id:'a4',title:'Desconocido',date:at(6),delta:0,status:'En pausa'},
+ {id:'a5',title:'Pokémon',date:at(5,20),delta:-1,status:'Viendo'},
 ],shelves:[],characters:[],prefs:{}};
 const entries=[
  {id:'steam-1',kind:'game',title:'Hades',platform:'Steam',hours:50,status:'Pendiente',characters:[],achievements:{state:'verified',unlocked:10,total:10}},
@@ -104,7 +105,7 @@ await test('yearly report: hours by month, top games, 100 %, anime completions, 
  assert.deepEqual(r.gaming.top.map(g=>[g.game,g.hours]),[['ps-1',4],['steam-1',3]]);
  assert.equal(r.gaming.months[10],6);assert.equal(r.gaming.months[9],1);
  assert.equal(r.gaming.achievements,3);assert.equal(r.gaming.perfect.length,1);
- assert.equal(r.anime.completed,2,'one by finish date, one by a Completado event');assert.equal(r.anime.episodes,14);
+ assert.equal(r.anime.completed,2,'one by finish date, one by a Completado event');assert.equal(r.anime.episodes,13,'+3 +9 +2 and a -1 correction');
  assert.deepEqual(r.anime.topRated.map(x=>x.media.id),['kitsu-1','kitsu-2']);assert.deepEqual(r.anime.genres[0],['Action',2]);
  assert.equal(r.busiest,10);assert.equal(r.stories.edited,1);assert.equal(r.stories.characters,2);assert.equal(r.stories.transformations,1);
  assert.deepEqual(r.totals,{games:2,hours:70,perfect:1,anime:2,episodes:77,stories:1});
