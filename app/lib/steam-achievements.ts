@@ -114,6 +114,15 @@ export async function syncAchievements(user:string,key:string,steamId:string,for
   // Only merge the server-owned field; preserve notes and avoid restoring a deleted game.
   await env.DB!.prepare("UPDATE records SET data=json_set(data,'$.achievements',json(?)) WHERE user=? AND id=? AND kind='game' AND json_extract(data,'$.platform')='Steam' AND json_extract(data,'$.appid')=? AND EXISTS (SELECT 1 FROM steam_connections WHERE user=? AND steam_id=?)")
    .bind(JSON.stringify(result),user,e.id,e.appid!,user,steamId).run();
+  // History: compare only two verified readings of the same account, so a first check or a
+  // recovered failure never shows the whole past as "new" achievements.
+  const gained=old?.state==='verified'&&result.state==='verified'?result.unlocked-old.unlocked:0;
+  if(gained>0){
+   const perfect=result.total>0&&result.unlocked===result.total;
+   for(const kind of perfect?['achievements','perfect']:['achievements'])
+    await env.DB!.prepare("INSERT INTO game_activity (user,id,game,title,kind,at,since,delta,total,source) SELECT ?,?,?,?,?,?,?,?,?,'steam' WHERE EXISTS (SELECT 1 FROM records WHERE user=? AND id=? AND kind='game')")
+     .bind(user,crypto.randomUUID(),e.id,e.title,kind,now,old!.checkedAt,kind==='perfect'?result.total:gained,result.unlocked,user,e.id).run();
+  }
  }
  for(let i=0;i<batch.length;i+=4)await Promise.all(batch.slice(i,i+4).map(check));
  const checked=verified+unavailable;

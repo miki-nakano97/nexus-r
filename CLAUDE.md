@@ -11,7 +11,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Las pruebas `*-local.mjs` y `launcher-restart.mjs` actúan contra el servidor real y su base de datos. Crean y borran fichas temporales; ejecutarlas solo cuando haga falta.
 
 ## Arrancar
-- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0002, prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
+- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0003 (0002 y 0003 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
 - Sin navegador: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/abrir-nexus.ps1 -NoBrowser`.
 - Iniciar sesión en local: `/signin-with-chatgpt?return_to=/`.
 - Node: el lanzador prefiere `~/.cache/codex-runtimes/.../node.exe` y, si no existe, usa el `node` del sistema.
@@ -20,7 +20,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (65), `test:gaming` (15), `test:anime` (32), `test:stories` (5).
+- Sin servidor: `npm run test:regression` (70), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (9: historial, actividad conjunta, búsqueda e informe).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
@@ -28,7 +28,22 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Para cambiar esquemas o dependencias, repetir esa comparación con los datos exportados desde `/api/entries` y `/api/anime/library`.
 
 ## Mapa del código
-- `app/nexus.tsx`: Archivo y Gaming (componente cliente único; Anime e Historias redirigen a sus rutas).
+- `app/nexus.tsx`: componente cliente con las secciones Archivo, Gaming e Informe y los modales (Conexiones, Tus datos, ficha y editor). Anime e Historias redirigen a sus rutas.
+- Componentes del 26/11/2026:
+  - `gaming-activity.tsx`: panel "Tu actividad" de Gaming;
+  - `column-chart.tsx`: gráfico de columnas de una serie, con detalle al pasar el ratón y tabla;
+  - `archive-feed.tsx`: actividad reciente de Archivo;
+  - `global-search.tsx`: búsqueda en la barra superior, con `/` como atajo;
+  - `year-report.tsx`: sección Informe;
+  - `data-care.tsx`: copia completa y archivos sin usar.
+
+  Estilos en `app/evolution.css`, cargado después de `globals.css`. La lógica pura está en `app/lib/activity.ts`, `feed.ts` y `report.ts`.
+- Historial de juego (tabla `game_activity`, migración 0003):
+  - Steam solo da totales, así que cada importación registra cuánto han subido las horas desde la anterior (`kind` playtime, `source` steam). Solo cuenta si es la misma cuenta de Steam y el juego ya existía.
+  - Las horas editadas a mano cuentan solo en juegos que no son de Steam (`source` manual).
+  - La revisión de logros registra `achievements` (logros nuevos) y `perfect` (100 %) comparando dos lecturas verificadas. Una primera lectura o un fallo recuperado no generan nada.
+  - Las filas guardan el título, así que sobreviven al borrado del juego. Se consultan con `GET /api/activity?since=&limit=`, que también devuelve la fecha de la última edición de cada historia.
+- `app/lib/references.ts`: `referencedKeys(user)` recorre cualquier cadena de `records` y de las tablas `anime_*`. La usan `DELETE /api/files` y `/api/files/orphans`: el GET lista los archivos sin usar con más de 24 h y el POST los borra tras volver a comprobarlos.
 - `app/lib/`: `model.ts` (esquema `Entry` de `records`), `server.ts` (`authorize`, `readJson`, `HttpError`, `failure`), `assets.ts` (detección del tipo de archivo, propiedad de adjuntos, rangos de bytes), `steam-achievements.ts`, `steam-secret.ts`, `gaming.ts`, `preload.ts`, `scan-library.ts`, `artwork.ts`.
 - `app/api/`: `entries`, `files` (subida, GET/HEAD con rangos, DELETE solo si no está referenciado), `steam` (conexión, biblioteca, logros), `steam-art` (proxy de portadas con caché en R2 `steam-art/v1/<appid>`), `anime/catalog`, `anime/library`, `health`.
 - `app/anime/`: `model.ts`, `provider.ts` (Kitsu: caché y límite de ritmo), `repository.ts` (toda la persistencia; acciones `save`, `complete`, `group`, `add-season`, `series`, `restore`, `import`, `prefs`, `shelf`, `character`, `delete`), `ui/*`. Usa sus propias tablas `anime_*` (migración 0002).
@@ -42,7 +57,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Las migraciones existentes son inmutables: un cambio de esquema necesita una migración nueva y su paso en `abrir-nexus.ps1`.
 - No compartir promesas de red pendientes entre peticiones del Worker; solo valores ya resueltos.
 - No publicar el sitio. Está registrado como privado (`appgprj_6ad53878ba7081919a3b2315ad0f6508`, en `.openai/hosting.json`; no recrearlo) y nunca se ha desplegado. Publicar exigiría migrar los datos locales y configurar `NEXUS_SECRET` como secreto.
-- Pendiente conocido: sin sincronización PSN, sin perfil público, las subidas huérfanas no se limpian solas.
+- Pendiente conocido: sin sincronización PSN y sin perfil público. Las subidas huérfanas se limpian a mano desde Tus datos, nunca solas. La copia completa no tiene todavía restauración desde la web.
 - Revisión visual (25/11/2026, navegador integrado, escritorio y móvil): Archivo, Gaming, Anime e Historias funcionan. Se corrigieron cinco fallos:
   - el worker de PDF.js se sirve desde `public/pdfjs/pdf.worker.min.mjs`, porque si pasa por Vite recibe `/@vite/client` y falla; debe coincidir con `node_modules`, lo comprueba `tests/stories.mjs`;
   - la apertura recorre solo la cola pendiente, sin `force`, y únicamente «Sincronizar ahora» fuerza la revisión completa;

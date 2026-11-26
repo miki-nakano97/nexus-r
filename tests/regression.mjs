@@ -11,6 +11,7 @@ const {build}=require('esbuild');
 const db=new DatabaseSync(':memory:');
 db.exec('CREATE TABLE records (id TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL,updated TEXT NOT NULL,PRIMARY KEY(user,id))');
 db.exec('CREATE TABLE steam_connections (user TEXT PRIMARY KEY,steam_id TEXT NOT NULL,encrypted_key TEXT NOT NULL,last_sync TEXT,last_attempt TEXT)');
+db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0003_activity.sql'),'utf8'));
 const objects=new Map();
 globalThis.testUser='test-miki';
 globalThis.testEnv={
@@ -20,10 +21,11 @@ globalThis.testEnv={
   async batch(statements){db.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());db.exec('COMMIT');return results;}catch(e){db.exec('ROLLBACK');throw e;}}
  },
  BUCKET:{
-  async put(key,bytes,meta){objects.set(key,{body:bytes,size:bytes.length,httpEtag:'"etag-test"',...meta});},
+  async put(key,bytes,meta){objects.set(key,{key,body:bytes,size:bytes.length,httpEtag:'"etag-test"',uploaded:new Date(),...meta});},
   async head(key){return objects.get(key)||null;},
   async get(key,options){const o=objects.get(key);if(!o)return null;return {...o,body:options?.range?o.body.slice(options.range.offset,options.range.offset+options.range.length):o.body};},
-  async delete(key){objects.delete(key);}
+  async delete(key){objects.delete(key);},
+  async list({prefix='',cursor}={}){const all=[...objects.values()].filter(o=>o.key?.startsWith(prefix)).sort((a,b)=>a.key.localeCompare(b.key));const start=Number(cursor||0),page=all.slice(start,start+2);return {objects:page,truncated:start+2<all.length,cursor:String(start+2)};}
  }
 };
 const out=path.join(root,'.sites-runtime','audit-tests');await mkdir(out,{recursive:true});
@@ -32,9 +34,11 @@ const plugin={name:'test-boundaries',setup(b){
  b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='env'?'export const env=globalThis.testEnv':'export async function getChatGPTUser(){return globalThis.testUser?{userId:globalThis.testUser}:null}',loader:'js'}));
 }};
-for(const name of ['entries','files','steam','health','steam-art'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
+for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
 const mod=async name=>import(pathToFileURL(path.join(out,name+'.mjs')).href+'?audit='+Date.now());
-const entries=await mod('entries'),files=await mod('files'),steam=await mod('steam'),health=await mod('health'),art=await mod('steam-art');
+const entries=await mod('entries'),files=await mod('files'),steam=await mod('steam'),health=await mod('health'),art=await mod('steam-art'),activityRoute=await mod('activity');
+const activity=async(query='')=>(await (await activityRoute.GET(req('/api/activity'+query))).json());
+const orphans=await mod('files/orphans');
 const req=(url,method='GET',body,headers={})=>new Request('https://nexus.test'+url,{method,headers:{...(method==='GET'||method==='HEAD'?{}:{origin:'https://nexus.test','content-type':'application/json'}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
 const list=async()=> (await (await entries.GET(req('/api/entries'))).json()).entries;
 const save=entry=>entries.POST(req('/api/entries','POST',entry));
@@ -94,9 +98,39 @@ test('Steam invalid schema or partial data never writes',async()=>{for(const pay
 test('Steam rate limit and network failure reported',async()=>{globalThis.fetch=async()=>new Response('',{status:429});assert.equal((await steam.POST(steamReq())).status,429);globalThis.fetch=async()=>{throw new Error('network secret should not leak')};const r=await steam.POST(steamReq());assert.equal(r.status,502);assert.ok(!(await r.text()).includes('secret'));});
 test('Steam import deduplicates and converts hours',async()=>{globalThis.fetch=async()=>Response.json({response:{games:[{appid:123,name:'Steam game',playtime_forever:120},{appid:123,name:'Steam game',playtime_forever:120}]}});const r=await steam.POST(steamReq());assert.equal((await r.json()).count,1);assert.equal((await list()).find(x=>x.id==='steam-123').hours,2);});
 test('Steam reimport preserves user notes, status, score and custom cover',async()=>{const game=(await list()).find(x=>x.id==='steam-123');await save({...game,cover:pngUrl,rating:9,synopsis:'Mi nota',status:'Completado'});await steam.POST(steamReq());const after=(await list()).find(x=>x.id===game.id);assert.equal(after.rating,9);assert.equal(after.synopsis,'Mi nota');assert.equal(after.cover,pngUrl);assert.equal(after.status,'Completado');});
-test('Steam sync preserves notes edited while the import is in flight',async()=>{const batch=globalThis.testEnv.DB.batch;globalThis.testEnv.DB.batch=async statements=>{const current=(await list()).find(x=>x.id==='steam-123');await save({...current,synopsis:'Edición concurrente',rating:7.5});return batch(statements);};try{await steam.POST(steamReq());const game=(await list()).find(x=>x.id==='steam-123');assert.equal(game.synopsis,'Edición concurrente');assert.equal(game.rating,7.5);}finally{globalThis.testEnv.DB.batch=batch;}});
+test('Steam sync preserves notes edited while the import is in flight',async()=>{const batch=globalThis.testEnv.DB.batch;let interleaved=false;globalThis.testEnv.DB.batch=async statements=>{if(!interleaved){interleaved=true;const current=(await list()).find(x=>x.id==='steam-123');await save({...current,synopsis:'Edición concurrente',rating:7.5});}return batch(statements);};try{await steam.POST(steamReq());const game=(await list()).find(x=>x.id==='steam-123');assert.equal(game.synopsis,'Edición concurrente');assert.equal(game.rating,7.5);}finally{globalThis.testEnv.DB.batch=batch;}});
 test('one minute of Steam playtime is never rounded down to unplayed',async()=>{const previousFetch=globalThis.fetch;try{globalThis.fetch=async()=>Response.json({response:{game_count:1,games:[{appid:123,name:'Steam game',playtime_forever:1}]}});await steam.POST(steamReq());assert.equal((await list()).find(x=>x.id==='steam-123').hours,1/60);}finally{globalThis.fetch=previousFetch;}});
 test('Steam reimport only bumps updated when the game changed',async()=>{const previousFetch=globalThis.fetch;const stamp=()=>db.prepare('SELECT updated FROM records WHERE user=? AND id=?').get('test-miki','steam-123').updated;const library=minutes=>async()=>Response.json({response:{game_count:1,games:[{appid:123,name:'Steam game',playtime_forever:minutes}]}});try{globalThis.fetch=library(1);await steam.POST(steamReq());db.prepare('UPDATE records SET updated=? WHERE user=? AND id=?').run('2000-01-01T00:00:00.000Z','test-miki','steam-123');await steam.POST(steamReq());assert.equal(stamp(),'2000-01-01T00:00:00.000Z');globalThis.fetch=library(61);await steam.POST(steamReq());assert.notEqual(stamp(),'2000-01-01T00:00:00.000Z');assert.equal((await list()).find(x=>x.id==='steam-123').hours,61/60);globalThis.fetch=library(1);await steam.POST(steamReq());}finally{globalThis.fetch=previousFetch;}});
+test('Steam playtime gains between syncs of the same account become history',async()=>{
+ const previousFetch=globalThis.fetch;const library=minutes=>async()=>Response.json({response:{game_count:1,games:[{appid:123,name:'Steam game',playtime_forever:minutes}]}});
+ const count=async()=>(await activity()).games.filter(e=>e.game==='steam-123'&&e.kind==='playtime').length;
+ try{
+  globalThis.fetch=library(60);await steam.POST(steamReq());const before=await count();
+  globalThis.fetch=library(60);await steam.POST(steamReq());assert.equal(await count(),before,'no playtime, no event');
+  globalThis.fetch=library(150);await steam.POST(steamReq());
+  const events=(await activity()).games.filter(e=>e.game==='steam-123'&&e.kind==='playtime');assert.equal(events.length,before+1);
+  assert.equal(events[0].delta,1.5);assert.equal(events[0].total,2.5);assert.equal(events[0].source,'steam');assert.equal(events[0].title,'Steam game');
+  globalThis.fetch=library(90);await steam.POST(steamReq());assert.equal(await count(),before+1,'a lower Steam total is not negative playtime');
+  globalThis.fetch=library(1);await steam.POST(steamReq());
+ }finally{globalThis.fetch=previousFetch;}
+});
+test('manual playtime counts for PlayStation but never for Steam hours edited by hand',async()=>{
+ const ps={id:'ps-history',kind:'game',title:'Juego PS',platform:'PlayStation',hours:2};
+ await save(ps);await save({...ps,hours:2});await save({...ps,hours:5.5});
+ const manual=(await activity()).games.filter(e=>e.game==='ps-history');assert.equal(manual.length,1);assert.equal(manual[0].delta,3.5);assert.equal(manual[0].source,'manual');
+ const steamGame=(await list()).find(x=>x.id==='steam-123');await save({...steamGame,hours:steamGame.hours+10});
+ assert.equal((await activity()).games.filter(e=>e.game==='steam-123'&&e.source==='manual').length,0);
+ await save(steamGame);await entries.DELETE(req('/api/entries?id=ps-history','DELETE'));
+ assert.equal((await activity()).games.filter(e=>e.game==='ps-history').length,1,'history keeps deleted games with their title');
+});
+test('activity endpoint requires identity, validates parameters and isolates users',async()=>{
+ globalThis.testUser=null;assert.equal((await activityRoute.GET(req('/api/activity'))).status,401);
+ globalThis.testUser='other';assert.equal((await activity()).games.length,0);globalThis.testUser='test-miki';
+ assert.equal((await activityRoute.GET(req('/api/activity?since=nope'))).status,400);
+ assert.equal((await activityRoute.GET(req('/api/activity?limit=0'))).status,400);
+ assert.equal((await activity('?since=2999-01-01')).games.length,0);
+ assert.ok(Array.isArray((await activity()).stories));
+});
 test('Steam key is encrypted and status never returns secrets',async()=>{const row=db.prepare('SELECT * FROM steam_connections WHERE user=?').get('test-miki');assert.ok(row.encrypted_key.startsWith('v1.'));assert.ok(!row.encrypted_key.includes('a'.repeat(32)));const r=await steam.GET(req('/api/steam'));const text=await r.text();assert.ok(!text.includes(row.encrypted_key));assert.ok(!text.includes('a'.repeat(32)));assert.equal(JSON.parse(text).configured,true);});
 test('saved key is reused without sending it again',async()=>{globalThis.fetch=async url=>{assert.equal(new URL(url).searchParams.get('key'),'a'.repeat(32));return Response.json({response:{game_count:0}});};assert.equal((await steam.POST(req('/api/steam','POST',{}))).status,200);});
 test('automatic sync respects 15 minute cooldown',async()=>{globalThis.fetch=async()=>{throw new Error('must not call Steam')};const r=await steam.POST(req('/api/steam','POST',{auto:true}));assert.equal(r.status,200);assert.equal((await r.json()).skipped,true);});
@@ -127,6 +161,20 @@ const communityXml=(names=['a','b'],identity='76561199213316247')=>'<playerstats
 const mockCommunity=(xml,names=['A','B'])=>{globalThis.fetch=async url=>{const u=new URL(url);return u.hostname==='steamcommunity.com'?new Response(xml):Response.json(u.pathname.includes('GetSchemaForGame')?{game:{availableGameStats:{achievements:names.map(name=>({name}))}}}:{playerstats:{success:false}});};};
 test('community fallback matches case-insensitive IDs and verifies exact catalogue',async()=>{mockCommunity(communityXml());await steam.POST(achievementReq(true));const a=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(a.state,'verified');assert.equal(a.source,'community');assert.equal(a.unlocked,1);assert.equal(a.total,2);});
 test('community fallback rejects another account, missing rows, truncation and ambiguous IDs',async()=>{for(const [xml,names]of [[communityXml(['a','b'],'other'),['A','B']],[communityXml(['a']),['A','B']],[communityXml().slice(0,-14),['A','B']],[communityXml(['a','a']),['A','a']]]){mockCommunity(xml,names);await steam.POST(achievementReq(true));assert.equal((await list()).find(x=>x.id==='steam-123').achievements.state,'unavailable');}});
+test('new achievements and reaching 100 percent become history, first readings do not',async()=>{
+ const kinds=async()=>(await activity()).games.filter(e=>e.game==='steam-123'&&e.kind!=='playtime').map(e=>e.kind+':'+e.delta+':'+e.total);
+ await save({...(await list()).find(x=>x.id==='steam-123')});
+ db.prepare("UPDATE records SET data=json_remove(data,'$.achievements') WHERE user=? AND id=?").run('test-miki','steam-123');
+ const before=await kinds();
+ mockAchievements(['A','B','C'],[1,0,0]);await steam.POST(achievementReq(true));
+ assert.deepEqual(await kinds(),before,'a first reading is not new achievements');
+ mockAchievements(['A','B','C'],[1,1,0]);await steam.POST(achievementReq(true));
+ mockAchievements(['A','B','C'],[1,1,1]);await steam.POST(achievementReq(true));
+ const after=await kinds();
+ assert.deepEqual(after.slice(0,after.length-before.length).sort(),['achievements:1:2','achievements:1:3','perfect:3:3']);
+ mockAchievements(['A','B','C'],[1,1,1]);await steam.POST(achievementReq(true));
+ assert.equal((await kinds()).length,after.length,'an unchanged reading adds nothing');
+});
 test('429 pauses the queue, keeps previous results and resumes after Retry-After',async()=>{
  mockAchievements();await steam.POST(achievementReq(true));
  const before=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(before.state,'verified');
@@ -151,6 +199,23 @@ test('art endpoint requires identity and validates IDs',async()=>{globalThis.tes
 test('art serves same-origin image bytes without redirect and caches downloads',async()=>{let count=0;const url='https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/123/hash/header.jpg';const bytes=new Uint8Array([255,216,255,224,1,2,3,255,217]);globalThis.fetch=async target=>{count++;return String(target)===url?new Response(bytes,{headers:{'Content-Type':'image/jpeg'}}):Response.json({'123':{success:true,data:{header_image:url}}});};for(let i=0;i<2;i++){const response=await art.GET(req('/api/steam-art?appid=123'));assert.equal(response.status,200);assert.equal(response.headers.get('location'),null);assert.equal(response.headers.get('content-type'),'image/jpeg');assert.deepEqual(new Uint8Array(await response.arrayBuffer()),bytes);}assert.equal(count,2);});
 test('downloaded art survives a fresh server module without contacting Steam',async()=>{const restarted=await mod('steam-art');globalThis.fetch=async()=>{throw new Error('must use persistent cache');};const response=await restarted.GET(req('/api/steam-art?appid=123'));assert.equal(response.status,200);assert.equal(response.headers.get('content-type'),'image/jpeg');assert.equal((await response.arrayBuffer()).byteLength,9);});
 test('art rejects external and unsafe redirect targets',async()=>{for(const [id,url]of [[124,'https://evil.example/art.jpg'],[125,'http://shared.akamai.steamstatic.com/image.jpg'],[126,'https://steamstatic.com.evil.example/img.jpg']]){globalThis.fetch=async()=>Response.json({[id]:{success:true,data:{header_image:url}}});assert.equal((await art.GET(req('/api/steam-art?appid='+id))).status,404);}});
+test('unused uploads are listed after a grace period and only those can be cleaned',async()=>{
+ const make=async()=>(await (await upload(png,'x.png','image')).json()).url;
+ const keyOf=url=>new URL(url,'https://nexus.test').searchParams.get('key');
+ const used=await make(),old=await make(),fresh=await make();
+ assert.equal((await save({id:'orphan-check',kind:'story',title:'Con portada',cover:used})).status,200);
+ for(const url of [used,old])objects.get(keyOf(url)).uploaded=new Date(Date.now()-2*86400000);
+ const listing=await (await orphans.GET(req('/api/files/orphans'))).json();
+ const listed=listing.orphans.map(o=>o.key);
+ assert.ok(listed.includes(keyOf(old)));assert.ok(!listed.includes(keyOf(used)),'a referenced file is never listed');assert.ok(!listed.includes(keyOf(fresh)),'a recent upload is never listed');assert.ok(listing.recent>=1);
+ const r=await (await orphans.POST(req('/api/files/orphans','POST',{keys:[keyOf(old),keyOf(used),keyOf(fresh)]}))).json();
+ assert.equal(r.deleted,1);assert.equal(r.kept,2);
+ assert.ok(!objects.has(keyOf(old)));assert.ok(objects.has(keyOf(used)));assert.ok(objects.has(keyOf(fresh)));
+ globalThis.testUser='other';assert.equal((await orphans.POST(req('/api/files/orphans','POST',{keys:[keyOf(fresh)]}))).status,404);
+ assert.equal((await (await orphans.GET(req('/api/files/orphans'))).json()).orphans.length,0);globalThis.testUser='test-miki';
+ assert.equal((await orphans.POST(req('/api/files/orphans','POST',{keys:[]}))).status,400);
+ await entries.DELETE(req('/api/entries?id=orphan-check','DELETE'));
+});
 test('delete records and then unreferenced uploads',async()=>{for(const e of await list())assert.equal((await entries.DELETE(req('/api/entries?id='+e.id,'DELETE'))).status,200);assert.equal((await list()).length,0);for(const url of [pdfUrl,pngUrl]){assert.equal((await files.DELETE(req(url,'DELETE'))).status,200);assert.equal((await files.GET(req(url))).status,404);}});
 let failed=0;
 try{for(const [name,fn] of tests){try{await fn();console.log('PASS '+name);}catch(error){failed++;console.error('FAIL '+name,error);}}}finally{globalThis.fetch=realFetch;db.close();}

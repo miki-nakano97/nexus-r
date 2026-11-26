@@ -4,6 +4,7 @@ import { authorize, failure, HttpError, readJson } from '../../lib/server';
 import { entrySchema } from '../../lib/model';
 import {syncAchievements} from '../../lib/steam-achievements';
 import {sealKey,openKey} from '../../lib/steam-secret';
+import {activityStatement,playtimeGain} from '../../lib/activity-store';
 
 const credentials = z.object({
  key:z.string().trim().regex(/^[A-Fa-f0-9]{32}$/).optional(),
@@ -98,11 +99,19 @@ export async function POST(req: Request) {
         cover: savedEntries.get(id)?.cover || 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/' + game.appid + '/library_600x900.jpg',
       });
     });
+    // History: only for the same Steam account that produced the previous totals.
+    const sameAccount = !!saved && saved.steam_id === steamId;
+    const seenAt = new Date().toISOString();
+    const playtimeEvents = (entry: typeof entries[number]) => {
+      const gain = sameAccount ? playtimeGain(savedEntries.get(entry.id)?.hours, entry.hours) : null;
+      return gain === null ? [] : [activityStatement(user, { game: entry.id, title: entry.title, kind: 'playtime', at: seenAt, since: saved?.last_sync || null, delta: gain, total: entry.hours, source: 'steam' })];
+    };
     // Only real changes (title, playtime, appid) move a game up in "Últimos registros".
+    // Each chunk writes the games and their history together, so a failure cannot lose a playtime gain.
     for (let i = 0; i < entries.length; i += 50) {
       const chunk = entries.slice(i, i + 50);
-      await env.DB!.batch(chunk.map(entry => env.DB!.prepare("INSERT INTO records (id,user,kind,data,updated) VALUES (?,?,?,?,?) ON CONFLICT(user,id) DO UPDATE SET data=json_set(records.data,'$.title',json_extract(excluded.data,'$.title'),'$.hours',json_extract(excluded.data,'$.hours'),'$.platform','Steam','$.appid',json_extract(excluded.data,'$.appid'),'$.cover',CASE WHEN COALESCE(json_extract(records.data,'$.cover'),'')='' THEN json_extract(excluded.data,'$.cover') ELSE json_extract(records.data,'$.cover') END),updated=CASE WHEN json_extract(records.data,'$.title') IS NOT json_extract(excluded.data,'$.title') OR json_extract(records.data,'$.hours') IS NOT json_extract(excluded.data,'$.hours') OR json_extract(records.data,'$.appid') IS NOT json_extract(excluded.data,'$.appid') OR json_extract(records.data,'$.platform') IS NOT 'Steam' THEN excluded.updated ELSE records.updated END")
-        .bind(entry.id, user, 'game', JSON.stringify(entry), new Date().toISOString())));
+      await env.DB!.batch([...chunk.flatMap(playtimeEvents), ...chunk.map(entry => env.DB!.prepare("INSERT INTO records (id,user,kind,data,updated) VALUES (?,?,?,?,?) ON CONFLICT(user,id) DO UPDATE SET data=json_set(records.data,'$.title',json_extract(excluded.data,'$.title'),'$.hours',json_extract(excluded.data,'$.hours'),'$.platform','Steam','$.appid',json_extract(excluded.data,'$.appid'),'$.cover',CASE WHEN COALESCE(json_extract(records.data,'$.cover'),'')='' THEN json_extract(excluded.data,'$.cover') ELSE json_extract(records.data,'$.cover') END),updated=CASE WHEN json_extract(records.data,'$.title') IS NOT json_extract(excluded.data,'$.title') OR json_extract(records.data,'$.hours') IS NOT json_extract(excluded.data,'$.hours') OR json_extract(records.data,'$.appid') IS NOT json_extract(excluded.data,'$.appid') OR json_extract(records.data,'$.platform') IS NOT 'Steam' THEN excluded.updated ELSE records.updated END")
+        .bind(entry.id, user, 'game', JSON.stringify(entry), new Date().toISOString()))]);
       imported += chunk.length;
     }
     const lastSync=new Date().toISOString();

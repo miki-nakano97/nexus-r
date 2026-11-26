@@ -18,6 +18,7 @@
     "test:anime": "node tests/anime.mjs",
     "test:anime-local": "node tests/anime-local.mjs",
     "test:stories": "node tests/stories.mjs",
+    "test:evolution": "node tests/evolution.mjs",
     "test:stories-local": "node tests/stories-local.mjs"
   },
   "dependencies": {

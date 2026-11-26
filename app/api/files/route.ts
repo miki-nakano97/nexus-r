@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { authorize, failure, HttpError, readBody } from '../../lib/server';
 import { byteRange, sniffFile } from '../../lib/assets';
+import { ownKey, referencedKeys } from '../../lib/references';
 
 export async function POST(req: Request) {
   try {
@@ -68,22 +69,9 @@ export const HEAD = (req: Request) => serve(req, true);
 export async function DELETE(req: Request) {
   try {
     const user = await authorize(req);
-    const key = new URL(req.url).searchParams.get('key') || '';
-    if (!key.startsWith(encodeURIComponent(user) + '/')) throw new HttpError(404, 'Archivo no disponible.');
-    const rows = await env.DB!.prepare('SELECT data FROM records WHERE user=?').bind(user).all<{data:string}>();
-    const { localFileKey } = await import('../../lib/model');
-    for (const row of rows.results) {
-      const entry = JSON.parse(row.data) as import('../../lib/model').Entry;
-      if ([entry.cover, entry.pdf, ...entry.characters.map(c => c.image), ...entry.characters.flatMap(c=>(c.transformations||[]).map(t=>t.image))].some(url => localFileKey(url) === key))
-        throw new HttpError(409, 'El archivo está en uso en una ficha. Quítalo de la ficha antes de eliminarlo.');
-    }
-    const tables=await env.DB!.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('anime_library','anime_series','anime_settings','anime_characters','anime_shelf_items')").all<{name:string}>();
-    for(const {name} of tables.results){
-      const columns=name==='anime_library'?'media,personal':'data';
-      const refs=await env.DB!.prepare(`SELECT ${columns} FROM ${name} WHERE user=?`).bind(user).all<Record<string,string>>();
-      const contains=(value:unknown):boolean=>typeof value==='string'?localFileKey(value)===key:!!value&&typeof value==='object'&&Object.values(value).some(contains);
-      if(refs.results.some(row=>Object.values(row).some(raw=>contains(JSON.parse(raw)))))throw new HttpError(409,'La imagen está en uso en Anime. Quítala de la ficha antes de eliminarla.');
-    }
+    const key = ownKey(user, new URL(req.url).searchParams.get('key') || '');
+    if ((await referencedKeys(user)).has(key))
+      throw new HttpError(409, 'El archivo está en uso en una ficha. Quítalo de la ficha antes de eliminarlo.');
     await env.BUCKET!.delete(key);
     return Response.json({ ok: true });
   } catch (error) { return failure(error); }

@@ -13,6 +13,12 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
 - Filtros, búsqueda, notas y edición.
 - La clave de Steam se guarda cifrada en el servidor después de validar la conexión. Consulta STEAM-CONEXION.md para el uso, sincronización automática y copia de seguridad.
 - La edición de historias modifica la ficha, no el texto del PDF.
+- Desde el 26/11/2026:
+  - Historial de juego: "Tu actividad" en Gaming, con horas por semana, racha y logros recientes, y un apartado "Historial" en cada ficha. Steam solo da el total de horas, así que el historial empieza el día en que se instaló y no reconstruye el pasado.
+  - Actividad reciente de los tres mundos en Archivo.
+  - Búsqueda global en la barra superior (tecla `/`).
+  - Informe anual en la sección Informe.
+  - "Tus datos" (barra lateral o Conexiones): copia completa descargable y limpieza de archivos sin usar, con vista previa y confirmación.
 
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
