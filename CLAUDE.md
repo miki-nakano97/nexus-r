@@ -23,6 +23,8 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - Ese día `.wrangler/state` seguía entero en local.
   - Desde el 26/11/2026 toda la carpeta está marcada como "Mantener siempre en este dispositivo" (`attrib +P -U … /S /D`). Lo que se cree después también queda marcado.
   - `attrib` no cambia elementos ocultos sin `+H`. Solo `.git` debe estar oculta: no poner `+H` en su contenido.
+  - El 27/11/2026 volvió a pasar con la carpeta marcada: 539 archivos de `node_modules`, 72 de `dist` y 2 de `.git` (la rama antigua `evolucion`, ya fusionada en master: "ignoring broken ref") quedaron solo en la nube y el motor de OneDrive no respondía. `.wrangler/state` y el código seguían en local. Se arregló con los mismos pasos más `npm run build`. Tras `npm ci`, el primer arranque dio «Invalid hook call» hasta borrar `node_modules/.vite` con el servidor parado.
+  - Para revisarlo: contar los archivos con atributo 0x401000 fuera de `node_modules`. Si aparecen en `.wrangler/state`, no arrancar y avisar.
 
 ## Comprobar
 - `npx tsc --noEmit`
