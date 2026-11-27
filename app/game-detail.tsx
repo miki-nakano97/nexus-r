@@ -8,6 +8,7 @@ import {achievementProgress} from './lib/spotlight';
 import ColumnChart from './column-chart';
 import {shortHours} from './gaming-activity';
 import Picture from './picture';
+import GameAchievements from './game-achievements';
 
 const weekLabel=(day:string)=>new Date(day+'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
 
@@ -62,6 +63,7 @@ export default function GameDetail({entry,events,busy,edit,remove}:{entry:Entry;
    {played.length>0&&<ColumnChart id={'gd-weeks-'+entry.id} title="Horas por semana" subtitle="Últimas 12 semanas" format={formatDuration} axisFormat={shortHours} tableHeader={['Semana','Horas']}
     columns={weeks.map((w,i)=>({key:w.start,label:'Semana del '+weekLabel(w.start),axisLabel:i%4===3?weekLabel(w.start):'',value:w.hours}))}/>}
   </div>
+  <GameAchievements entry={entry}/>
   <button className="delete" disabled={busy} onClick={remove}><Trash2 size={15}/> Eliminar ficha</button>
  </div>;
 }

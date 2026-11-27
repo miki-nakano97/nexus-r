@@ -11,7 +11,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Las pruebas `*-local.mjs` y `launcher-restart.mjs` actúan contra el servidor real y su base de datos. Crean y borran fichas temporales; ejecutarlas solo cuando haga falta.
 
 ## Arrancar
-- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0003 (0002 y 0003 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
+- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0004 (0002, 0003 y 0004 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
 - Sin navegador: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/abrir-nexus.ps1 -NoBrowser`.
 - Iniciar sesión en local: `/signin-with-chatgpt?return_to=/`.
 - Node: el lanzador prefiere `~/.cache/codex-runtimes/.../node.exe` y, si no existe, usa el `node` del sistema.
@@ -27,8 +27,8 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (71), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (28: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia y Recap).
-- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0002 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
+- Sin servidor: `npm run test:regression` (78), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (34: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia, Recap y crónica).
+- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0004 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
 - Vinext 1.x ya no acepta `--hostname`: el lanzador usa `--host 127.0.0.1`.
@@ -36,12 +36,12 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 
 ## Mapa del código
 - `app/nexus.tsx`: componente cliente con las secciones Archivo, Gaming e Informe y los modales (Conexiones, Tus datos, ficha y editor).
-  - Cada sección tiene su dirección (`/`, `/?s=game`, `/?s=report`; `&f=100` filtra al 100 %) y el botón Atrás funciona.
+  - Cada sección tiene su dirección (`/`, `/?s=game`, `/?s=chronicle`, `/?s=report`; `&f=100` filtra al 100 %) y el botón Atrás funciona.
   - Anime e Historias son rutas propias (`/anime`, `/stories`, con `?tab=read` para abrir el lector).
 - Escaparate del 26/11/2026 (`app/showcase.css`, cargado después de `evolution.css`):
   - `home-showcase.tsx`: en Archivo, cifras que cuentan hacia arriba con la cifra final en `aria-label`, "Ahora mismo" (último juego con arte panorámico, anime en curso o el último, última historia) y la vitrina del 100 %;
   - `game-detail.tsx`: ficha de juego con banner, cifras, barra de logros (`role=meter`), horas por semana e historial;
-  - `world-nav.tsx`: la misma barra de cinco mundos en Anime e Historias;
+  - `world-nav.tsx`: la misma barra de seis puertas (con Crónica) en Anime e Historias;
   - `global-search.tsx`: además de buscar, es paleta de comandos con Ctrl/⌘+K (`matchActions`; las acciones las define `nexus.tsx`);
   - `lib/spotlight.ts`: la lógica pura del escaparate;
   - `/api/steam-art?variant=hero`: banner `library_hero.jpg` con caché R2 en `steam-art/hero/v1/<appid>`. La portada (`header`) mantiene su clave antigua. `heroCandidates()` cae a la portada si no hay banner.
@@ -60,11 +60,21 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - `lib/recap.ts` y `recap.tsx`: NEXUS Recap, de 8 a 9 pantallas tipo historia (avanzan solas cada 6,5 s; ←/→, Espacio y Escape) más tu clase NEXUS (`archetype`). `drawRecapCard` dibuja una tarjeta PNG de 1080×1350 en un lienzo. Solo usa arte del mismo origen, para que se pueda exportar;
   - `lib/holo.ts`: las fichas al 100 % (clase `holo` y `<span class="holo-foil">`) se inclinan hacia el puntero. Hay un solo listener para toda la página y solo actúa con ratón y movimiento permitido;
   - `lib/sound.ts`: efectos sintetizados con WebAudio, sin archivos. Están apagados por defecto; el botón de altavoz de la barra superior los activa (`nexus-sound`), y en modo arcade suenan con onda cuadrada. `lib/confetti.ts` lanza confeti en un lienzo aparte, sin animación si se pide movimiento reducido.
+- Capa crónica del 27/11/2026 (`app/chronicle.css`, cargado después de `cosmos.css`; tabla `steam_achievements`, migración 0004):
+  - cada revisión de logros guarda también el detalle de cada logro: nombre y descripción en español, icono, oculto, conseguido, `unlocktime` (fecha real de Steam) y `percent` (rareza global, `GetGlobalAchievementPercentagesForApp`, sin clave, una vez por semana y juego: `achievements.rarityAt`). Es una caché de Steam: la clave es (user, steam_id, appid, apiname) y se reescribe en cada revisión, conservando una fecha o rareza conocidas si la nueva lectura no las trae;
+  - es aditivo: los recuentos y la verificación se calculan igual que antes, la lectura del detalle nunca lanza (`schemaMeta`, `playerTimes`) y un fallo al guardarlo solo se registra (`console.error`) sin parar la cola. Los iconos solo se aceptan en HTTPS de dominios de Steam;
+  - `achievements.detail` (versión 1) marca los juegos con detalle. Un juego verificado sin detalle vuelve a la cola una vez: la primera apertura tras instalar la capa recorre toda la biblioteca (unos minutos), y después rige otra vez la caché de 6 h;
+  - `GET /api/achievements`: `?view=log` (todo lo conseguido, compacto: `[appid, unlocktime|0, percent|null, nombre, icono]`; el icono es solo el nombre del archivo si está en la ruta estándar del CDN), `?view=game&appid=` (un juego entero) y `?view=hunt` (pendientes más comunes en juegos empezados y juegos a 1–3 logros del 100 %). Solo devuelve juegos que siguen en la biblioteca; sin la tabla, todo sale vacío;
+  - `lib/chronicle.ts` (lógica pura) y `chronicle.tsx`: sección Crónica (`/?s=chronicle`, puerta 04): cifras, «Tal día como hoy», calendario anual (rampa roja de 5 pasos, niveles por raíz cuadrada frente al mejor día, celda ajustada al panel con `cqw`, detalle al pasar y tabla por meses), carrera por años, ritmo por hora y día (perfil Búho nocturno, Madrugador…), récords, línea de platinos (fecha del último logro de cada 100 %, hitos 1, 10, 25, 50…), rarezas (Común ≥50 %, Poco común, Raro, Épico, Legendario <1 %; rampa dorada) y Guía de caza (los ocultos se tapan hasta pulsar Mostrar);
+  - `game-achievements.tsx`: en la ficha de juego, todos los logros (Pendientes del más común al más raro, Conseguidos, Todos) y «Tu ruta al 100 %» (SVG estirado con trazos `non-scaling-stroke`; etiquetas, punto y detalle en HTML para que el texto no encoja en el móvil);
+  - integración: Informe y Recap cuentan los logros del año con su fecha real (Recap añade «Tu logro más raro»); dos insignias nuevas (Cazador de rarezas: logros con menos del 10 %; Trayectoria: años con logros) y la Racha suma los días con logros; Archivo muestra «Tal día como hoy»; la paleta tiene «Abrir la Crónica» y «Guía de caza». Mientras Steam revisa, el aviso de subida de nivel espera para salir una sola vez;
+  - pruebas: la simulación de D1 en `tests/regression.mjs` serializa los `batch` (D1 los ejecuta atómicos y la revisión hace cuatro a la vez).
 - Lecciones de interfaz:
   - con la emulación de tamaño del navegador integrado puede colarse una rueda del ratón que amplía la galaxia al máximo: la tecla 0 la centra;
   - `tests/upload-local.mjs` falló una vez con 500 en lugar de 413 (Vite «fetch failed» cuando el worker rechaza 22 MB sin leerlos). Repetida tres veces, pasó.
   - un `<button>` centra su contenido en vertical: los botones-tarjeta usan `display:flex;flex-direction:column`;
   - `Picture()` oculta su texto de carga con `[hidden]`, así que ningún `display:` propio debe anularlo;
+  - las reglas genéricas `… span{display:flex;flex:1}` de los paneles excluyen `.ach-icon` (`:not(.ach-icon)`), o el icono se estira;
   - con el panel del navegador oculto, las animaciones CSS se congelan y las capturas salen vacías: ejecutar `document.getAnimations().forEach(a=>a.finish())` antes de capturar.
 - Componentes del 26/11/2026:
   - `gaming-activity.tsx`: panel "Tu actividad" de Gaming;
@@ -82,14 +92,14 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - Las filas guardan el título, así que sobreviven al borrado del juego. Se consultan con `GET /api/activity?since=&limit=`, que también devuelve la fecha de la última edición de cada historia.
 - `app/lib/references.ts`: `referencedKeys(user)` recorre cualquier cadena de `records` y de las tablas `anime_*`. La usan `DELETE /api/files` y `/api/files/orphans`: el GET lista los archivos sin usar con más de 24 h y el POST los borra tras volver a comprobarlos.
 - `app/lib/`: `model.ts` (esquema `Entry` de `records`), `server.ts` (`authorize`, `readJson`, `HttpError`, `failure`), `assets.ts` (detección del tipo de archivo, propiedad de adjuntos, rangos de bytes), `steam-achievements.ts`, `steam-secret.ts`, `gaming.ts`, `preload.ts`, `scan-library.ts`, `artwork.ts`.
-- `app/api/`: `entries`, `files` (subida, GET/HEAD con rangos, DELETE solo si no está referenciado), `steam` (conexión, biblioteca, logros), `steam-art` (proxy de portadas con caché en R2 `steam-art/v1/<appid>`), `anime/catalog`, `anime/library`, `health`.
+- `app/api/`: `entries`, `files` (subida, GET/HEAD con rangos, DELETE solo si no está referenciado), `steam` (conexión, biblioteca, logros), `achievements` (registro de logros de la crónica), `steam-art` (proxy de portadas con caché en R2 `steam-art/v1/<appid>`), `anime/catalog`, `anime/library`, `health`.
 - `app/anime/`: `model.ts`, `provider.ts` (Kitsu: caché y límite de ritmo), `repository.ts` (toda la persistencia; acciones `save`, `complete`, `group`, `add-season`, `series`, `restore`, `import`, `prefs`, `shelf`, `character`, `delete`), `ui/*`. Usa sus propias tablas `anime_*` (migración 0002).
 - `app/stories/`: biblioteca, editor, `reader.tsx` (PDF.js 6.4.299 con recursos en `public/pdfjs`), personajes con transformaciones.
 - `components/ui/`: plantilla shadcn sin usar.
 
 ## Reglas
 - Toda consulta filtra por `user`. Toda escritura pasa por `authorize()`, que comprueba el origen.
-- Los logros solo los escribe el servidor: `POST /api/entries` descarta `achievements`.
+- Los logros solo los escribe el servidor: `POST /api/entries` descarta `achievements`, y `steam_achievements` solo lo escribe la revisión de Steam.
 - Las fichas de anime usan `revision` para la concurrencia optimista (409 si cambió).
 - Las migraciones existentes son inmutables: un cambio de esquema necesita una migración nueva y su paso en `abrir-nexus.ps1`.
 - No compartir promesas de red pendientes entre peticiones del Worker; solo valores ya resueltos.

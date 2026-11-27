@@ -1,3 +1,4 @@
+import { rarest, type AchievementLog } from './chronicle';
 import { isPerfect, type Entry } from './model';
 import type { ActivityData } from './activity';
 import type { Archive } from '../anime/model';
@@ -35,8 +36,11 @@ export function archetype(entries: Entry[], anime: Archive | null): ArchetypeId 
   return (Object.keys(scores) as ArchetypeId[]).reduce((best, id) => scores[id] > scores[best] ? id : best, 'explorer');
 }
 
-export function recapData(year: number, entries: Entry[], anime: Archive | null, activity: ActivityData | null, badgeList: Badge[], level: NexusLevel) {
-  const report = yearReport(year, entries, activity, anime);
+export function recapData(year: number, entries: Entry[], anime: Archive | null, activity: ActivityData | null, badgeList: Badge[], level: NexusLevel, log: AchievementLog | null = null) {
+  const report = yearReport(year, entries, activity, anime, log);
+  const unlocks = log?.unlocks || [];
+  const ofYear = rarest(unlocks.filter(u => u.at !== null && new Date(u.at).getFullYear() === year), 1)[0];
+  const rareOne = ofYear || rarest(unlocks, 1)[0] || null;
   const games = entries.filter(e => e.kind === 'game');
   const top = [...games].sort((a, b) => b.hours - a.hours || a.title.localeCompare(b.title, 'es')).slice(0, 5);
   const unlocked = games.reduce((n, e) => n + (e.platform === 'Steam' && e.achievements?.state === 'verified' ? e.achievements.unlocked : 0), 0);
@@ -63,6 +67,7 @@ export function recapData(year: number, entries: Entry[], anime: Archive | null,
     badges: { earned: earned.length, total: badgeList.length, best },
     level: { level: level.level, rank: level.rank, xp: level.xp },
     archetype: { id, ...archetypes[id] },
+    rare: rareOne && rareOne.percent !== null ? { name: rareOne.name, percent: rareOne.percent, appid: rareOne.appid, icon: rareOne.icon, game: entries.find(e => e.id === rareOne.game)?.title || 'Steam', ofYear: !!ofYear } : null,
   };
 }
 export type RecapData = ReturnType<typeof recapData>;

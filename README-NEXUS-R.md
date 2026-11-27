@@ -32,6 +32,9 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - NEXUS Recap: tu archivo contado en historias, con una tarjeta para descargar.
   - Fichas holográficas para los juegos al 100 %.
   - Sonido opcional (botón del altavoz) y confeti en los grandes momentos.
+  - Crónica: cada logro de Steam con su fecha real, su rareza y su icono. Calendario por años, «Tal día como hoy», línea de platinos, rarezas, récords, tu ritmo de caza y una Guía de caza con los logros pendientes más fáciles.
+  - En la ficha de cada juego de Steam, la lista completa de logros y tu ruta al 100 %.
+  - Dos insignias nuevas (Cazador de rarezas y Trayectoria); Informe y Recap usan las fechas reales de los logros.
 
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.

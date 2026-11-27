@@ -1,17 +1,18 @@
 import { isPerfect, type Entry } from './model';
 import { type ActivityData, type GameEvent, localDay, startOfWeek } from './activity';
 import { groups, type Archive } from '../anime/model';
+import { dated, type AchievementLog } from './chronicle';
 
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
-export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis';
+export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis';
 export type Badge = {
   id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; one: string; description: string;
   value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
 };
 
-/** Longest run of consecutive local days with playtime in the history. */
-export function longestStreak(events: GameEvent[]) {
-  const days = [...new Set(events.filter(e => e.kind === 'playtime').map(e => localDay(e.at)))].sort();
+/** Longest run of consecutive local days with playtime in the history (plus any extra active days, e.g. achievement days). */
+export function longestStreak(events: GameEvent[], extraDays: string[] = []) {
+  const days = [...new Set([...events.filter(e => e.kind === 'playtime').map(e => localDay(e.at)), ...extraDays])].sort();
   let best = 0, run = 0, prev: Date | null = null;
   for (const day of days) {
     const d = new Date(day + 'T00:00:00');
@@ -43,18 +44,23 @@ function badge(id: BadgeId, name: string, world: Badge['world'], [one, unit]: [s
 }
 
 /** The archive's own achievements, computed from real data only. */
-export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null): Badge[] {
+export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null, log: AchievementLog | null = null): Badge[] {
   const games = entries.filter(e => e.kind === 'game');
   const stories = entries.filter(e => e.kind === 'story');
   const events = activity?.games || [];
   const characters = stories.reduce((n, e) => n + e.characters.length, 0);
   const forms = stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0);
+  const unlocks = log?.unlocks || [];
+  const unlockDays = dated(unlocks).map(u => localDay(new Date(u.at)));
+  const huntYears = new Set(dated(unlocks).map(u => new Date(u.at).getFullYear())).size;
   return [
     badge('completist', 'Completista', 'game', ['juego al 100 %', 'juegos al 100 %'], 'Juegos de Steam con todos sus logros verificados.', games.filter(isPerfect).length, [5, 15, 50, 100, 200]),
     badge('collector', 'Coleccionista', 'game', ['juego', 'juegos'], 'Juegos en tu biblioteca.', games.length, [25, 100, 250, 500, 1000]),
     badge('veteran', 'Veterano', 'game', ['hora', 'horas'], 'Horas de juego en toda tu biblioteca.', Math.floor(games.reduce((n, e) => n + e.hours, 0)), [100, 500, 1000, 2500, 5000]),
     badge('marathon', 'Maratón', 'game', ['hora en una semana', 'horas en una semana'], 'Tu semana con más horas registradas.', Math.floor(bestWeek(events)), [5, 10, 20, 35, 50]),
-    badge('streak', 'Racha', 'game', ['día seguido', 'días seguidos'], 'Tu mejor racha de días seguidos jugando.', longestStreak(events), [3, 7, 14, 30, 60]),
+    badge('streak', 'Racha', 'game', ['día seguido', 'días seguidos'], 'Tu mejor racha de días seguidos jugando o consiguiendo logros.', longestStreak(events, unlockDays), [3, 7, 14, 30, 60]),
+    badge('hunter', 'Cazador de rarezas', 'game', ['logro raro', 'logros raros'], 'Logros que tiene menos del 10 % de los jugadores de Steam.', unlocks.filter(u => u.percent !== null && u.percent < 10).length, [1, 10, 50, 150, 400]),
+    badge('trajectory', 'Trayectoria', 'game', ['año cazando', 'años cazando'], 'Años distintos en los que has conseguido logros.', huntYears, [1, 3, 5, 8, 12]),
     badge('otaku', 'Otaku', 'anime', ['episodio', 'episodios'], 'Episodios de anime vistos.', (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0), [50, 200, 500, 1000, 2000]),
     badge('constellation', 'Constelación', 'anime', ['serie', 'series'], 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
     badge('creator', 'Creador', 'story', ['personaje', 'personajes'], 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),

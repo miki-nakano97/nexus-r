@@ -71,6 +71,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la biblioteca de anime. Consulta .sites-runtime\anime-schema.log.' }
     & $nodeExe --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0003_activity.sql *> (Join-Path $stateDir 'activity-schema.log')
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el historial de juego. Consulta .sites-runtime\activity-schema.log.' }
+    & $nodeExe --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0004_achievements.sql *> (Join-Path $stateDir 'achievements-schema.log')
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la crónica de logros. Consulta .sites-runtime\achievements-schema.log.' }
     $server = Start-Process -FilePath $nodeExe -ArgumentList @('scripts/run-framework.mjs','dev','--host','127.0.0.1','--port','5173') -WorkingDirectory $projectRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stateDir 'server.log') -RedirectStandardError (Join-Path $stateDir 'server-error.log')
     Set-Content -LiteralPath (Join-Path $stateDir 'server.pid') -Value $server.Id
     $ready = $false

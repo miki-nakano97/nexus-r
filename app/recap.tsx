@@ -10,6 +10,8 @@ import {LevelRing} from './level-view';
 import {confetti} from './lib/confetti';
 import {sfx} from './lib/sound';
 import Picture from './picture';
+import {AchievementIcon} from './chronicle';
+import {formatPercent} from './lib/chronicle';
 
 const SLIDE_MS=6500;
 const fmt=(n:number)=>Math.round(n).toLocaleString('es-ES');
@@ -72,7 +74,7 @@ export default function Recap({data,close}:{data:RecapData;close:()=>void}){
   {id:'hours',art:top,node:<><span className="recap-kicker">HORAS DE JUEGO</span><Big value={data.hours} unit="horas"/><p>Eso son {fmt(data.hours/24)} días enteros sin soltar el mando, repartidos en {fmt(data.played)} de tus {fmt(data.games)} juegos.</p>{data.hoursYear>0&&<p className="recap-note">+{formatDuration(data.hoursYear)} registradas este año en tu historial.</p>}</>},
   ...(data.top.length?[{id:'top',art:top,node:<><span className="recap-kicker">TU PODIO</span><h2>Los que más te han atrapado<span className="red">.</span></h2>
    <ol className="recap-podium">{data.top.map((g,i)=><li key={g.id}><span>{i+1}</span><div><b>{g.title}{g.perfect&&<Trophy size={14} aria-label="completado al 100 %"/>}</b><i style={{width:Math.max(4,g.hours/Math.max(1,data.top[0].hours)*100)+'%'}}/></div><small>{formatDuration(g.hours)}</small></li>)}</ol></>}]:[]),
-  {id:'trophies',node:<><span className="recap-kicker">LOGROS</span><Big value={data.perfect} unit={data.perfect===1?'juego al 100 %':'juegos al 100 %'}/><p>{fmt(data.achievements)} logros desbloqueados en Steam.{data.achievementsYear>0?' '+fmt(data.achievementsYear)+' de ellos este año.':''}</p></>},
+  {id:'trophies',node:<><span className="recap-kicker">LOGROS</span><Big value={data.perfect} unit={data.perfect===1?'juego al 100 %':'juegos al 100 %'}/><p>{fmt(data.achievements)} logros desbloqueados en Steam.{data.achievementsYear>0?' '+fmt(data.achievementsYear)+' de ellos este año.':''}</p>{data.rare&&<div className="recap-rare"><AchievementIcon appid={data.rare.appid} icon={data.rare.icon} size={56}/><span><small>{data.rare.ofYear?'TU LOGRO MÁS RARO DE '+data.year:'TU LOGRO MÁS RARO'}</small><b>«{data.rare.name}»</b><em>{data.rare.game} · solo el {formatPercent(data.rare.percent)} de los jugadores</em></span></div>}</>},
   ...(data.series?[{id:'anime',node:<><span className="recap-kicker">ANIME</span><Big value={data.episodes} unit="episodios"/><p>Unas {fmt(data.animeHours)} h delante de la pantalla en {data.series===1?'1 serie':data.series+' series'}.</p>
    {data.favourite&&<div className="recap-fav">{data.favourite.poster&&<img src={data.favourite.poster} alt=""/>}<span><small>{data.favourite.rating>=0?'TU MEJOR NOTA':'LA QUE MÁS HAS VISTO'}</small><b>{data.favourite.title}</b>{data.favourite.rating>=0&&<em>{data.favourite.rating.toLocaleString('es-ES')} / 10</em>}</span></div>}</>}]:[]),
   {id:'stories',node:<><span className="recap-kicker">HISTORIAS</span>{data.characters?<><Big value={data.characters} unit={data.characters===1?'personaje':'personajes'}/><p>{data.stories===1?'1 historia':data.stories+' historias'} y {data.forms===1?'1 transformación':data.forms+' transformaciones'}. Mundos que solo existen porque tú los escribiste.</p></>:<><h2>Tu primera historia te espera<span className="red">.</span></h2><p>Los personajes que crees aparecerán aquí el año que viene.</p></>}</>},

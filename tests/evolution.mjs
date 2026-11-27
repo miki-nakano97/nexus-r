@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -197,7 +197,7 @@ const {vividColor,sequenceDetector,KONAMI}=await mod('ambient');
 await test('badge tiers, progress and thresholds come from real numbers',()=>{
  const list=badges(games,anime,{games:[ev('steam-1',0,6),ev('steam-1',1,6),ev('steam-1',2,1),ev('steam-1',9,2)],stories:[]});
  const by=Object.fromEntries(list.map(b=>[b.id,b]));
- assert.equal(list.length,9);
+ assert.equal(list.length,11);assert.equal(by.hunter.value,0);assert.equal(by.trajectory.tier,-1);
  assert.equal(by.completist.value,2);assert.equal(by.completist.tier,-1);assert.equal(by.completist.tierName,null);assert.equal(by.completist.next,5);assert.equal(by.completist.progress,0.4);
  assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Bronce');assert.equal(by.veteran.next,500);
  assert.equal(by.marathon.value,13,'Mon 23 Nov week: 6 + 6 + 1');assert.equal(by.streak.value,3);assert.equal(by.streak.tierName,'Bronce');
@@ -331,7 +331,7 @@ await test('Recap data, class and the stories markup',()=>{
  const d=recapData(2026,games,anime,{games:[],stories:[]},list,lv);
  assert.equal(d.top[0].title,'Terraria');assert.equal(d.hours,270);assert.equal(d.perfect,2);assert.equal(d.achievements,22);
  assert.equal(d.episodes,77);assert.equal(d.series,2);assert.equal(d.favourite.title,'Shingeki no Kyojin');assert.equal(d.favourite.rating,9);
- assert.equal(d.characters,2);assert.equal(d.badges.total,9);assert.equal(d.archetype.name,'El devoto');
+ assert.equal(d.characters,2);assert.equal(d.badges.total,11);assert.equal(d.archetype.name,'El devoto');
  const html=renderToStaticMarkup(createElement(Recap,{data:d,close(){}}));
  assert.ok(html.includes('NEXUS RECAP · 2026'));assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('1 / 9'));assert.ok(html.includes('Miki, esto es lo que has construido'));
  const noAnime=renderToStaticMarkup(createElement(Recap,{data:{...d,series:0},close(){}}));assert.ok(noAnime.includes('1 / 8'),'no anime, no anime slide');
@@ -347,5 +347,95 @@ await test('missions, level and universe render accessible markup; sound and con
  const u=renderToStaticMarkup(createElement(Universe,{entries:games,anime,close(){},open(){}}));
  assert.ok(u.includes('role="dialog"'));assert.ok(u.includes('Tu universo'));assert.ok(u.includes('aria-pressed="true"'));assert.ok(u.includes('4 juegos, 2 series, 1 historia'));
  setSound(true);sfx.tick();sfx.land();sfx.whoosh();confetti();assert.equal(typeof installHolo(),'function');
+});
+// Capa crónica: the dated achievement log.
+const {parseLog,emptyLog,iconUrl,rarityTier,rarityBreakdown,formatPercent,rarest,dayCounts,longestRun,chronicleYears,yearlyCounts,heatmap,yearSummary,rhythm,perfectTimeline,onThisDay,chronicleRecords,routeTo,spanLabel}=await mod('chronicle');
+const {default:Chronicle,ThisDayTeaser,AchievementIcon}=await mod('chronicle-view');
+const {default:GameAchievements}=await mod('game-achievements');
+const {yearReport:yearReportLog,reportYears:reportYearsLog}=await mod('report');
+const T=(y,m,d,h=20)=>Math.floor(new Date(y,m-1,d,h).getTime()/1000);
+const rawLog={steamId:'765',games:{'1':'steam-1','2':'steam-2','3':'steam-3'},unlocks:[
+ ...Array.from({length:10},(_,i)=>[1,T(2024,3,1+Math.floor(i/4),10+i),i===9?0.6:40,'Hades '+i,'h'+i+'.jpg']),
+ [3,T(2019,11,27,23),70,'Primer golpe','t0.jpg'],...Array.from({length:5},(_,i)=>[3,T(2023,6,10+i,23),12-i*2,'Terraria '+i,'t'+(i+1)+'.jpg']),[3,T(2025,1,5,2),3.5,'Moon Lord','tm.jpg'],
+ [2,T(2026,11,27,0),25,'Fresa','c1.jpg'],[2,0,null,'Sin fecha','c2.jpg'],
+ ['x',1,2,'bad'],[4,'nope',null,5],null,
+]};
+const log=parseLog(rawLog);
+await test('achievement log parses defensively and builds icon URLs only from safe names',()=>{
+ assert.equal(log.unlocks.length,19);assert.equal(log.steamId,'765');
+ assert.equal(log.unlocks[0].game,'steam-1');assert.equal(log.unlocks.find(u=>u.name==='Sin fecha').at,null);
+ assert.equal(parseLog(null).unlocks.length,0);assert.equal(parseLog({unlocks:'x'}).unlocks.length,0);
+ assert.equal(iconUrl(1,'h0.jpg'),'https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1/h0.jpg');
+ assert.equal(iconUrl(1,'https://cdn.fastly.steamstatic.com/a.jpg'),'https://cdn.fastly.steamstatic.com/a.jpg');
+ assert.equal(iconUrl(1,'../evil'),'');assert.equal(iconUrl(1,''),'');
+});
+await test('rarity tiers, breakdown, rarest and percentages',()=>{
+ assert.deepEqual([50,49.9,20,5,4.99,1,0.99].map(p=>rarityTier(p).name),['Común','Poco común','Poco común','Raro','Épico','Épico','Legendario']);
+ assert.equal(rarityTier(null),null);
+ const b=rarityBreakdown(log.unlocks);
+ assert.deepEqual(b.tiers.map(t=>t.count),[1,10,4,2,1]);assert.equal(b.unknown,1);assert.equal(b.known,18);
+ assert.deepEqual(rarest(log.unlocks,2).map(u=>u.name),['Hades 9','Moon Lord']);
+ assert.equal(formatPercent(0.05),'<0,1 %');assert.equal(formatPercent(3.5),'3,5 %');assert.equal(formatPercent(42),'42 %');
+});
+await test('days, streaks, years and the calendar grid',()=>{
+ assert.deepEqual(longestRun(['2024-03-01','2024-03-02','2024-03-03','2024-03-05','2024-03-03']),{length:3,start:'2024-03-01',end:'2024-03-03'});
+ assert.equal(longestRun([]).length,0);
+ const days=dayCounts(log.unlocks);
+ assert.equal(days.get('2024-03-01').count,4);assert.equal(days.get('2024-03-01').games.get('steam-1'),4);
+ assert.deepEqual(chronicleYears(log.unlocks),[2026,2025,2024,2023,2019]);
+ assert.deepEqual(yearlyCounts(log.unlocks,2026).map(y=>[y.year,y.count]),[[2019,1],[2020,0],[2021,0],[2022,0],[2023,5],[2024,10],[2025,1],[2026,1]]);
+ const map=heatmap(2024,days,new Date(2026,10,27));
+ assert.equal(map.weeks.length,53);assert.ok(map.weeks.every(w=>w.length===7));assert.equal(map.max,4);
+ assert.equal(map.weeks[0][0].day,'2024-01-01','1 Jan 2024 is a Monday');
+ const cell=day=>map.weeks.flat().find(c=>c.day===day);
+ assert.equal(cell('2024-03-01').level,4);assert.equal(cell('2024-03-03').level,3);assert.equal(cell('2024-03-04').level,0);
+ assert.equal(cell('2025-01-05').inYear,false);assert.equal(map.months.length,12);assert.deepEqual(map.months[2],{label:'mar',week:8});
+ const s=yearSummary(2024,log.unlocks);
+ assert.equal(s.total,10);assert.equal(s.activeDays,3);assert.deepEqual(s.best,{day:'2024-03-01',count:4,game:'steam-1'});assert.equal(s.streak.length,3);assert.equal(s.months[2],10);assert.equal(s.games,1);
+});
+await test('rhythm, 100 % timeline, this day and records',()=>{
+ const r=rhythm(log.unlocks);
+ assert.equal(r.total,18);assert.equal(r.peak,23);assert.equal(r.profile.id,'owl');assert.equal(r.hours[23],6);assert.equal(r.weekdays.reduce((a,b)=>a+b,0),18);
+ const {runs,undated}=perfectTimeline(games,log.unlocks);
+ assert.deepEqual(runs.map(x=>[x.n,x.entry.id,x.milestone]),[[1,'steam-1',true],[2,'steam-3',false]]);assert.equal(undated,0);
+ assert.equal(spanLabel(runs[0].days),'en 2 días');assert.equal(runs[1].count,7);
+ const memories=onThisDay(log.unlocks,new Date(2026,10,27,12));
+ assert.deepEqual(memories.map(m=>[m.year,m.ago,m.items.map(u=>u.name)]),[[2019,7,['Primer golpe']]],'the same day this year does not count');
+ const rec=chronicleRecords(log.unlocks,runs);
+ assert.equal(rec.first.name,'Primer golpe');assert.deepEqual(rec.bestDay,{day:'2024-03-01',count:4,game:'steam-1'});
+ assert.equal(rec.streak.length,5);assert.equal(rec.streak.start,'2023-06-10');assert.equal(rec.fastest.entry.id,'steam-1');assert.equal(rec.longest.entry.id,'steam-3');
+ assert.equal(rec.rarest.name,'Hades 9');assert.equal(rec.years,5);assert.equal(rec.activeDays,11);
+ assert.deepEqual(routeTo([3,1,2]),[{at:1,count:1},{at:2,count:2},{at:3,count:3}]);
+ assert.deepEqual([0.5,1,45,400,1866].map(spanLabel),['en un solo día','en 1 día','en 45 días','en 13 meses','en 5,1 años']);
+});
+await test('the log feeds badges, the yearly report and the Recap',()=>{
+ const by=Object.fromEntries(badges(games,anime,null,log).map(b=>[b.id,b]));
+ assert.equal(by.hunter.value,5);assert.equal(by.hunter.tierName,'Bronce');assert.equal(by.trajectory.value,5);assert.equal(by.trajectory.tierName,'Oro');
+ assert.equal(by.streak.value,5,'achievement days count towards the streak');
+ assert.equal(longestStreak([],['2026-01-01','2026-01-02']),2);
+ const r=yearReportLog(2024,games,{games:[],stories:[]},anime,log);
+ assert.equal(r.gaming.achievements,10);assert.deepEqual(r.gaming.perfect.map(e=>[e.game,e.delta]),[['steam-1',10]]);assert.equal(r.daysPerMonth[2],3);
+ assert.equal(new Date(r.since.achievements).getFullYear(),2019);assert.equal(r.since.gaming,null);
+ assert.ok(reportYearsLog(null,null,new Date(2026,10,27),log).includes(2019));
+ assert.equal(yearReportLog(2024,games,{games:[],stories:[]},anime).gaming.achievements,0,'without a log, the activity history decides');
+ const list=badges(games,anime,null,log),d=recapData(2026,games,anime,{games:[],stories:[]},list,nexusLevel(games,anime,list,0),log);
+ assert.deepEqual(d.rare,{name:'Fresa',percent:25,appid:2,icon:'c1.jpg',game:'Celeste',ofYear:true});
+ assert.equal(recapData(2026,games,anime,null,list,nexusLevel(games,anime,list,0)).rare,null);
+ assert.ok(renderToStaticMarkup(createElement(Recap,{data:d,close(){}})).includes('Recap'));
+});
+await test('Crónica, the home teaser and the game list render real, accessible markup',()=>{
+ assert.ok(renderToStaticMarkup(createElement(Chronicle,{entries:games,log:null,open(){},syncing:false,progress:null})).includes('Abriendo tu crónica'));
+ const empty=renderToStaticMarkup(createElement(Chronicle,{entries:games,log:emptyLog,open(){},syncing:true,progress:{checked:120,remaining:480,unavailable:0,total:600}}));
+ assert.ok(empty.includes('Tu crónica se está escribiendo'));assert.ok(empty.includes('120 de 600 juegos revisados'));
+ const html=renderToStaticMarkup(createElement(Chronicle,{entries:games,log,open(){},syncing:false,progress:null}));
+ for(const text of ['Crónica','Calendario 2026','aria-pressed="true"','Línea de platinos','PRIMER 100 %','Hades','Rarezas','Legendario','Búho nocturno','Récords personales','Tu 100 % más rápido','Guía de caza','role="img"','Ver por meses','desde 2019'])assert.ok(html.includes(text),'missing '+text);
+ const now=new Date(),past=new Date(now.getFullYear()-3,now.getMonth(),now.getDate(),12);
+ const teaser=renderToStaticMarkup(createElement(ThisDayTeaser,{log:parseLog({games:{'1':'steam-1'},unlocks:[[1,Math.floor(past.getTime()/1000),2,'Recuerdo','r.jpg']]}),entries:games,open(){}}));
+ assert.ok(teaser.includes('TAL DÍA COMO HOY · HACE 3 AÑOS'));assert.ok(teaser.includes('«Recuerdo»'));assert.ok(teaser.includes('Hades'));
+ assert.equal(renderToStaticMarkup(createElement(ThisDayTeaser,{log:emptyLog,entries:games,open(){}})),'');
+ assert.ok(renderToStaticMarkup(createElement(GameAchievements,{entry:games[1]})).includes('Cargando logros'));
+ assert.equal(renderToStaticMarkup(createElement(GameAchievements,{entry:games[3]})),'');
+ const icon=renderToStaticMarkup(createElement(AchievementIcon,{appid:1,icon:'h0.jpg'}));
+ assert.ok(icon.includes('src="https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1/h0.jpg"'));assert.ok(icon.includes('referrerPolicy="no-referrer"')||icon.includes('referrerpolicy="no-referrer"'));
 });
 console.log(passed+' evolution tests passed.');

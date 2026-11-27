@@ -12,13 +12,15 @@ const db=new DatabaseSync(':memory:');
 db.exec('CREATE TABLE records (id TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL,updated TEXT NOT NULL,PRIMARY KEY(user,id))');
 db.exec('CREATE TABLE steam_connections (user TEXT PRIMARY KEY,steam_id TEXT NOT NULL,encrypted_key TEXT NOT NULL,last_sync TEXT,last_attempt TEXT)');
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0003_activity.sql'),'utf8'));
-const objects=new Map();
+db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0004_achievements.sql'),'utf8'));
+const objects=new Map();let batchQueue=Promise.resolve();
 globalThis.testUser='test-miki';
 globalThis.testEnv={
  NEXUS_SECRET: 'ab'.repeat(32),
  DB:{
   prepare(sql){return {bind(...values){return {async run(){return db.prepare(sql).run(...values)},async all(){return {results:db.prepare(sql).all(...values)}}}},async all(){return {results:db.prepare(sql).all()}}};},
-  async batch(statements){db.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());db.exec('COMMIT');return results;}catch(e){db.exec('ROLLBACK');throw e;}}
+  // D1 runs each batch atomically; concurrent batches (four achievement checks at once) are serialized here too.
+  batch(statements){const run=batchQueue.then(async()=>{db.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());db.exec('COMMIT');return results;}catch(e){db.exec('ROLLBACK');throw e;}});batchQueue=run.catch(()=>{});return run;}
  },
  BUCKET:{
   async put(key,bytes,meta){objects.set(key,{key,body:bytes,size:bytes.length,httpEtag:'"etag-test"',uploaded:new Date(),...meta});},
@@ -34,11 +36,12 @@ const plugin={name:'test-boundaries',setup(b){
  b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='env'?'export const env=globalThis.testEnv':'export async function getChatGPTUser(){return globalThis.testUser?{userId:globalThis.testUser}:null}',loader:'js'}));
 }};
-for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
+for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans','achievements'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
 const mod=async name=>import(pathToFileURL(path.join(out,name+'.mjs')).href+'?audit='+Date.now());
 const entries=await mod('entries'),files=await mod('files'),steam=await mod('steam'),health=await mod('health'),art=await mod('steam-art'),activityRoute=await mod('activity');
 const activity=async(query='')=>(await (await activityRoute.GET(req('/api/activity'+query))).json());
 const orphans=await mod('files/orphans');
+const achievementsApi=await mod('achievements');
 const req=(url,method='GET',body,headers={})=>new Request('https://nexus.test'+url,{method,headers:{...(method==='GET'||method==='HEAD'?{}:{origin:'https://nexus.test','content-type':'application/json'}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
 const list=async()=> (await (await entries.GET(req('/api/entries'))).json()).entries;
 const save=entry=>entries.POST(req('/api/entries','POST',entry));
@@ -174,6 +177,72 @@ test('new achievements and reaching 100 percent become history, first readings d
  assert.deepEqual(after.slice(0,after.length-before.length).sort(),['achievements:1:2','achievements:1:3','perfect:3:3']);
  mockAchievements(['A','B','C'],[1,1,1]);await steam.POST(achievementReq(true));
  assert.equal((await kinds()).length,after.length,'an unchanged reading adds nothing');
+});
+// Achievement log (capa crónica): names, dates, icons and rarity, saved next to the unchanged counts.
+const cdn=n=>'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/123/'+n+'.jpg';
+const richSteam=({names=['A','B','C'],achieved=[1,1,0],times=[1700000000,1710000000,0],percents=['55.5','4.2','0.7'],hidden=[0,0,1],rarityStatus=200}={})=>{const calls={rarity:0};globalThis.fetch=async url=>{const u=new URL(url);
+ if(u.pathname.includes('GetSchemaForGame'))return Response.json({game:{availableGameStats:{achievements:names.map((name,i)=>({name,displayName:'Logro '+name,...(hidden[i]?{}:{description:'Descripción '+name}),hidden:hidden[i],icon:cdn(name.toLowerCase()),icongray:cdn(name.toLowerCase()+'_g')}))}}});
+ if(u.pathname.includes('GetGlobalAchievementPercentagesForApp')){calls.rarity++;return rarityStatus===200?Response.json({achievementpercentages:{achievements:names.map((name,i)=>({name,percent:percents[i]}))}}):new Response('',{status:rarityStatus});}
+ return Response.json({playerstats:{success:true,steamID:'76561199213316247',achievements:names.map((apiname,i)=>({apiname,achieved:achieved[i],unlocktime:times[i]}))}});};return calls;};
+const logRows=()=>db.prepare('SELECT apiname,name,description,icon,hidden,achieved,unlocktime,percent FROM steam_achievements WHERE user=? AND appid=? ORDER BY apiname').all('test-miki',123);
+test('achievement log saves names, dates, icons and rarity without changing the counts',async()=>{
+ const calls=richSteam();const r=await (await steam.POST(achievementReq(true))).json();assert.ok(r.verified>=1);
+ const a=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(a.state,'verified');assert.equal(a.unlocked,2);assert.equal(a.total,3);assert.equal(a.detail,1);assert.ok(a.rarityAt);assert.ok(calls.rarity>=1);
+ const rows=logRows();
+ assert.deepEqual(rows.map(x=>[x.apiname,x.name,x.achieved,x.unlocktime,x.percent]),[['A','Logro A',1,1700000000,55.5],['B','Logro B',1,1710000000,4.2],['C','Logro C',0,null,0.7]]);
+ assert.equal(rows[2].hidden,1);assert.equal(rows[2].description,'');assert.equal(rows[0].description,'Descripción A');assert.equal(rows[0].icon,cdn('a'));
+});
+test('rarity is refreshed weekly, and a later read keeps known dates and drops removed achievements',async()=>{
+ const calls=richSteam({names:['A','B'],achieved:[1,1],times:[1700000000,0],percents:['50','5'],hidden:[0,0]});await steam.POST(achievementReq(true));
+ assert.equal(calls.rarity,0,'fresh rarity is not fetched again');
+ assert.deepEqual(logRows().map(x=>[x.apiname,x.unlocktime,x.percent]),[['A',1700000000,55.5],['B',1710000000,4.2]]);
+});
+test('the log API serves compact unlocks, one game in full and the hunt guide',async()=>{
+ richSteam({names:['A','B','C','D'],achieved:[1,0,0,1],times:[1700000000,0,0,1720000000],percents:['60','80','2','10'],hidden:[0,0,1,0]});
+ db.prepare("UPDATE records SET data=json_remove(data,'$.achievements.rarityAt') WHERE user=? AND id=?").run('test-miki','steam-123');
+ await steam.POST(achievementReq(true));
+ const log=await (await achievementsApi.GET(req('/api/achievements'))).json();
+ assert.equal(log.games['123'],'steam-123');assert.equal(log.steamId,'76561199213316247');
+ assert.deepEqual(log.unlocks.filter(u=>u[0]===123).sort((a,b)=>a[1]-b[1]).map(u=>u.slice(1)),[[1700000000,60,'Logro A','a.jpg'],[1720000000,10,'Logro D','d.jpg']]);
+ const game=await (await achievementsApi.GET(req('/api/achievements?view=game&appid=123'))).json();
+ assert.equal(game.achievements.length,4);assert.equal(game.achievements[0].achieved,true);assert.equal(game.achievements.find(x=>x.apiname==='C').hidden,true);
+ const hunt=await (await achievementsApi.GET(req('/api/achievements?view=hunt'))).json();
+ assert.deepEqual(hunt.easy.filter(x=>x.appid===123).map(x=>[x.apiname,x.percent]),[['B',80],['C',2]]);
+ assert.ok(hunt.almost.some(g=>g.appid===123&&g.game==='steam-123'&&g.pending.length===2));
+ assert.equal((await achievementsApi.GET(req('/api/achievements?view=nope'))).status,400);
+ assert.equal((await achievementsApi.GET(req('/api/achievements?view=game&appid=-4'))).status,400);
+ globalThis.testUser='other';assert.equal((await (await achievementsApi.GET(req('/api/achievements'))).json()).unlocks.length,0);
+ globalThis.testUser=null;assert.equal((await achievementsApi.GET(req('/api/achievements'))).status,401);globalThis.testUser='test-miki';
+});
+test('unsafe icons and odd Steam fields never break verification',async()=>{
+ globalThis.fetch=async url=>{const u=new URL(url);
+  if(u.pathname.includes('GetSchemaForGame'))return Response.json({game:{availableGameStats:{achievements:[{name:'A',displayName:42,icon:'http://evil.test/a.jpg',hidden:'x'},{name:'B',icon:'javascript:alert(1)',description:{}}]}}});
+  if(u.pathname.includes('GetGlobalAchievementPercentagesForApp'))return Response.json({nope:true});
+  return Response.json({playerstats:{success:true,steamID:'76561199213316247',achievements:[{apiname:'A',achieved:1,unlocktime:'soon'},{apiname:'B',achieved:0,unlocktime:99999999999}]}});};
+ await steam.POST(achievementReq(true));
+ const a=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(a.state,'verified');assert.equal(a.unlocked,1);assert.equal(a.total,2);
+ assert.deepEqual(logRows().map(x=>[x.apiname,x.name,x.icon,x.hidden]),[['A','A','',0],['B','B','',0]]);
+ assert.equal(logRows()[0].unlocktime,1700000000,'a read without a usable date keeps the known one');
+});
+test('community fallback keeps unlock dates',async()=>{
+ const xml='<playerstats><privacyState>public</privacyState><steamID64>76561199213316247</steamID64><gameLink><![CDATA[https://steamcommunity.com/app/123]]></gameLink><achievements><achievement closed="1"><apiname><![CDATA[a]]></apiname><unlockTimestamp>1600000000</unlockTimestamp></achievement><achievement closed="0"><apiname><![CDATA[b]]></apiname></achievement></achievements></playerstats>';
+ mockCommunity(xml);await steam.POST(achievementReq(true));
+ assert.equal((await list()).find(x=>x.id==='steam-123').achievements.source,'community');
+ assert.deepEqual(logRows().map(x=>[x.apiname,x.achieved,x.unlocktime]),[['A',1,1600000000],['B',0,null]]);
+});
+test('verified games without a log are reviewed once more, then the 6 h cache applies again',async()=>{
+ richSteam();await steam.POST(achievementReq(true));
+ db.prepare("UPDATE records SET data=json_remove(data,'$.achievements.detail') WHERE user=? AND id=?").run('test-miki','steam-123');
+ richSteam();assert.equal((await (await steam.POST(achievementReq())).json()).checked,1);
+ assert.equal((await (await steam.POST(achievementReq())).json()).checked,0);
+});
+test('a failed log write keeps the verification and does not block the queue',async()=>{
+ db.exec('ALTER TABLE steam_achievements RENAME TO steam_achievements_away');
+ const quiet=console.error;console.error=()=>{};
+ try{richSteam({achieved:[1,1,1],times:[1700000000,1710000000,1720000000]});const r=await (await steam.POST(achievementReq(true))).json();assert.ok(r.verified>=1);assert.equal(r.remaining,0);
+  const a=(await list()).find(x=>x.id==='steam-123').achievements;assert.equal(a.state,'verified');assert.equal(a.unlocked,3);}
+ finally{console.error=quiet;db.exec('ALTER TABLE steam_achievements_away RENAME TO steam_achievements');}
+ assert.equal((await (await achievementsApi.GET(req('/api/achievements?view=game&appid=123'))).json()).achievements.length>0,true);
 });
 test('429 pauses the queue, keeps previous results and resumes after Retry-After',async()=>{
  mockAchievements();await steam.POST(achievementReq(true));

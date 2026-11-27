@@ -6,21 +6,22 @@ import {type ActivityData,achievementCount,formatDuration} from './lib/activity'
 import {monthNames,reportYears,yearReport} from './lib/report';
 import type {Target} from './lib/feed';
 import ColumnChart from './column-chart';
+import type {AchievementLog} from './lib/chronicle';
 import {shortHours} from './gaming-activity';
 
 const longDate=(iso:string)=>new Date(iso).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
 const days=(n:number)=>n===1?'1 día':n+' días';
 
-export default function YearReport({entries,activity,anime,loading,open}:{entries:Entry[];activity:ActivityData|null;anime:Archive|null;loading:boolean;open:(t:Target)=>void}){
- const years=reportYears(activity,anime);
+export default function YearReport({entries,activity,anime,log=null,loading,open}:{entries:Entry[];activity:ActivityData|null;anime:Archive|null;log?:AchievementLog|null;loading:boolean;open:(t:Target)=>void}){
+ const years=reportYears(activity,anime,undefined,log);
  const [year,setYear]=useState(years[0]);
- const r=yearReport(year,entries,activity,anime);
+ const r=yearReport(year,entries,activity,anime,log);
  const nothing=!r.gaming.hours&&!r.gaming.achievements&&!r.anime.episodes&&!r.anime.completed&&!r.stories.edited;
  return <div className="year-report">
   <div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 04</div><h1>Informe {year}<span>.</span></h1><p>Tu año en NEXUS-R: lo que has jugado, visto y escrito.</p></div>
    {years.length>1&&<label className="report-year">AÑO<select value={year} onChange={e=>setYear(Number(e.target.value))}>{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label>}</div>
   {loading?<p className="gaming-note">Preparando tu informe…</p>:<>
-  <p className="gaming-note report-coverage">{r.since.gaming?'El historial de juego se registra desde el '+longDate(r.since.gaming)+'. ':'El historial de juego empieza con la próxima sincronización de Steam. '}{r.since.anime?'La actividad de anime, desde el '+longDate(r.since.anime)+'. ':''}Lo anterior no se reconstruye: Steam solo da totales.</p>
+  <p className="gaming-note report-coverage">{r.since.achievements?'Los logros llevan su fecha real de Steam desde el '+longDate(r.since.achievements)+'. ':''}{r.since.gaming?'Las horas se registran desde el '+longDate(r.since.gaming)+'. ':'Las horas empiezan a registrarse con la próxima sincronización de Steam. '}{r.since.anime?'La actividad de anime, desde el '+longDate(r.since.anime)+'. ':''}Las horas anteriores no se reconstruyen: Steam solo da totales.</p>
   {nothing&&<div className="activity-empty"><strong>Aún no hay actividad registrada en {year}.</strong><p>Juega, avanza un anime o edita una historia y este informe empezará a llenarse.</p></div>}
   <section className="report-section" aria-labelledby="report-summary">
    <h2 id="report-summary" className="sr-only">Resumen de {year}</h2>

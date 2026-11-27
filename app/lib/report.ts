@@ -1,20 +1,25 @@
 import { type ActivityData, localDay } from './activity';
 import { isPerfect, type Entry } from './model';
 import { groups, type Archive } from '../anime/model';
+import { dated, perfectTimeline, type AchievementLog } from './chronicle';
 
 export const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 /** Years that have anything recorded, newest first; always includes the current year. */
-export function reportYears(activity: ActivityData | null, anime: Archive | null, now = new Date()) {
+export function reportYears(activity: ActivityData | null, anime: Archive | null, now = new Date(), log: AchievementLog | null = null) {
   const years = new Set<number>([now.getFullYear()]);
   for (const e of activity?.games || []) years.add(new Date(e.at).getFullYear());
   for (const s of activity?.stories || []) years.add(new Date(s.updated).getFullYear());
   for (const a of anime?.activity || []) years.add(new Date(a.date).getFullYear());
   for (const x of anime?.library || []) if (x.personal.finished) years.add(Number(x.personal.finished.slice(0, 4)));
+  for (const u of log ? dated(log.unlocks) : []) years.add(new Date(u.at).getFullYear());
   return [...years].sort((a, b) => b - a);
 }
 
-export function yearReport(year: number, entries: Entry[], activity: ActivityData | null, anime: Archive | null) {
+export function yearReport(year: number, entries: Entry[], activity: ActivityData | null, anime: Archive | null, log: AchievementLog | null = null) {
+  // The achievement log has the real date of every unlock, years before the activity history existed.
+  const logged = log ? dated(log.unlocks) : [];
+  const loggedYear = logged.filter(u => new Date(u.at).getFullYear() === year);
   const inYear = (iso: string) => new Date(iso).getFullYear() === year;
   const games = (activity?.games || []).filter(e => inYear(e.at));
   const play = games.filter(e => e.kind === 'playtime');
@@ -44,6 +49,7 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
   // The busiest month counts distinct active days across the three worlds (one unit for all).
   const activeDays = Array.from({ length: 12 }, () => new Set<string>());
   for (const e of games) activeDays[new Date(e.at).getMonth()].add(localDay(e.at));
+  for (const u of loggedYear) activeDays[new Date(u.at).getMonth()].add(localDay(new Date(u.at)));
   for (const a of animeEvents) activeDays[new Date(a.date).getMonth()].add(localDay(a.date));
   const storiesEdited = (activity?.stories || []).filter(s => inYear(s.updated));
   for (const s of storiesEdited) activeDays[new Date(s.updated).getMonth()].add(localDay(s.updated));
@@ -51,6 +57,7 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
   const busiest = Math.max(...daysPerMonth) > 0 ? daysPerMonth.indexOf(Math.max(...daysPerMonth)) : -1;
 
   const stories = entries.filter(e => e.kind === 'story');
+  const firstLogged = logged.reduce<number | null>((m, u) => m === null || u.at < m ? u.at : m, null);
   const firstGame = (activity?.games || []).reduce<string | null>((m, e) => !m || e.at < m ? e.at : m, null);
   const firstAnime = (anime?.activity || []).reduce<string | null>((m, a) => !m || a.date < m ? a.date : m, null);
   const allGames = entries.filter(e => e.kind === 'game');
@@ -61,8 +68,11 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
       hours: play.reduce((n, e) => n + e.delta, 0),
       games: perGame.size,
       top: [...perGame.values()].sort((a, b) => b.hours - a.hours || a.title.localeCompare(b.title, 'es')).slice(0, 5),
-      achievements: games.filter(e => e.kind === 'achievements').reduce((n, e) => n + e.delta, 0),
-      perfect: games.filter(e => e.kind === 'perfect').sort((a, b) => a.at.localeCompare(b.at)),
+      achievements: logged.length ? loggedYear.length : games.filter(e => e.kind === 'achievements').reduce((n, e) => n + e.delta, 0),
+      perfect: logged.length
+        ? perfectTimeline(entries, log!.unlocks).runs.filter(r => new Date(r.completed).getFullYear() === year)
+          .map(r => ({ id: 'log-' + r.entry.id, game: r.entry.id, title: r.entry.title, kind: 'perfect' as const, at: new Date(r.completed).toISOString(), since: null, delta: r.count, total: r.count, source: 'steam' as const }))
+        : games.filter(e => e.kind === 'perfect').sort((a, b) => a.at.localeCompare(b.at)),
       months: gamingMonths,
     },
     anime: {
@@ -86,7 +96,7 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
       episodes: (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0),
       stories: stories.length,
     },
-    since: { gaming: firstGame, anime: firstAnime },
+    since: { gaming: firstGame, anime: firstAnime, achievements: firstLogged !== null ? new Date(firstLogged).toISOString() : null },
   };
 }
 export type YearReport = ReturnType<typeof yearReport>;

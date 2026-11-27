@@ -58,6 +58,8 @@ export const entrySchema = z.object({
     unlocked: z.number().int().nonnegative(), total: z.number().int().nonnegative(),
     reason: z.string().max(160).optional(), source: z.enum(['stats','store','community']).optional(),
     checkedAt: z.string(), nextCheckAt: z.string(), hours: z.number(),
+    // detail: version of the per-achievement log saved in steam_achievements; rarityAt: last global-rarity read.
+    detail: z.number().int().optional(), rarityAt: z.string().optional(),
   }).nullable().optional(),
 }).superRefine((entry, ctx) => {
   if (entry.kind === 'game' && !entry.platform)

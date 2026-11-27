@@ -1,0 +1,236 @@
+/* Capa crónica (27/11/2026): the achievement log. Loaded after cosmos.css. */
+:root{
+ /* Calendar: one red hue, five steps from "nothing" to "your busiest days". */
+ --heat-0:#1c1a20;--heat-1:#6b1d2b;--heat-2:#a3283b;--heat-3:#e0344c;--heat-4:#ff8c99;
+ /* Rarity: one gold hue, brighter as the achievement gets rarer. */
+ --tier-common:#6e6250;--tier-uncommon:#8f7440;--tier-rare:#b58a2e;--tier-epic:#d9a12a;--tier-legendary:#ffd166;
+ --cell:14px;
+}
+.chronicle{padding-bottom:40px}
+.chronicle>section,.chron-charts{margin-bottom:26px}
+.chron-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:10px 18px;margin-bottom:14px}
+.chron-head h2,.chron-head h3{display:flex;align-items:center;gap:9px;font:700 26px 'Barlow Condensed',sans-serif;letter-spacing:.2px;text-transform:uppercase}
+.chron-head h2 svg{color:var(--red)}
+.chron-head h3{font-size:20px}
+.chron-head>small{font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:#8b8592;text-transform:uppercase;max-width:60ch}
+.chron-note{font-size:12px;color:#9a94a0;margin:6px 0 12px;line-height:1.5}
+.chronicle h3{font:600 18px 'Barlow Condensed',sans-serif;margin:22px 0 12px;letter-spacing:.3px}
+
+/* Headline numbers */
+.chron-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:26px}
+.chron-stats article{background:linear-gradient(140deg,#24121a,#131216 70%);border:1px solid var(--line);border-left:3px solid var(--red);padding:18px 20px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.chron-stats span{font:10px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#a1909d;text-transform:uppercase}
+.chron-stats strong{font:800 44px/1 'Barlow Condensed',sans-serif;letter-spacing:-.5px}
+.chron-stats small{font-size:12px;color:#8f8996}
+
+.chron-empty{border:1px dashed #4b2a38;background:#130f14;padding:34px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:760px}
+.chron-empty svg{color:var(--red)}
+.chron-empty h2{font:700 30px 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.chron-empty p{color:#b4adb9;line-height:1.6;max-width:62ch}
+.chron-empty progress{width:100%;height:6px;accent-color:var(--red)}
+.chron-empty small{color:#8f8996;font-size:12px}
+
+/* Year chips (also used by the game page filters) */
+.year-chips{display:flex;flex-wrap:wrap;gap:6px}
+.year-chips button{border:1px solid var(--line);background:#141317;color:#b8b2bd;padding:6px 11px;font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.5px}
+.year-chips button:hover{border-color:#5a3443;color:var(--text)}
+.year-chips button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+
+/* Calendar heatmap */
+.calendar{border:1px solid var(--line);background:#131216;padding:20px 22px;container-type:inline-size}
+/* The grid fills the panel: 53 weeks plus the weekday labels, between 10 and 19 px a cell. */
+.heat{--cell:clamp(10px,calc((100cqw - 34px) / 53 - 3px),19px)}
+.heat{position:relative}
+.heat-scroll{overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.heat-inner{display:inline-flex;flex-direction:column;gap:4px;min-width:max-content}
+.heat-months{display:grid;column-gap:3px;margin-left:31px;font:9px 'IBM Plex Mono',monospace;color:#7f7884;text-transform:uppercase;letter-spacing:.5px;height:12px}
+.heat-months span{white-space:nowrap}
+.heat-body{display:flex;gap:6px}
+.heat-days{display:grid;grid-template-rows:repeat(7,var(--cell));gap:3px;width:25px;font:9px/var(--cell) 'IBM Plex Mono',monospace;color:#6f6975}
+.heat-grid{display:flex;gap:3px}
+.heat-week{display:grid;grid-template-rows:repeat(7,var(--cell));gap:3px}
+.heat-week i,.heat-legend i{display:block;width:var(--cell);height:var(--cell);border-radius:3px;background:var(--heat-0)}
+.heat-week i.l1,.heat-legend i.l1{background:var(--heat-1)}
+.heat-week i.l2,.heat-legend i.l2{background:var(--heat-2)}
+.heat-week i.l3,.heat-legend i.l3{background:var(--heat-3)}
+.heat-week i.l4,.heat-legend i.l4{background:var(--heat-4)}
+.heat-week i.out{background:transparent}
+.heat-week i.future{background:#141318;outline:1px dashed #24222a;outline-offset:-1px}
+.heat-week i.on{outline:2px solid var(--text);outline-offset:1px}
+.heat-legend{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:10px;font:9px 'IBM Plex Mono',monospace;color:#7f7884;text-transform:uppercase}
+.heat-legend span{margin:0 4px}
+.heat-tip{position:fixed;z-index:60;transform:translate(-50%,calc(-100% - 10px));pointer-events:none;background:#09090b;border:1px solid #3a3440;padding:9px 12px;display:flex;flex-direction:column;gap:3px;min-width:180px;max-width:260px;box-shadow:0 10px 30px #000a}
+.heat-tip.below{transform:translate(-50%,10px)}
+.heat-tip b{font-size:12px}
+.heat-tip span{font:600 15px 'Barlow Condensed',sans-serif;color:var(--heat-4)}
+.heat-tip small{font-size:11px;color:#a49eaa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-facts{display:flex;flex-wrap:wrap;gap:8px 22px;margin:14px 0 4px;font-size:13px;color:#a8a1ad}
+.calendar-facts b{color:var(--text);font-weight:700}
+.calendar .activity-table{margin-top:10px}
+
+/* Career + rhythm */
+.chron-charts{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.rhythm{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.45fr) minmax(0,1fr);gap:14px;align-items:stretch}
+.rhythm>.activity-chart{margin:0}
+.rhythm-profile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:14px;border:1px solid #4b2a38;background:linear-gradient(110deg,#2a0f18,#141118);padding:16px 18px}
+.rhythm-profile svg{color:var(--red);flex:none}
+.rhythm-profile span{display:flex;flex-direction:column;gap:3px}
+.rhythm-profile small{font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#a1909d}
+.rhythm-profile b{font:800 26px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.rhythm-profile em{font-style:normal;font-size:12px;color:#b4adb9;line-height:1.5}
+
+/* Records */
+.record-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.record{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;border:1px solid var(--line);background:var(--panel);padding:16px 18px;min-width:0;color:var(--text)}
+button.record:hover{border-color:#5a3443;background:#17131a}
+.record svg{color:var(--red);margin-bottom:4px}
+.record>span{font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#9a8f9d;text-transform:uppercase}
+.record b{font:700 21px/1.15 'Barlow Condensed',sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;max-width:100%}
+.record small{font-size:12px;color:#9d97a3;line-height:1.45}
+
+/* Platinum line */
+.plat-track{list-style:none;margin:0;padding:4px 2px 14px;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin;background:linear-gradient(#3a2530,#3a2530) 0 60px/100% 1px no-repeat;background-attachment:local}
+.plat-track:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.plat-track>li{flex:none;width:188px;scroll-snap-align:start}
+.plat-track>li.plat-year{width:44px;display:flex;align-items:flex-start;justify-content:center;padding-top:34px}
+.plat-year span{font:800 22px 'Barlow Condensed',sans-serif;color:#5e4652;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:1px}
+.plat-track button{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border:1px solid var(--line);background:var(--panel);padding:0 0 12px;position:relative;color:var(--text);height:100%}
+.plat-track button:hover{border-color:#5a3443}
+.plat-art{position:relative;display:block;width:100%;aspect-ratio:460/215;overflow:hidden;background:#1b1319;border-bottom:1px solid var(--line)}
+.plat-art img{width:100%;height:100%;object-fit:cover;display:block}
+.plat-art .placeholder{height:100%}
+.plat-n{position:absolute;top:8px;left:8px;background:#0b0b0dd9;border:1px solid #3a3440;padding:2px 7px;font:600 11px 'IBM Plex Mono',monospace;color:var(--text)}
+.plat-flag{position:absolute;top:8px;right:8px;background:var(--tier-legendary);color:#1a1205;padding:2px 7px;font:700 9px 'IBM Plex Mono',monospace;letter-spacing:.6px}
+.plat-track b{padding:6px 12px 0;font:700 16px/1.15 'Barlow Condensed',sans-serif;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.plat-track small{padding:0 12px;font:10px 'IBM Plex Mono',monospace;color:#a1909d;text-transform:uppercase}
+.plat-track em{padding:0 12px;font-style:normal;font-size:11px;color:#8f8996}
+.plat-track li.milestone button{border-color:#7a5c1e;box-shadow:inset 0 0 0 1px #7a5c1e44}
+
+/* Rarities */
+.rarity{border:1px solid var(--line);background:#131216;padding:20px 22px}
+.rarity-plot{position:relative}
+.rarity-bar{display:flex;gap:2px;height:22px}
+.rarity-bar span{min-width:4px;border-radius:2px;cursor:default;transition:filter .15s}
+.rarity-bar span:first-child{border-radius:4px 2px 2px 4px}
+.rarity-bar span:last-child{border-radius:2px 4px 4px 2px}
+.rarity-bar span.on{filter:brightness(1.25)}
+.rarity-tip{position:absolute;left:0;top:-38px;background:#09090b;border:1px solid #3a3440;padding:6px 10px;font-size:12px;white-space:nowrap;pointer-events:none}
+.tier-common{background:var(--tier-common)}.tier-uncommon{background:var(--tier-uncommon)}.tier-rare{background:var(--tier-rare)}.tier-epic{background:var(--tier-epic)}.tier-legendary{background:var(--tier-legendary)}
+.rarity-legend{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.rarity-legend li{display:flex;align-items:center;gap:9px;border:1px solid var(--line);padding:9px 11px;min-width:0}
+.rarity-legend i{flex:none;width:12px;height:12px;border-radius:3px}
+.rarity-legend span{display:flex;flex-direction:column;min-width:0;flex:1}
+.rarity-legend b{font-size:13px}
+.rarity-legend small{font:9px 'IBM Plex Mono',monospace;color:#8f8996}
+.rarity-legend strong{font:700 18px 'Barlow Condensed',sans-serif}
+.rare-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rare-grid button,.thisday-years li,.hunt-row{display:flex;align-items:center;gap:12px;text-align:left;min-width:0;width:100%}
+.rare-grid button{border:1px solid var(--line);background:var(--panel);padding:10px 12px;color:var(--text);height:100%}
+.rare-grid button:hover{border-color:#5a3443}
+.rare-grid span:not(.ach-icon),.thisday-years li>span:not(.ach-icon),.hunt-row>span:not(.ach-icon){display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.rare-grid b,.thisday-years b,.hunt-row b{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.rare-grid small{font-size:11px;color:#948e9a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Chips: the share of players, tinted by tier */
+.tier-chip{flex:none;font:600 10px 'IBM Plex Mono',monospace;font-style:normal;padding:3px 7px;border-radius:2px;background:transparent!important;border:1px solid;white-space:nowrap}
+.tier-chip.tier-common{color:#b7ab97;border-color:var(--tier-common)}
+.tier-chip.tier-uncommon{color:#d0b47a;border-color:var(--tier-uncommon)}
+.tier-chip.tier-rare{color:#e5b85a;border-color:var(--tier-rare)}
+.tier-chip.tier-epic{color:#f3c55a;border-color:var(--tier-epic)}
+.tier-chip.tier-legendary{color:#1a1205;background:var(--tier-legendary)!important;border-color:var(--tier-legendary)}
+
+/* Achievement icons */
+.ach-icon{flex:none;display:grid;place-items:center;border-radius:4px;overflow:hidden;background:#1d1a21;border:1px solid #2f2b35;color:#6f6975}
+.ach-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.ach-icon.locked img{filter:grayscale(1) brightness(.8)}
+
+/* On this day */
+.thisday{border:1px solid #4b2a38;background:linear-gradient(120deg,#220d15,#131216 60%);padding:20px 22px}
+.thisday-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.thisday-years article{border:1px solid var(--line);background:#0f0e12;padding:14px}
+.thisday-years header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.thisday-years header b{font:700 20px 'Barlow Condensed',sans-serif;text-transform:uppercase;color:var(--red)}
+.thisday-years header span{font:10px 'IBM Plex Mono',monospace;color:#8f8996}
+.thisday-years ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.thisday-years li button{padding:0;text-align:left;font-size:11px;color:#9d97a3}
+.thisday-years li button:not(:disabled):hover{color:var(--red)}
+.thisday-more{display:block;margin-top:9px;font-size:11px;color:#8f8996}
+.thisday-teaser{width:100%;display:flex;align-items:center;gap:16px;text-align:left;border:1px solid #4b2a38;background:linear-gradient(110deg,#230d16,#131216 65%);padding:14px 18px;margin:18px 0 6px;color:var(--text)}
+.thisday-teaser:hover{border-color:var(--red)}
+.thisday-teaser>span:not(.ach-icon){flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.thisday-teaser small{font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:var(--red)}
+.thisday-teaser b{font:700 20px/1.15 'Barlow Condensed',sans-serif}
+.thisday-teaser em{font-style:normal;font-size:12px;color:#a49eaa}
+.thisday-teaser>svg{color:var(--red);flex:none}
+
+/* Hunt guide */
+.hunt{border:1px solid var(--line);background:#131216;padding:20px 22px}
+.hunt-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}
+.hunt-cols h3{margin-top:0}
+.hunt-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hunt-row{border:1px solid var(--line);background:#0f0e12;padding:9px 11px}
+.hunt-row small{font-size:11px;color:#9d97a3;line-height:1.4}
+.reveal,.hunt-game-link{padding:0;text-align:left;font-size:11px;display:inline-flex;align-items:center;gap:5px}
+.reveal{color:#c79aa8}
+.reveal:hover{color:var(--red)}
+.hunt-game-link{color:var(--red);margin-top:2px}
+.hunt-game-link:hover{text-decoration:underline}
+.hunt-game{border:1px solid var(--line);background:var(--panel);padding:12px;margin-bottom:10px}
+.hunt-game header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:9px}
+.hunt-game header button{padding:0;text-align:left;font:700 17px 'Barlow Condensed',sans-serif;color:var(--text)}
+.hunt-game header button:hover{color:var(--red)}
+.hunt-game header small{font:10px 'IBM Plex Mono',monospace;color:var(--tier-legendary);white-space:nowrap}
+
+/* Game page: every achievement */
+.game-achievements{margin:26px 0 8px;border-top:1px solid var(--line);padding-top:20px}
+.game-achievements .chron-head h3{margin:0}
+.ga-rare{font-size:13px;color:#c9c2cd;margin:4px 0 12px;line-height:1.5}
+.ga-rare svg{color:var(--tier-legendary);vertical-align:-2px;margin-right:6px}
+.ach-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ach-row{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:#0f0e12;padding:9px 11px;min-width:0}
+.ach-row.done{background:#141217}
+.ach-row:not(.done) .ach-text b{color:#c3bdc8}
+.ach-text{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.ach-text b{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.ach-text small{font-size:11px;color:#948e9a;line-height:1.4}
+.ach-meta{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.ach-meta small{font:10px 'IBM Plex Mono',monospace;color:#a1909d;white-space:nowrap}
+.route-chart{margin:0 0 14px;border:1px solid var(--line);background:#131216;padding:14px 16px}
+.route-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.route-chart figcaption b{font:600 17px 'Barlow Condensed',sans-serif}
+.route-chart figcaption small{font:9px 'IBM Plex Mono',monospace;color:#7f7884;text-transform:uppercase;letter-spacing:.8px}
+.route-plot{position:relative;padding:8px 0 22px 38px}
+.route-box{position:relative;height:150px;border-bottom:1px solid #3a3640;touch-action:pan-y}
+.route-box svg{display:block;width:100%;height:100%;overflow:visible}
+.route-grid{stroke:#2a2730;stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.route-area{fill:#ff304a1f}
+.route-line{fill:none;stroke:var(--red);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.route-cross{stroke:#f0eeeb66;stroke-width:1;vector-effect:non-scaling-stroke}
+.route-dot{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--red);border:2px solid #131216;transform:translate(-50%,-50%);pointer-events:none}
+.route-y,.route-x{position:absolute;font:10px 'IBM Plex Mono',monospace;color:#7f7884}
+.route-y{left:0;width:32px;text-align:right;transform:translateY(-50%)}
+.route-y.top{top:8px}.route-y.bottom{top:calc(100% - 22px)}
+.route-x{bottom:0}.route-x.left{left:38px}.route-x.right{right:0}
+.route-tip{position:absolute;top:-8px;transform:translate(-50%,-100%);background:#09090b;border:1px solid #3a3440;padding:5px 9px;font-size:12px;white-space:nowrap;pointer-events:none;display:flex;gap:8px;z-index:2}
+
+/* Recap: rarest achievement */
+.recap-rare{display:flex;align-items:center;gap:14px;margin-top:22px;border:1px solid #7a5c1e;background:#1a130699;padding:12px 16px;max-width:520px;text-align:left}
+.recap-rare span:not(.ach-icon){display:flex;flex-direction:column;gap:3px;min-width:0}
+.recap-rare small{font:9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:var(--tier-legendary)}
+.recap-rare b{font:700 22px/1.15 'Barlow Condensed',sans-serif}
+.recap-rare em{font-style:normal;font-size:12px;color:#c9c2cd}
+
+@media(max-width:1100px){.hunt-cols,.rhythm{grid-template-columns:1fr}.rhythm-profile{flex-direction:row;align-items:center}.rare-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.rarity-legend{grid-template-columns:repeat(3,minmax(0,1fr))}.record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.ach-list{grid-template-columns:1fr}.chron-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+ .chron-stats strong{font-size:34px}
+ .calendar,.rarity,.hunt,.thisday{padding:16px 14px}
+ .record-grid,.rare-grid{grid-template-columns:1fr}
+ .rarity-legend{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .chron-head h2{font-size:22px}
+ .calendar .year-chips{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:4px;scrollbar-width:thin}
+ .calendar .year-chips button{flex:none}
+ .plat-track>li{width:164px}
+ .thisday-teaser{padding:12px 14px;gap:12px}
+ .thisday-teaser>svg{display:none}
+}
