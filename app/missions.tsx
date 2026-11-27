@@ -1,8 +1,8 @@
 'use client';
-import {BookOpen,CalendarDays,Clock3,Flame,Gamepad2,Rocket,Shuffle,Target,Trophy,Tv} from 'lucide-react';
+import {BookOpen,CalendarDays,Clock3,Feather,Flame,Gamepad2,Rocket,Shuffle,Target,Trophy,Tv} from 'lucide-react';
 import {timeLeft,type Mission,type MissionKind} from './lib/missions';
 
-const icons:Record<MissionKind,typeof Trophy>={hours:Clock3,days:CalendarDays,variety:Shuffle,achievements:Target,backlog:Rocket,close:Flame,perfect:Trophy,episodes:Tv,finish:Gamepad2,story:BookOpen};
+const icons:Record<MissionKind,typeof Trophy>={hours:Clock3,days:CalendarDays,variety:Shuffle,achievements:Target,backlog:Rocket,close:Flame,perfect:Trophy,episodes:Tv,finish:Gamepad2,story:BookOpen,words:Feather};
 const fmt=(n:number)=>n.toLocaleString('es-ES',{maximumFractionDigits:1});
 
 export default function MissionBoard({missions,now}:{missions:Mission[];now:Date}){

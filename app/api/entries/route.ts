@@ -44,6 +44,9 @@ export async function DELETE(req: Request) {
     const id = new URL(req.url).searchParams.get('id');
     if (!id || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new HttpError(400, 'Falta un identificador de ficha válido.');
     await env.DB!.prepare('DELETE FROM records WHERE user=? AND id=?').bind(user, id).run();
+    // A story takes its chapters with it; the writing history keeps its own titles, like game_activity.
+    try { await env.DB!.prepare('DELETE FROM story_chapters WHERE user=? AND story=?').bind(user, id).run(); }
+    catch (error) { if (!/no such table/i.test(String(error))) throw error; }
     return Response.json({ ok: true });
   } catch (error) { return failure(error); }
 }

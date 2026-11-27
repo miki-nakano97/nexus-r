@@ -13,6 +13,7 @@ db.exec('CREATE TABLE records (id TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT
 db.exec('CREATE TABLE steam_connections (user TEXT PRIMARY KEY,steam_id TEXT NOT NULL,encrypted_key TEXT NOT NULL,last_sync TEXT,last_attempt TEXT)');
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0003_activity.sql'),'utf8'));
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0004_achievements.sql'),'utf8'));
+db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0005_writing.sql'),'utf8'));
 const objects=new Map();let batchQueue=Promise.resolve();
 globalThis.testUser='test-miki';
 globalThis.testEnv={
@@ -36,12 +37,13 @@ const plugin={name:'test-boundaries',setup(b){
  b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='env'?'export const env=globalThis.testEnv':'export async function getChatGPTUser(){return globalThis.testUser?{userId:globalThis.testUser}:null}',loader:'js'}));
 }};
-for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans','achievements'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
+for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans','achievements','chapters'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
 const mod=async name=>import(pathToFileURL(path.join(out,name+'.mjs')).href+'?audit='+Date.now());
 const entries=await mod('entries'),files=await mod('files'),steam=await mod('steam'),health=await mod('health'),art=await mod('steam-art'),activityRoute=await mod('activity');
 const activity=async(query='')=>(await (await activityRoute.GET(req('/api/activity'+query))).json());
 const orphans=await mod('files/orphans');
 const achievementsApi=await mod('achievements');
+const chaptersApi=await mod('chapters');
 const req=(url,method='GET',body,headers={})=>new Request('https://nexus.test'+url,{method,headers:{...(method==='GET'||method==='HEAD'?{}:{origin:'https://nexus.test','content-type':'application/json'}),...headers},body:body===undefined?undefined:JSON.stringify(body)});
 const list=async()=> (await (await entries.GET(req('/api/entries'))).json()).entries;
 const save=entry=>entries.POST(req('/api/entries','POST',entry));
@@ -293,6 +295,89 @@ test('unused uploads are listed after a grace period and only those can be clean
  assert.equal((await (await orphans.GET(req('/api/files/orphans'))).json()).orphans.length,0);globalThis.testUser='test-miki';
  assert.equal((await orphans.POST(req('/api/files/orphans','POST',{keys:[]}))).status,400);
  await entries.DELETE(req('/api/entries?id=orphan-check','DELETE'));
+});
+// La Forja: chapters, revisions and the writing history.
+const chapterPost=(body,headers)=>chaptersApi.POST(req('/api/chapters','POST',body,headers));
+const chapterGet=async url=>(await chaptersApi.GET(req(url))).json();
+const logRowsFor=chapter=>db.prepare('SELECT delta,total,title FROM writing_log WHERE user=? AND chapter=? ORDER BY started').all('test-miki',chapter).map(r=>({...r}));
+let forge;
+test('La Forja: chapters belong to an existing story of the same user',async()=>{
+ assert.equal((await save({id:'story-forge',kind:'story',title:'La forja'})).status,200);
+ assert.equal((await chapterPost({action:'create',story:'missing-story'})).status,404);
+ globalThis.testUser='other';assert.equal((await chapterPost({action:'create',story:'story-forge'})).status,404);globalThis.testUser='test-miki';
+ const r=await chapterPost({action:'create',story:'story-forge'});assert.equal(r.status,200);forge=(await r.json()).chapter;
+ assert.equal(forge.title,'Capítulo 1');assert.equal(forge.revision,1);assert.equal(forge.position,1);
+ const second=(await (await chapterPost({action:'create',story:'story-forge',title:'El eclipse'})).json()).chapter;
+ assert.equal(second.title,'El eclipse');assert.equal(second.position,2);
+ assert.deepEqual((await chapterGet('/api/chapters?story=story-forge')).chapters.map(c=>[c.title,c.body]),[['Capítulo 1',undefined],['El eclipse',undefined]]);
+});
+test('saving counts words, bumps the revision and merges a session into one history row',async()=>{
+ const one=await (await chapterPost({action:'save',id:forge.id,revision:1,title:'El despertar',body:'Élan abrió los ojos.',status:'Borrador'})).json();
+ assert.equal(one.chapter.words,4);assert.equal(one.chapter.revision,2);assert.equal(one.session.delta,4);
+ const two=await (await chapterPost({action:'save',id:forge.id,revision:2,title:'El despertar',body:"Élan abrió los ojos. L'aube medio-elfa brillaba.",status:'En revisión'})).json();
+ assert.equal(two.chapter.words,7,"l'aube and medio-elfa count once each");assert.equal(two.chapter.status,'En revisión');
+ assert.deepEqual(logRowsFor(forge.id),[{delta:7,total:7,title:'El despertar'}],'saves within 30 minutes are one session');
+ db.prepare("UPDATE writing_log SET at=? WHERE user=? AND chapter=?").run(new Date(Date.now()-3600000).toISOString(),'test-miki',forge.id);
+ const three=await (await chapterPost({action:'save',id:forge.id,revision:3,title:'El despertar',body:'Élan abrió los ojos. Brillaba.',status:'En revisión'})).json();
+ assert.equal(three.session.delta,-2);assert.deepEqual(logRowsFor(forge.id).map(r=>r.delta),[7,-2],'an hour later is a new session; deleting words is honest');
+ const same=await (await chapterPost({action:'save',id:forge.id,revision:4,title:'Despertar',body:'Élan abrió los ojos. Brillaba.',status:'En revisión'})).json();
+ assert.equal(same.session,null,'renaming without new words records nothing');
+ const full=(await chapterGet('/api/chapters?id='+forge.id)).chapter;assert.equal(full.body,'Élan abrió los ojos. Brillaba.');assert.equal(full.revision,5);
+});
+test('a stale revision is a 409 that carries the stored chapter, and never overwrites it',async()=>{
+ const r=await chapterPost({action:'save',id:forge.id,revision:2,title:'Viejo',body:'Texto antiguo de otra pestaña',status:'Borrador'});
+ assert.equal(r.status,409);const d=await r.json();assert.equal(d.chapter.revision,5);assert.equal(d.chapter.body,'Élan abrió los ojos. Brillaba.');
+ assert.equal((await chapterGet('/api/chapters?id='+forge.id)).chapter.title,'Despertar');
+});
+test('chapters move by renumbering, delete keeps the writing history, and stay private',async()=>{
+ const list=async()=>(await chapterGet('/api/chapters?story=story-forge')).chapters.map(c=>c.title);
+ assert.deepEqual(await list(),['Despertar','El eclipse']);
+ const second=(await chapterGet('/api/chapters?story=story-forge')).chapters[1];
+ assert.equal((await (await chapterPost({action:'move',id:second.id,by:-1})).json()).moved,true);
+ assert.deepEqual(await list(),['El eclipse','Despertar']);
+ assert.equal((await (await chapterPost({action:'move',id:second.id,by:-1})).json()).moved,false,'already first');
+ globalThis.testUser='other';
+ assert.equal((await chaptersApi.GET(req('/api/chapters?id='+forge.id))).status,404);
+ assert.equal((await chapterPost({action:'save',id:forge.id,revision:5,title:'x',body:'robado',status:'Borrador'})).status,404);
+ assert.equal((await chapterPost({action:'delete',id:forge.id})).status,404);
+ assert.deepEqual((await chapterGet('/api/chapters?view=summary')).stories,{});
+ globalThis.testUser='test-miki';
+ assert.equal((await (await chapterPost({action:'delete',id:second.id})).json()).deleted,true);
+ assert.deepEqual(await list(),['Despertar']);
+});
+test('summary and export feed the main page and the full backup',async()=>{
+ const sum=await chapterGet('/api/chapters?view=summary');
+ assert.deepEqual(sum.stories['story-forge'],{chapters:1,words:5,updated:sum.stories['story-forge'].updated,last:{id:forge.id,title:'Despertar'}});
+ assert.ok(sum.log.length>=2);assert.equal(sum.log[0].storyTitle,'La forja');
+ const exp=await chapterGet('/api/chapters?view=export');
+ assert.equal(exp.chapters[0].body,'Élan abrió los ojos. Brillaba.');assert.ok(exp.log.length>=2);
+});
+test('chapter requests are validated: identity, origin, ids, size and actions',async()=>{
+ globalThis.testUser=null;assert.equal((await chaptersApi.GET(req('/api/chapters?view=summary'))).status,401);globalThis.testUser='test-miki';
+ assert.equal((await chapterPost({action:'create',story:'story-forge'},{origin:'https://evil.test'})).status,403);
+ assert.equal((await chaptersApi.GET(req('/api/chapters?id=nope'))).status,400);
+ assert.equal((await chaptersApi.GET(req('/api/chapters'))).status,400);
+ assert.equal((await chapterPost({action:'explode'})).status,400);
+ assert.equal((await chapterPost({action:'save',id:forge.id,revision:5,title:'  ',body:'',status:'Borrador'})).status,400);
+ assert.equal((await chapterPost({action:'save',id:forge.id,revision:5,title:'Largo',body:'a'.repeat(400001),status:'Borrador'})).status,400);
+ assert.equal((await chapterPost({action:'save',id:forge.id,revision:5,title:'Estado',body:'',status:'Publicado'})).status,400);
+});
+test('relations and timeline are stored on the story and validated',async()=>{
+ const story={id:'story-forge',kind:'story',title:'La forja',characters:[{id:'elan',name:'Élan',description:'',image:''},{id:'noct',name:'Noct',description:'',image:'',role:'antagonist'}],
+  relations:[{a:'elan',b:'noct',kind:'rival',note:'Hermanos de sangre'}],timeline:[{id:'ev1',when:'Año 0',title:'La caída del cielo',text:'Todo empieza.',characters:['elan','noct']}]};
+ const r=await save(story);assert.equal(r.status,200);const e=(await r.json()).entry;
+ assert.equal(e.relations[0].kind,'rival');assert.equal(e.timeline[0].characters.length,2);assert.equal(e.characters[1].id,'noct');
+ for(const bad of [{...story,relations:[{a:'elan',b:'noct',kind:'amigo'}]},{...story,relations:[{a:'elan',b:'noct',kind:'rival',note:'x'.repeat(301)}]},{...story,timeline:[{id:'ev1',title:' '}]},{...story,characters:[{id:'mal id!',name:'X',description:'',image:''}]}])
+  assert.equal((await save(bad)).status,400);
+ const plain=await save({id:'story-plain',kind:'story',title:'Sin mundo'});assert.equal((await plain.json()).entry.relations,undefined,'old stories stay as they were');
+ await entries.DELETE(req('/api/entries?id=story-plain','DELETE'));
+});
+test('deleting a story deletes its chapters but keeps the writing history',async()=>{
+ const before=db.prepare('SELECT COUNT(*) AS n FROM writing_log WHERE user=?').get('test-miki').n;
+ assert.equal((await entries.DELETE(req('/api/entries?id=story-forge','DELETE'))).status,200);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM story_chapters WHERE user=? AND story=?').get('test-miki','story-forge').n,0);
+ assert.equal(db.prepare('SELECT COUNT(*) AS n FROM writing_log WHERE user=?').get('test-miki').n,before);
+ assert.deepEqual((await chapterGet('/api/chapters?view=summary')).stories,{});
 });
 test('delete records and then unreferenced uploads',async()=>{for(const e of await list())assert.equal((await entries.DELETE(req('/api/entries?id='+e.id,'DELETE'))).status,200);assert.equal((await list()).length,0);for(const url of [pdfUrl,pngUrl]){assert.equal((await files.DELETE(req(url,'DELETE'))).status,200);assert.equal((await files.GET(req(url))).status,404);}});
 let failed=0;

@@ -21,6 +21,8 @@ export function validImage(value: string) {
 
 const image = z.string().max(2000).refine(validImage, 'Usa una imagen subida o una URL HTTPS válida.');
 const status = z.enum(['Pendiente', 'En curso', 'Completado']);
+// La Forja: stable ids let relations and timeline events point at characters.
+const characterId = z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/, 'Identificador de personaje no válido.');
 export const entrySchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Identificador de ficha no válido.'),
   kind: z.enum(['game', 'anime', 'story']),
@@ -39,6 +41,7 @@ export const entrySchema = z.object({
     status,
   }).refine(s => s.watched <= s.total, 'Los episodios vistos no pueden superar el total.')).max(100).default([]),
   characters: z.array(z.object({
+    id: characterId.optional(),
     role: z.enum(['character','antagonist']).optional(),
     name: z.string().trim().min(1, 'Escribe el nombre del personaje.').max(100),
     description: z.string().max(3000),
@@ -52,6 +55,18 @@ export const entrySchema = z.object({
     })).max(30).optional(),
   })).max(100).default([]),
   pdf: z.string().max(2000).refine(s => !s || !!localFileKey(s), 'Selecciona un PDF subido.').default(''),
+  relations: z.array(z.object({
+    a: characterId, b: characterId,
+    kind: z.enum(['aliado', 'mentor', 'enemigo', 'rival', 'familia', 'amor']),
+    note: z.string().trim().max(300, 'La nota de una relación admite hasta 300 caracteres.').default(''),
+  })).max(300).optional(),
+  timeline: z.array(z.object({
+    id: characterId,
+    when: z.string().trim().max(60, 'La fecha de un acontecimiento admite hasta 60 caracteres.').default(''),
+    title: z.string().trim().min(1, 'Escribe el título del acontecimiento.').max(120, 'El título de un acontecimiento admite hasta 120 caracteres.'),
+    text: z.string().max(2000).default(''),
+    characters: z.array(characterId).max(30).default([]),
+  })).max(200).optional(),
   appid: z.number().int().positive().optional(),
   achievements: z.object({
     steamId: z.string(), state: z.enum(['verified','unavailable']),

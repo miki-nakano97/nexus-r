@@ -2,6 +2,7 @@ import { type ActivityData, localDay } from './activity';
 import { isPerfect, type Entry } from './model';
 import { groups, type Archive } from '../anime/model';
 import { dated, perfectTimeline, type AchievementLog } from './chronicle';
+import type { WritingEvent } from './writing';
 
 export const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -16,7 +17,8 @@ export function reportYears(activity: ActivityData | null, anime: Archive | null
   return [...years].sort((a, b) => b - a);
 }
 
-export function yearReport(year: number, entries: Entry[], activity: ActivityData | null, anime: Archive | null, log: AchievementLog | null = null) {
+export function yearReport(year: number, entries: Entry[], activity: ActivityData | null, anime: Archive | null, log: AchievementLog | null = null, writing: WritingEvent[] = []) {
+  const wroteYear = writing.filter(w => w.delta > 0 && new Date(w.at).getFullYear() === year);
   // The achievement log has the real date of every unlock, years before the activity history existed.
   const logged = log ? dated(log.unlocks) : [];
   const loggedYear = logged.filter(u => new Date(u.at).getFullYear() === year);
@@ -50,6 +52,7 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
   const activeDays = Array.from({ length: 12 }, () => new Set<string>());
   for (const e of games) activeDays[new Date(e.at).getMonth()].add(localDay(e.at));
   for (const u of loggedYear) activeDays[new Date(u.at).getMonth()].add(localDay(new Date(u.at)));
+  for (const w of wroteYear) activeDays[new Date(w.at).getMonth()].add(localDay(w.at));
   for (const a of animeEvents) activeDays[new Date(a.date).getMonth()].add(localDay(a.date));
   const storiesEdited = (activity?.stories || []).filter(s => inYear(s.updated));
   for (const s of storiesEdited) activeDays[new Date(s.updated).getMonth()].add(localDay(s.updated));
@@ -84,6 +87,8 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
     },
     stories: {
       edited: storiesEdited.length,
+      words: wroteYear.reduce((n, w) => n + w.delta, 0),
+      writingDays: new Set(wroteYear.map(w => localDay(w.at))).size,
       characters: stories.reduce((n, e) => n + e.characters.length, 0),
       transformations: stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0),
     },

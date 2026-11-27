@@ -1,5 +1,13 @@
 # NEXUS-R · Historias
 
+## La Forja (27/11/2026)
+
+- **Taller**: crea capítulos y escribe dentro de NEXUS-R. Se guardan solos al dejar de escribir (o con Ctrl+S). Si el mismo capítulo cambia en otra pestaña, eliges qué versión se queda. Formato: **negrita**, *cursiva*, `## subtítulo` y `***` para un cambio de escena. Modo concentración a pantalla completa (Esc para salir), objetivo diario y racha.
+- **Leer**: los capítulos se leen como un libro (índice, tamaño de letra, fondos Noche, Sepia y Papel) y se pueden imprimir o guardar en PDF. Si la historia tiene además un PDF, se cambia con un botón.
+- **Relaciones** y **Cronología**: se editan en Editar historia y se ven como un mapa de personajes y una línea del tiempo del mundo.
+- **Carta de personaje**: desde la ficha de cada personaje, una carta PNG lista para descargar. Las imágenes subidas a NEXUS-R aparecen en ella; las de enlaces externos no se pueden exportar.
+- Borrar una historia borra también sus capítulos. Tus datos → Copia completa incluye los capítulos y el historial de escritura.
+
 ## Fichas de personajes y transformaciones
 
 La pestaña Antagonistas reúne sus fichas por separado. En Editar historia puedes usar Añadir antagonista o cambiar la Sección de un personaje existente; conserva su descripción, imágenes y transformaciones. Los personajes anteriores permanecen en Personajes hasta que elijas cambiarlos. Verificación: TypeScript, compilación y 63 pruebas de regresión superadas.

@@ -20,19 +20,20 @@ function localUrls(value:unknown,found=new Set<string>()){
 const toDataUrl=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('No se pudo leer un archivo.'));reader.readAsDataURL(blob);});
 
 /**
- * Whole-archive copy: Gaming and Historias records, the anime archive, gaming history and every
+ * Whole-archive copy: Gaming and Historias records, the anime archive, gaming history, the chapters written in La Forja and every
  * uploaded file it references (as data: URLs). The Steam key is never included.
  */
 async function buildBackup(progress:(done:number,total:number,bytes:number)=>void){
- const [entries,anime,activity,steam]=await Promise.all([
+ const [entries,anime,activity,steam,writing]=await Promise.all([
   getJson<{entries:unknown[]}>('/api/entries'),getJson<Record<string,unknown>>('/api/anime/library'),
   getJson<{games:unknown[];stories:unknown[]}>('/api/activity?since=1970-01-01T00:00:00.000Z&limit=5000'),
   getJson<{configured:boolean;steamId:string|null;lastSync:string|null}>('/api/steam'),
+  getJson<{chapters:unknown[];log:unknown[]}>('/api/chapters?view=export'),
  ]);
  const urls=[...localUrls({entries,anime})];
  const meta={app:'NEXUS-R',format:'copia-completa',version:1,created:new Date().toISOString(),
   steam:{configured:steam.configured,steamId:steam.steamId,lastSync:steam.lastSync,note:'La clave de Steam no se incluye: vuelve a guardarla en Conexiones tras restaurar.'},
-  entries:entries.entries,anime,activity};
+  entries:entries.entries,anime,activity,writing};
  const parts:BlobPart[]=[JSON.stringify(meta).slice(0,-1)+',"files":{'];
  const missing:string[]=[];let bytes=0,done=0;
  progress(0,urls.length,0);

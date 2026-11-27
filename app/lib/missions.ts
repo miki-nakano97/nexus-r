@@ -1,8 +1,9 @@
 import { type ActivityData, type GameEvent, localDay, startOfWeek } from './activity';
 import type { Entry } from './model';
 import type { Archive } from '../anime/model';
+import type { WritingEvent } from './writing';
 
-export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story';
+export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story' | 'words';
 export type Mission = {
   id: string; kind: MissionKind; world: 'game' | 'anime' | 'story';
   title: string; detail: string; unit: string; target: number; progress: number; done: boolean; xp: number;
@@ -30,7 +31,8 @@ export function weekOf(now: Date): Week {
   return { start, end: addDays(start, 7), key: localDay(start) };
 }
 
-type Sources = { games: GameEvent[]; anime: Archive | null; activity: ActivityData | null; entries: Entry[] };
+type Sources = { games: GameEvent[]; anime: Archive | null; activity: ActivityData | null; entries: Entry[]; writing?: WritingEvent[] };
+const NO_WRITING: WritingEvent[] = [];
 // Each history list is parsed once: counting two years of weeks would otherwise re-read every date per week.
 const parsed = new WeakMap<object, number[]>();
 function within<T>(list: T[], at: (x: T) => string, from: Date, to: Date) {
@@ -57,6 +59,9 @@ export function missionFor(kind: MissionKind, now: Date, src: Sources): Mission 
   const priorHours = avg(before.filter(e => e.kind === 'playtime').reduce((n, e) => n + e.delta, 0));
   const priorAch = avg(before.filter(e => e.kind === 'achievements').reduce((n, e) => n + e.delta, 0));
   const priorEp = avg(Math.max(0, animeBefore.reduce((n, a) => n + a.delta, 0)));
+  const writing = src.writing || NO_WRITING;
+  const writeWeek = within(writing, e => e.at, week.start, week.end);
+  const priorWords = avg(within(writing, e => e.at, addDays(week.start, -28), week.start).reduce((n, e) => n + Math.max(0, e.delta), 0));
 
   const make = (): Omit<Mission, 'done'> => {
     const base = { id: week.key + ':' + kind, kind, xp: MISSION_XP };
@@ -98,6 +103,10 @@ export function missionFor(kind: MissionKind, now: Date, src: Sources): Mission 
       }
       case 'finish':
         return { ...base, world: 'anime', title: 'Termina una temporada', detail: 'Márcala como completada', unit: 'temporada', target: 1, progress: new Set(animeWeek.filter(a => a.status === 'Completado').map(a => a.title)).size };
+      case 'words': {
+        const target = priorWords >= 50 ? Math.max(300, Math.min(5000, Math.round(priorWords * 1.15 / 50) * 50)) : pick([300, 500, 800], random);
+        return { ...base, world: 'story', title: 'Escribe ' + target.toLocaleString('es-ES') + ' palabras', detail: priorWords >= 50 ? 'Tu media: ' + Math.round(priorWords).toLocaleString('es-ES') + ' por semana' : 'En el Taller de cualquier historia', unit: 'palabras', target, progress: writeWeek.reduce((n, e) => n + Math.max(0, e.delta), 0) };
+      }
       case 'story':
         return { ...base, world: 'story', title: 'Vuelve a una de tus historias', detail: 'Edita la ficha, un personaje o el PDF', unit: 'historia', target: 1, progress: within(src.activity?.stories || [], s => s.updated, week.start, week.end).length };
     }
@@ -115,7 +124,9 @@ export function weeklyMissions(now: Date, src: Sources): Mission[] {
   // The pools depend only on what exists, so the choice never changes during the week.
   const volume: MissionKind[] = ['hours', 'days', 'variety'];
   const challenge: MissionKind[] = hasSteam ? ['achievements', 'backlog', 'close', 'perfect'] : ['backlog'];
-  const other: MissionKind[] = [...(library.length ? ['episodes', 'finish'] as const : []), ...(hasStories ? ['story'] as const : [])];
+  // Writing missions join the pool only after a week with words, so the current week never changes.
+  const wrote = hasStories && (src.writing || []).some(e => e.delta > 0 && Date.parse(e.at) < weekOf(now).start.getTime());
+  const other: MissionKind[] = [...(library.length ? ['episodes', 'finish'] as const : []), ...(hasStories ? ['story'] as const : []), ...(wrote ? ['words'] as const : [])];
   const chosen: MissionKind[] = [pick(volume, random), pick(challenge, random)];
   chosen.push(other.length ? pick(other, random) : pick(volume.filter(k => !chosen.includes(k)), random));
   return chosen.map(kind => missionFor(kind, now, src));
@@ -123,7 +134,7 @@ export function weeklyMissions(now: Date, src: Sources): Mission[] {
 
 /** Missions completed in every week since the archive has history, this week included (at most two years). */
 export function missionsCompleted(now: Date, src: Sources) {
-  const dates = [...src.games.map(e => e.at), ...(src.anime?.activity || []).map(a => a.date), ...(src.activity?.stories || []).map(s => s.updated)];
+  const dates = [...src.games.map(e => e.at), ...(src.anime?.activity || []).map(a => a.date), ...(src.activity?.stories || []).map(s => s.updated), ...(src.writing || []).map(e => e.at)];
   if (!dates.length) return 0;
   const first = new Date(Math.max(Math.min(...dates.map(d => Date.parse(d))), now.getTime() - 104 * 7 * DAY));
   let count = 0;

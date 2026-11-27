@@ -11,7 +11,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Las pruebas `*-local.mjs` y `launcher-restart.mjs` actúan contra el servidor real y su base de datos. Crean y borran fichas temporales; ejecutarlas solo cuando haga falta.
 
 ## Arrancar
-- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0004 (0002, 0003 y 0004 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
+- Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0005 (de la 0002 a la 0005 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
 - Sin navegador: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/abrir-nexus.ps1 -NoBrowser`.
 - Iniciar sesión en local: `/signin-with-chatgpt?return_to=/`.
 - Node: el lanzador prefiere `~/.cache/codex-runtimes/.../node.exe` y, si no existe, usa el `node` del sistema.
@@ -27,8 +27,8 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (78), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (34: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia, Recap y crónica).
-- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0004 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
+- Sin servidor: `npm run test:regression` (86), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (39: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia, Recap, crónica y La Forja).
+- Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0005 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
 - Vinext 1.x ya no acepta `--hostname`: el lanzador usa `--host 127.0.0.1`.
@@ -71,6 +71,17 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - pruebas: la simulación de D1 en `tests/regression.mjs` serializa los `batch` (D1 los ejecuta atómicos y la revisión hace cuatro a la vez).
   - rendimiento: `?view=hunt` agrega por juego en una sola pasada. Con una subconsulta `EXISTS` por fila tardaba 49 s con los datos reales (unas 20 000 filas) y frenaba la revisión de Steam; ahora tarda unos 70 ms. La guía solo se vuelve a pedir al terminar una revisión;
   - primera descarga real (27/11/2026): 529 juegos revisados en unos 7 minutos, sin fallos. El historial tiene 6764 logros, igual que la suma de logros desbloqueados, todos con fecha y rareza; el primero es del 6/10/2021.
+- Capa creación «La Forja» del 27/11/2026 (`app/stories/forge.css`, cargado por `stories/page.tsx` después de `stories.css`; tablas `story_chapters` y `writing_log`, migración 0005):
+  - Historias tiene las pestañas Sinopsis, Taller, Leer, Personajes, Antagonistas, Relaciones y Cronología (`?tab=write|read|relations|timeline|characters|antagonists`);
+  - `stories/workshop.tsx` (Taller): capítulos con autoguardado 1,2 s después de dejar de escribir, Ctrl/⌘+S, reintento cada 10 s si falla y aviso al cerrar la pestaña. Al salir del editor (otra pestaña, otra historia) se envía un último guardado, encadenado al que esté en curso. Tiene modo concentración (Esc), vista previa, negrita/cursiva/subtítulo/cambio de escena, objetivo diario (`localStorage` `nexus-writing-goal`, 500 por defecto), racha y gráfico de 30 días. El manuscrito se descarga en Markdown;
+  - concurrencia: cada capítulo lleva `revision`; guardar con una revisión vieja da 409 con el capítulo guardado y el editor deja elegir «Usar la versión guardada» o «Conservar la mía». La escritura es un `UPDATE … WHERE revision=? RETURNING`;
+  - `writing_log`: una fila por sesión (los guardados del mismo capítulo a menos de 30 min se suman); `delta` es neto y los objetivos y rachas solo cuentan sesiones positivas. Guarda los títulos, así que sobrevive a borrar el capítulo o la historia. Borrar una historia (`DELETE /api/entries`) borra sus capítulos;
+  - `GET /api/chapters`: `?story=` (`&full=1` con texto), `?id=`, `?view=summary` (totales por historia y 400 días de historial) y `?view=export` (todo, para la copia completa de Tus datos, que ahora incluye `writing`). POST `create`, `save`, `move` (renumera la historia) y `delete`. Texto de hasta 400 000 caracteres por capítulo;
+  - `lib/writing.ts`: recuento de palabras (letras y cifras, con apóstrofos y guiones internos), Markdown mínimo y seguro (`blocks`/`inline`; el lector nunca usa HTML), manuscrito, estadísticas; `stories/chapter-reader.tsx`: lector con índice, tamaño, fondos Noche/Sepia/Papel e «Imprimir o guardar en PDF» (vista de impresión con todos los capítulos);
+  - relaciones y cronología van dentro de la ficha (`relations`, `timeline`, opcionales en `entrySchema`; los personajes reciben `id` estable con `ensureIds` al editar y `pruneWorld` quita lo que apunte a personajes borrados). `lib/forge.ts` y `stories/relations.tsx`: mapa SVG determinista (el más conectado en el centro, una etiqueta por pareja «Familia · Rival»). Los seis colores (`relationStyle`) pasaron juntos el validador de paletas sobre `#0d0b10`, en ese orden; rival y enemigo además van discontinuos. `stories/timeline.tsx`: cronología con fecha libre y personajes;
+  - `stories/character-card.tsx`: carta de personaje PNG de 1080×1512 dibujada en un lienzo. Solo usa imágenes del mismo origen; con un enlace externo dibuja la inicial y lo avisa;
+  - integración: insignias Pluma (palabras en capítulos) y Arquitecto de mundos (relaciones + acontecimientos); XP por cada 100 palabras (5), capítulo (60) y relación o acontecimiento (25); misión «Escribe N palabras», que solo entra en el sorteo tras una semana con palabras; la actividad de Archivo muestra las sesiones; Informe y Recap cuentan las palabras del año;
+  - estilos: `.story-app button` y `.story-app p` de Historias se deshacen en el gráfico de columnas compartido y en la prosa (si no, cada columna sale enmarcada y el texto en Sepia sale gris).
 - Lecciones de interfaz:
   - con la emulación de tamaño del navegador integrado puede colarse una rueda del ratón que amplía la galaxia al máximo: la tecla 0 la centra;
   - `tests/upload-local.mjs` falló una vez con 500 en lugar de 413 (Vite «fetch failed» cuando el worker rechaza 22 MB sin leerlos). Repetida tres veces, pasó.
@@ -94,15 +105,15 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - Las filas guardan el título, así que sobreviven al borrado del juego. Se consultan con `GET /api/activity?since=&limit=`, que también devuelve la fecha de la última edición de cada historia.
 - `app/lib/references.ts`: `referencedKeys(user)` recorre cualquier cadena de `records` y de las tablas `anime_*`. La usan `DELETE /api/files` y `/api/files/orphans`: el GET lista los archivos sin usar con más de 24 h y el POST los borra tras volver a comprobarlos.
 - `app/lib/`: `model.ts` (esquema `Entry` de `records`), `server.ts` (`authorize`, `readJson`, `HttpError`, `failure`), `assets.ts` (detección del tipo de archivo, propiedad de adjuntos, rangos de bytes), `steam-achievements.ts`, `steam-secret.ts`, `gaming.ts`, `preload.ts`, `scan-library.ts`, `artwork.ts`.
-- `app/api/`: `entries`, `files` (subida, GET/HEAD con rangos, DELETE solo si no está referenciado), `steam` (conexión, biblioteca, logros), `achievements` (registro de logros de la crónica), `steam-art` (proxy de portadas con caché en R2 `steam-art/v1/<appid>`), `anime/catalog`, `anime/library`, `health`.
+- `app/api/`: `entries`, `files` (subida, GET/HEAD con rangos, DELETE solo si no está referenciado), `steam` (conexión, biblioteca, logros), `achievements` (registro de logros de la crónica), `chapters` (La Forja), `steam-art` (proxy de portadas con caché en R2 `steam-art/v1/<appid>`), `anime/catalog`, `anime/library`, `health`.
 - `app/anime/`: `model.ts`, `provider.ts` (Kitsu: caché y límite de ritmo), `repository.ts` (toda la persistencia; acciones `save`, `complete`, `group`, `add-season`, `series`, `restore`, `import`, `prefs`, `shelf`, `character`, `delete`), `ui/*`. Usa sus propias tablas `anime_*` (migración 0002).
-- `app/stories/`: biblioteca, editor, `reader.tsx` (PDF.js 6.4.299 con recursos en `public/pdfjs`), personajes con transformaciones.
+- `app/stories/`: biblioteca, editor, `reader.tsx` (PDF.js 6.4.299 con recursos en `public/pdfjs`), personajes con transformaciones y La Forja (`workshop.tsx`, `chapter-reader.tsx`, `relations.tsx`, `timeline.tsx`, `character-card.tsx`).
 - `components/ui/`: plantilla shadcn sin usar.
 
 ## Reglas
 - Toda consulta filtra por `user`. Toda escritura pasa por `authorize()`, que comprueba el origen.
 - Los logros solo los escribe el servidor: `POST /api/entries` descarta `achievements`, y `steam_achievements` solo lo escribe la revisión de Steam.
-- Las fichas de anime usan `revision` para la concurrencia optimista (409 si cambió).
+- Las fichas de anime y los capítulos de La Forja usan `revision` para la concurrencia optimista (409 si cambió).
 - Las migraciones existentes son inmutables: un cambio de esquema necesita una migración nueva y su paso en `abrir-nexus.ps1`.
 - No compartir promesas de red pendientes entre peticiones del Worker; solo valores ya resueltos.
 - No publicar el sitio. Está registrado como privado (`appgprj_6ad53878ba7081919a3b2315ad0f6508`, en `.openai/hosting.json`; no recrearlo) y nunca se ha desplegado. Publicar exigiría migrar los datos locales y configurar `NEXUS_SECRET` como secreto.

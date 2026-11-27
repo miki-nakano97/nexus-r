@@ -1,4 +1,5 @@
 import { rarest, type AchievementLog } from './chronicle';
+import { totalWords, totalChapters, type WritingSummary } from './writing';
 import { isPerfect, type Entry } from './model';
 import type { ActivityData } from './activity';
 import type { Archive } from '../anime/model';
@@ -36,8 +37,8 @@ export function archetype(entries: Entry[], anime: Archive | null): ArchetypeId 
   return (Object.keys(scores) as ArchetypeId[]).reduce((best, id) => scores[id] > scores[best] ? id : best, 'explorer');
 }
 
-export function recapData(year: number, entries: Entry[], anime: Archive | null, activity: ActivityData | null, badgeList: Badge[], level: NexusLevel, log: AchievementLog | null = null) {
-  const report = yearReport(year, entries, activity, anime, log);
+export function recapData(year: number, entries: Entry[], anime: Archive | null, activity: ActivityData | null, badgeList: Badge[], level: NexusLevel, log: AchievementLog | null = null, writing: WritingSummary | null = null) {
+  const report = yearReport(year, entries, activity, anime, log, writing?.log || []);
   const unlocks = log?.unlocks || [];
   const ofYear = rarest(unlocks.filter(u => u.at !== null && new Date(u.at).getFullYear() === year), 1)[0];
   const rareOne = ofYear || rarest(unlocks, 1)[0] || null;
@@ -64,6 +65,7 @@ export function recapData(year: number, entries: Entry[], anime: Archive | null,
     episodes: report.totals.episodes, animeHours: Math.round(report.totals.episodes * 24 / 60),
     series: series.length, favourite: ranked[0] || null,
     stories: stories.length, characters: report.stories.characters, forms: report.stories.transformations,
+    words: totalWords(writing), wordsYear: report.stories.words, chapters: totalChapters(writing),
     badges: { earned: earned.length, total: badgeList.length, best },
     level: { level: level.level, rank: level.rank, xp: level.xp },
     archetype: { id, ...archetypes[id] },

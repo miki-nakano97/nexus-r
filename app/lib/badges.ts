@@ -2,9 +2,10 @@ import { isPerfect, type Entry } from './model';
 import { type ActivityData, type GameEvent, localDay, startOfWeek } from './activity';
 import { groups, type Archive } from '../anime/model';
 import { dated, type AchievementLog } from './chronicle';
+import { totalWords, type WritingSummary } from './writing';
 
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
-export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis';
+export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect';
 export type Badge = {
   id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; one: string; description: string;
   value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
@@ -44,13 +45,14 @@ function badge(id: BadgeId, name: string, world: Badge['world'], [one, unit]: [s
 }
 
 /** The archive's own achievements, computed from real data only. */
-export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null, log: AchievementLog | null = null): Badge[] {
+export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null, log: AchievementLog | null = null, writing: WritingSummary | null = null): Badge[] {
   const games = entries.filter(e => e.kind === 'game');
   const stories = entries.filter(e => e.kind === 'story');
   const events = activity?.games || [];
   const characters = stories.reduce((n, e) => n + e.characters.length, 0);
   const forms = stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0);
   const unlocks = log?.unlocks || [];
+  const world = stories.reduce((n, e) => n + (e.relations?.length || 0) + (e.timeline?.length || 0), 0);
   const unlockDays = dated(unlocks).map(u => localDay(new Date(u.at)));
   const huntYears = new Set(dated(unlocks).map(u => new Date(u.at).getFullYear())).size;
   return [
@@ -65,6 +67,8 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
     badge('constellation', 'Constelación', 'anime', ['serie', 'series'], 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
     badge('creator', 'Creador', 'story', ['personaje', 'personajes'], 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),
     badge('metamorphosis', 'Metamorfosis', 'story', ['transformación', 'transformaciones'], 'Formas y transformaciones de tus personajes.', forms, [1, 3, 10, 25, 50]),
+    badge('quill', 'Pluma', 'story', ['palabra escrita', 'palabras escritas'], 'Palabras que has escrito en La Forja.', totalWords(writing), [1000, 10000, 50000, 100000, 250000]),
+    badge('architect', 'Arquitecto de mundos', 'story', ['pieza del mundo', 'piezas del mundo'], 'Relaciones entre personajes y acontecimientos de tus cronologías.', world, [1, 10, 30, 75, 150]),
   ];
 }
 

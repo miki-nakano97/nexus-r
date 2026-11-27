@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -197,7 +197,7 @@ const {vividColor,sequenceDetector,KONAMI}=await mod('ambient');
 await test('badge tiers, progress and thresholds come from real numbers',()=>{
  const list=badges(games,anime,{games:[ev('steam-1',0,6),ev('steam-1',1,6),ev('steam-1',2,1),ev('steam-1',9,2)],stories:[]});
  const by=Object.fromEntries(list.map(b=>[b.id,b]));
- assert.equal(list.length,11);assert.equal(by.hunter.value,0);assert.equal(by.trajectory.tier,-1);
+ assert.equal(list.length,13);assert.equal(by.quill.value,0);assert.equal(by.architect.tier,-1);assert.equal(by.hunter.value,0);assert.equal(by.trajectory.tier,-1);
  assert.equal(by.completist.value,2);assert.equal(by.completist.tier,-1);assert.equal(by.completist.tierName,null);assert.equal(by.completist.next,5);assert.equal(by.completist.progress,0.4);
  assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Bronce');assert.equal(by.veteran.next,500);
  assert.equal(by.marathon.value,13,'Mon 23 Nov week: 6 + 6 + 1');assert.equal(by.streak.value,3);assert.equal(by.streak.tierName,'Bronce');
@@ -331,7 +331,7 @@ await test('Recap data, class and the stories markup',()=>{
  const d=recapData(2026,games,anime,{games:[],stories:[]},list,lv);
  assert.equal(d.top[0].title,'Terraria');assert.equal(d.hours,270);assert.equal(d.perfect,2);assert.equal(d.achievements,22);
  assert.equal(d.episodes,77);assert.equal(d.series,2);assert.equal(d.favourite.title,'Shingeki no Kyojin');assert.equal(d.favourite.rating,9);
- assert.equal(d.characters,2);assert.equal(d.badges.total,11);assert.equal(d.archetype.name,'El devoto');
+ assert.equal(d.characters,2);assert.equal(d.badges.total,13);assert.equal(d.archetype.name,'El devoto');
  const html=renderToStaticMarkup(createElement(Recap,{data:d,close(){}}));
  assert.ok(html.includes('NEXUS RECAP · 2026'));assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('1 / 9'));assert.ok(html.includes('Miki, esto es lo que has construido'));
  const noAnime=renderToStaticMarkup(createElement(Recap,{data:{...d,series:0},close(){}}));assert.ok(noAnime.includes('1 / 8'),'no anime, no anime slide');
@@ -437,5 +437,92 @@ await test('Crónica, the home teaser and the game list render real, accessible 
  assert.equal(renderToStaticMarkup(createElement(GameAchievements,{entry:games[3]})),'');
  const icon=renderToStaticMarkup(createElement(AchievementIcon,{appid:1,icon:'h0.jpg'}));
  assert.ok(icon.includes('src="https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/1/h0.jpg"'));assert.ok(icon.includes('referrerPolicy="no-referrer"')||icon.includes('referrerpolicy="no-referrer"'));
+});
+// Capa creación: La Forja.
+const W=await mod('writing'),F=await mod('forge');
+const {default:Workshop,GoalRing}=await mod('workshop');
+const {default:ChapterReader,Prose}=await mod('chapter-reader');
+const {RelationsMap,RelationsEditor}=await mod('relations');
+const {WorldTimeline,TimelineEditor}=await mod('timeline');
+const {exportable}=await mod('character-card');
+const {missionFor:missionForW,weeklyMissions:weeklyW}=await mod('missions');
+const {buildFeed:buildFeedW}=await mod('feed');
+const wev=(daysAgo,delta,extra={})=>({id:'w'+(n++),story:'story-1',chapter:'c1',storyTitle:'Cuando el cielo olvidó',title:'El despertar',started:at(daysAgo),at:at(daysAgo),delta,total:100,...extra});
+await test('words, reading time and a safe little Markdown',()=>{
+ assert.equal(W.countWords("Élan abrió los ojos. L'aube medio-elfa — 3 lunas."),8);
+ assert.equal(W.countWords('**Negrita** y *cursiva*\n\n***\n\n## Título'),4);assert.equal(W.countWords('   '),0);
+ assert.equal(W.readingMinutes(0),0);assert.equal(W.readingMinutes(100),1);assert.equal(W.readingMinutes(2300),10);
+ assert.deepEqual(W.blocks('# Uno\n\nTexto con\nsalto.\n\n***\n\n> cita\n> sigue\n\n## Dos\nFinal'),[
+  {type:'h1',text:'Uno'},{type:'p',text:'Texto con\nsalto.'},{type:'break',text:''},{type:'quote',text:'cita\nsigue'},{type:'h2',text:'Dos'},{type:'p',text:'Final'}]);
+ assert.deepEqual(W.inline('a **b** c *d*'),[{t:'text',v:'a '},{t:'b',v:'b'},{t:'text',v:' c '},{t:'i',v:'d'}]);
+ const html=renderToStaticMarkup(createElement(Prose,{body:'Hola **mundo** <script>alert(1)</script>\n\n---\n\n> Dijo *nadie*'}));
+ assert.ok(html.includes('<strong>mundo</strong>'));assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));assert.ok(html.includes('⁂'));assert.ok(html.includes('<blockquote>Dijo <em>nadie</em></blockquote>'));
+ assert.equal(W.manuscript({title:'Mi libro',genre:'Fantasía'},[{title:'Dos',body:'B',position:2},{title:'Uno',body:'A ',position:1}]),'# Mi libro\n\n*Fantasía*\n\n## Uno\n\nA\n\n## Dos\n\nB\n');
+ assert.equal(W.fileName('Cuando el Cielo Olvidó Nuestro Nombre'),'cuando-el-cielo-olvido-nuestro-nombre');assert.equal(W.fileName('¿?'),'historia');
+});
+await test('writing stats: today, week, streak from yesterday, best day and the last 30 days',()=>{
+ const log=[wev(0,120),wev(0,-20),wev(1,300),wev(2,50),wev(4,999),wev(40,10)];
+ const st=W.writingStats(log,now);
+ assert.equal(st.today,120,'deleting words never takes from the goal');assert.equal(st.streak,3);assert.equal(st.best.words,999);assert.equal(st.activeDays,5);assert.equal(st.written,1479);
+ assert.equal(st.week,120+300+50,'Mon 23 to Thu 26 Nov: Sunday 22 belongs to last week');
+ assert.equal(W.writingStats([wev(1,10),wev(2,10)],now).streak,2,'today still blank: the streak counts from yesterday');
+ assert.equal(W.writingStats([wev(2,10)],now).streak,0);
+ const days=W.lastDays(log,30,now);assert.equal(days.length,30);assert.equal(days.at(-1).words,120);assert.equal(days.at(-5).words,999);
+ assert.equal(W.totalWords({stories:{a:{chapters:2,words:900},b:{chapters:1,words:100}},log:[]}),1000);assert.equal(W.totalChapters(null),0);
+});
+const cast=[{id:'elan',name:'Élan',description:'',image:'',role:'character'},{id:'noct',name:'Noct',description:'',image:'',role:'antagonist'},{id:'ilya',name:'Ilya',description:'',image:''},{id:'vor',name:'Vor',description:'',image:''},{name:'Sin id',description:'',image:''}];
+const tale={id:'story-1',kind:'story',title:'Cuando el cielo olvidó',genre:'Fantasía',cover:'',pdf:'',synopsis:'',status:'En curso',platform:'',hours:0,rating:0,seasons:[],characters:cast,
+ relations:[{a:'elan',b:'noct',kind:'rival',note:''},{a:'elan',b:'noct',kind:'familia',note:'Hermanos'},{a:'elan',b:'ilya',kind:'aliado',note:''},{a:'ilya',b:'vor',kind:'mentor',note:''},{a:'elan',b:'elan',kind:'amor',note:''},{a:'elan',b:'ghost',kind:'enemigo',note:''}],
+ timeline:[{id:'e1',when:'Año 0',title:'La caída',text:'',characters:['elan','ghost']},{id:'e2',when:'',title:'El pacto',text:'Noct cede.',characters:['noct']}]};
+await test('relations: stable ids, pruning, a calm layout and phrasing from each side',()=>{
+ const ids=F.ensureIds([{name:'A'},{id:'x',name:'B'},{id:'x',name:'C'}]);
+ assert.equal(ids[1].id,'x');assert.ok(ids[0].id&&ids[2].id&&ids[2].id!=='x');assert.equal(new Set(ids.map(c=>c.id)).size,3);
+ const pruned=F.pruneWorld(tale);
+ assert.equal(pruned.relations.length,4,'self and dangling relations are dropped');assert.deepEqual(pruned.timeline[0].characters,['elan']);
+ const g=F.relationGraph(cast,pruned.relations,800,560);
+ assert.equal(g.nodes[0].id,'elan','the most connected character sits in the centre');assert.deepEqual([g.nodes[0].x,g.nodes[0].y],[400,280]);
+ assert.equal(g.nodes.length,4);assert.deepEqual(g.loners.map(c=>c.name),[],'characters without id are not drawn');
+ const pair=g.edges.filter(e=>e.b==='noct');assert.equal(pair.length,2);assert.notEqual(pair[0].path,pair[1].path,'parallel relations bend apart');
+ assert.deepEqual(g.counts.filter(c=>c.count).map(c=>c.kind+':'+c.count),['aliado:1','mentor:1','rival:1','familia:1']);
+ assert.deepEqual(F.relationsOf('noct',cast,pruned.relations).map(r=>r.kind+' '+r.name),['rival Élan','familia Élan']);
+ assert.deepEqual(F.timelineView(pruned).map(e=>[e.n,e.cast.map(c=>c.name)]),[[1,['Élan']],[2,['Noct']]]);
+ assert.deepEqual(F.move([1,2,3],0,1),[2,1,3]);assert.deepEqual(F.move([1,2,3],0,-1),[1,2,3]);
+ assert.equal(F.relationKinds.length,6);assert.ok(F.relationKinds.every(k=>/^#[0-9a-f]{6}$/.test(F.relationStyle[k].color)));
+});
+await test('La Forja feeds badges, level, missions, feed, report and Recap',()=>{
+ const stories=[{...tale,relations:F.pruneWorld(tale).relations}];
+ const writing={stories:{'story-1':{chapters:3,words:12345,updated:at(0),last:{id:'c1',title:'El despertar'}}},log:[wev(9,400),wev(10,600),wev(0,250)]};
+ const by=Object.fromEntries(badges(stories,null,null,null,writing).map(b=>[b.id,b]));
+ assert.equal(by.quill.value,12345);assert.equal(by.quill.tierName,'Plata');assert.equal(by.architect.value,6,'4 relations + 2 events');assert.equal(by.architect.tierName,'Bronce');
+ const lv=nexusLevel(stories,null,[],0,writing),src=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+ assert.equal(src.words.xp,123*5);assert.equal(src.chapters.xp,180);assert.equal(src.world.xp,150);
+ assert.equal(nexusLevel(stories,null,[],0).sources.find(s=>s.id==='words').xp,0);
+ const msrcW={games:[],anime:null,activity:{games:[],stories:[]},entries:stories,writing:writing.log};
+ const m=missionForW('words',now,msrcW);
+ assert.equal(m.world,'story');assert.equal(m.target,300,'(400+600)/4 × 1.15 → 300 minimum');assert.equal(m.progress,250);assert.equal(m.done,false);
+ assert.ok(!weeklyW(new Date(2026,10,9),{...msrcW,writing:[]}).some(x=>x.kind==='words'),'no words mission before any writing');
+ const feed=buildFeedW(null,null,12,[wev(0,100),wev(0,50),wev(1,-5,{chapter:'c2',title:'Revisión'})]);
+ assert.deepEqual(feed.map(i=>i.detail),['Escritas 150 palabras · «El despertar»','Revisión · «Revisión»']);assert.deepEqual(feed[0].target,{kind:'story',id:'story-1'});
+ const r=yearReportLog(2026,stories,{games:[],stories:[]},null,null,writing.log);
+ assert.equal(r.stories.words,1250);assert.equal(r.stories.writingDays,3);
+ const d=recapData(2026,stories,null,{games:[],stories:[]},[],lv,null,writing);
+ assert.equal(d.words,12345);assert.equal(d.wordsYear,1250);assert.equal(d.chapters,3);
+ assert.ok(renderToStaticMarkup(createElement(Recap,{data:{...d,characters:5},close(){}})).length>0);
+});
+await test('La Forja renders accessible markup: Taller, reader, map, timeline and the goal ring',()=>{
+ assert.ok(renderToStaticMarkup(createElement(Workshop,{story:tale,summary:null,changed(){},read(){}})).includes('Cargando capítulos'));
+ assert.ok(renderToStaticMarkup(createElement(ChapterReader,{story:tale})).includes('Abriendo el libro'));
+ const ring=renderToStaticMarkup(createElement(GoalRing,{value:250,goal:500}));assert.ok(ring.includes('role="meter"'));assert.ok(ring.includes('50%'));
+ assert.ok(renderToStaticMarkup(createElement(GoalRing,{value:900,goal:500})).includes('✓'));
+ const map=renderToStaticMarkup(createElement(RelationsMap,{story:F.pruneWorld(tale),open(){}}));
+ for(const t of ['Mapa de personajes','role="img"','Élan','Noct','Rival','Familia','aria-pressed="true"','Ver como lista','Hermanos','stroke-dasharray="3 4"'])assert.ok(map.includes(t),'map missing '+t);
+ assert.ok(renderToStaticMarkup(createElement(RelationsMap,{story:{...tale,relations:[]},open(){}})).includes('Todavía no hay relaciones'));
+ const edit=renderToStaticMarkup(createElement(RelationsEditor,{characters:cast,relations:[{a:'elan',b:'elan',kind:'amor',note:''}],change(){}}));
+ assert.ok(edit.includes('Elige dos personajes distintos'));assert.ok(edit.includes('Añadir relación'));
+ const line=renderToStaticMarkup(createElement(WorldTimeline,{story:F.pruneWorld(tale),open(){}}));
+ assert.ok(line.includes('Cronología del mundo'));assert.ok(line.includes('Año 0'));assert.ok(line.includes('Acontecimiento 2'),'events without a date get their number');
+ assert.ok(renderToStaticMarkup(createElement(TimelineEditor,{characters:cast,timeline:tale.timeline,change(){}})).includes('type="checkbox"'));
+ assert.equal(exportable('/api/files?key=u%2Fimg','https://nexus.test'),true);assert.equal(exportable('https://nexus.test/a.png','https://nexus.test'),true);
+ assert.equal(exportable('https://cdn.example.com/a.png','https://nexus.test'),false);assert.equal(exportable('','https://nexus.test'),false);
 });
 console.log(passed+' evolution tests passed.');

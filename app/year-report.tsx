@@ -7,16 +7,17 @@ import {monthNames,reportYears,yearReport} from './lib/report';
 import type {Target} from './lib/feed';
 import ColumnChart from './column-chart';
 import type {AchievementLog} from './lib/chronicle';
+import type {WritingEvent} from './lib/writing';
 import {shortHours} from './gaming-activity';
 
 const longDate=(iso:string)=>new Date(iso).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
 const days=(n:number)=>n===1?'1 día':n+' días';
 
-export default function YearReport({entries,activity,anime,log=null,loading,open}:{entries:Entry[];activity:ActivityData|null;anime:Archive|null;log?:AchievementLog|null;loading:boolean;open:(t:Target)=>void}){
+export default function YearReport({entries,activity,anime,log=null,writing=[],loading,open}:{entries:Entry[];activity:ActivityData|null;anime:Archive|null;log?:AchievementLog|null;writing?:WritingEvent[];loading:boolean;open:(t:Target)=>void}){
  const years=reportYears(activity,anime,undefined,log);
  const [year,setYear]=useState(years[0]);
- const r=yearReport(year,entries,activity,anime,log);
- const nothing=!r.gaming.hours&&!r.gaming.achievements&&!r.anime.episodes&&!r.anime.completed&&!r.stories.edited;
+ const r=yearReport(year,entries,activity,anime,log,writing);
+ const nothing=!r.gaming.hours&&!r.gaming.achievements&&!r.anime.episodes&&!r.anime.completed&&!r.stories.edited&&!r.stories.words;
  return <div className="year-report">
   <div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 04</div><h1>Informe {year}<span>.</span></h1><p>Tu año en NEXUS-R: lo que has jugado, visto y escrito.</p></div>
    {years.length>1&&<label className="report-year">AÑO<select value={year} onChange={e=>setYear(Number(e.target.value))}>{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label>}</div>
@@ -64,6 +65,7 @@ export default function YearReport({entries,activity,anime,log=null,loading,open
     <article><span>Anime</span><strong>{r.totals.anime}</strong><small>series · {r.totals.episodes.toLocaleString('es-ES')} episodios vistos</small></article>
     <article><span>Historias</span><strong>{r.totals.stories}</strong><small>{r.stories.characters} personajes · {r.stories.transformations} transformaciones</small></article>
     <article><span>Historias editadas</span><strong>{r.stories.edited}</strong><small>en {year}</small></article>
+    <article><span>Palabras escritas</span><strong>{r.stories.words.toLocaleString('es-ES')}</strong><small>{days(r.stories.writingDays)} en La Forja</small></article>
    </div>
   </section>
   </>}

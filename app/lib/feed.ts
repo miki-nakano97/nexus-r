@@ -2,6 +2,7 @@ import type { ActivityData } from './activity';
 import { formatDuration, localDay } from './activity';
 import type { Entry } from './model';
 import type { Archive } from '../anime/model';
+import type { WritingEvent } from './writing';
 
 export type World = 'game' | 'anime' | 'story';
 export type Target = { kind: World; id: string };
@@ -11,7 +12,7 @@ export type FeedItem = { key: string; world: World; at: string; title: string; d
  * One feed across the three worlds. Syncs every 15 minutes would flood it, so playtime and
  * achievements are merged per game and day, and episodes per anime and day.
  */
-export function buildFeed(activity: ActivityData | null, anime: Archive | null, limit = 12): FeedItem[] {
+export function buildFeed(activity: ActivityData | null, anime: Archive | null, limit = 12, writing: WritingEvent[] = []): FeedItem[] {
   const items: FeedItem[] = [];
   const merged = new Map<string, { at: string; title: string; game: string; hours: number; achievements: number; perfect: boolean }>();
   for (const e of activity?.games || []) {
@@ -42,6 +43,16 @@ export function buildFeed(activity: ActivityData | null, anime: Archive | null, 
     const id = idByTitle.get(s.title);
     items.push({ key: 'a:' + key, world: 'anime', at: s.at, title: s.title, detail, target: id ? { kind: 'anime', id } : null });
   }
+
+  // La Forja: words written per chapter and day.
+  const sessions = new Map<string, { at: string; story: string; storyTitle: string; title: string; words: number }>();
+  for (const w of writing) {
+    const key = w.chapter + '|' + localDay(w.at);
+    const s = sessions.get(key) || { at: w.at, story: w.story, storyTitle: w.storyTitle, title: w.title, words: 0 };
+    if (w.at >= s.at) { s.at = w.at; s.title = w.title; s.storyTitle = w.storyTitle; }
+    s.words += w.delta; sessions.set(key, s);
+  }
+  for (const [key, s] of sessions) items.push({ key: 'w:' + key, world: 'story', at: s.at, title: s.storyTitle, detail: (s.words > 0 ? 'Escritas ' + s.words.toLocaleString('es-ES') + (s.words === 1 ? ' palabra' : ' palabras') : 'Revisión') + ' · «' + s.title + '»', target: { kind: 'story', id: s.story } });
 
   for (const story of activity?.stories || [])
     items.push({ key: 's:' + story.id, world: 'story', at: story.updated, title: story.title, detail: 'Historia actualizada', target: { kind: 'story', id: story.id } });

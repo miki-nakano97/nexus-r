@@ -35,6 +35,9 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Crónica: cada logro de Steam con su fecha real, su rareza y su icono. Calendario por años, «Tal día como hoy», línea de platinos, rarezas, récords, tu ritmo de caza y una Guía de caza con los logros pendientes más fáciles.
   - En la ficha de cada juego de Steam, la lista completa de logros y tu ruta al 100 %.
   - Dos insignias nuevas (Cazador de rarezas y Trayectoria); Informe y Recap usan las fechas reales de los logros.
+  - La Forja, en Historias: escribe tus capítulos dentro de NEXUS-R. Se guardan solos, tienen modo concentración, objetivo diario y racha, y el manuscrito se descarga o se imprime en PDF.
+  - Mapa de relaciones entre personajes, cronología del mundo y cartas de personaje descargables.
+  - Las palabras escritas suben tu nivel, dan una misión semanal y dos insignias nuevas (Pluma y Arquitecto de mundos).
 
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
