@@ -185,6 +185,9 @@ export default function Chronicle({entries,log,open,syncing,progress}:{entries:E
  const beat=useMemo(()=>rhythm(unlocks),[unlocks]);
  const career=useMemo(()=>yearlyCounts(unlocks),[unlocks]);
  const memories=useMemo(()=>onThisDay(unlocks),[unlocks]);
+ // The hunt guide is a heavier query: refresh it when a Steam review ends, not every time the log grows during one.
+ const huntVersion=useRef(unlocks.length);
+ if(!syncing)huntVersion.current=unlocks.length;
  const head=<div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 05</div><h1>Crónica<span>.</span></h1><p>Cada logro, con su fecha. Tu historia de cazador, día a día.</p></div></div>;
  if(!log)return <div className="chronicle">{head}<div className="empty compact">Abriendo tu crónica…</div></div>;
  if(!all.length)return <div className="chronicle">{head}<section className="chron-empty">
@@ -233,6 +236,6 @@ export default function Chronicle({entries,log,open,syncing,progress}:{entries:E
   <Records records={records} titles={titles} open={open}/>
   <PlatinumLine entries={entries} unlocks={unlocks} open={open}/>
   <Rarities unlocks={unlocks} titles={titles} open={open}/>
-  <HuntGuide titles={titles} open={open} version={unlocks.length}/>
+  <HuntGuide titles={titles} open={open} version={huntVersion.current}/>
  </div>;
 }

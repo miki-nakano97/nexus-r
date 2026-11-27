@@ -53,12 +53,13 @@ export async function GET(req: Request) {
 
     if (view === 'hunt') {
       if (!steamId) return Response.json({ easy: [], almost: [] }, { headers });
-      const started = 'EXISTS (SELECT 1 FROM steam_achievements b WHERE b.user=a.user AND b.steam_id=a.steam_id AND b.appid=a.appid AND b.achieved=1)';
-      const easy = await env.DB!.prepare('SELECT a.appid,a.apiname,a.name,a.description,a.icon_gray,a.hidden,a.percent FROM steam_achievements a WHERE a.user=? AND a.steam_id=? AND a.achieved=0 AND a.percent IS NOT NULL AND ' + started + ' ORDER BY a.percent DESC,a.name LIMIT 60')
-        .bind(user, steamId).all<Row>();
-      const close = await env.DB!.prepare('SELECT a.appid,COUNT(*) AS pending FROM steam_achievements a WHERE a.user=? AND a.steam_id=? AND a.achieved=0 AND ' + started + ' GROUP BY a.appid HAVING COUNT(*) BETWEEN 1 AND 3 ORDER BY COUNT(*),MAX(COALESCE(a.percent,0)) DESC LIMIT 40')
-        .bind(user, steamId).all<{ appid: number; pending: number }>();
-      const closeIds = close.results.map(r => r.appid).filter(owned).slice(0, 12);
+      // One pass per query (no correlated subqueries): with ~20 000 rows a per-row EXISTS took close to a minute.
+      const perGame = await env.DB!.prepare('SELECT appid,SUM(achieved) AS got,SUM(1-achieved) AS pending,MAX(CASE WHEN achieved=0 THEN COALESCE(percent,0) END) AS easiest FROM steam_achievements WHERE user=? AND steam_id=? GROUP BY appid')
+        .bind(user, steamId).all<{ appid: number; got: number; pending: number; easiest: number | null }>();
+      const started = perGame.results.filter(g => g.got > 0 && g.pending > 0 && owned(g.appid));
+      const easy = started.length ? await env.DB!.prepare('SELECT appid,apiname,name,description,icon_gray,hidden,percent FROM steam_achievements WHERE user=? AND steam_id=? AND achieved=0 AND percent IS NOT NULL AND appid IN (SELECT value FROM json_each(?)) ORDER BY percent DESC,name LIMIT 60')
+        .bind(user, steamId, JSON.stringify(started.map(g => g.appid))).all<Row>() : { results: [] as Row[] };
+      const closeIds = started.filter(g => g.pending <= 3).sort((a, b) => a.pending - b.pending || (b.easiest ?? 0) - (a.easiest ?? 0) || a.appid - b.appid).map(g => g.appid).slice(0, 12);
       const pending = closeIds.length ? await env.DB!.prepare('SELECT appid,apiname,name,description,icon_gray,hidden,percent FROM steam_achievements WHERE user=? AND steam_id=? AND achieved=0 AND appid IN (SELECT value FROM json_each(?)) ORDER BY percent DESC,name')
         .bind(user, steamId, JSON.stringify(closeIds)).all<Row>() : { results: [] as Row[] };
       const item = (r: Row) => ({ appid: r.appid, game: games.get(r.appid)!, apiname: r.apiname, name: r.name, description: r.description, icon: r.icon_gray, hidden: r.hidden === 1, percent: r.percent });

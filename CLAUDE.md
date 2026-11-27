@@ -69,6 +69,8 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - `game-achievements.tsx`: en la ficha de juego, todos los logros (Pendientes del más común al más raro, Conseguidos, Todos) y «Tu ruta al 100 %» (SVG estirado con trazos `non-scaling-stroke`; etiquetas, punto y detalle en HTML para que el texto no encoja en el móvil);
   - integración: Informe y Recap cuentan los logros del año con su fecha real (Recap añade «Tu logro más raro»); dos insignias nuevas (Cazador de rarezas: logros con menos del 10 %; Trayectoria: años con logros) y la Racha suma los días con logros; Archivo muestra «Tal día como hoy»; la paleta tiene «Abrir la Crónica» y «Guía de caza». Mientras Steam revisa, el aviso de subida de nivel espera para salir una sola vez;
   - pruebas: la simulación de D1 en `tests/regression.mjs` serializa los `batch` (D1 los ejecuta atómicos y la revisión hace cuatro a la vez).
+  - rendimiento: `?view=hunt` agrega por juego en una sola pasada. Con una subconsulta `EXISTS` por fila tardaba 49 s con los datos reales (unas 20 000 filas) y frenaba la revisión de Steam; ahora tarda unos 70 ms. La guía solo se vuelve a pedir al terminar una revisión;
+  - primera descarga real (27/11/2026): 529 juegos revisados en unos 7 minutos, sin fallos. El historial tiene 6764 logros, igual que la suma de logros desbloqueados, todos con fecha y rareza; el primero es del 6/10/2021.
 - Lecciones de interfaz:
   - con la emulación de tamaño del navegador integrado puede colarse una rueda del ratón que amplía la galaxia al máximo: la tecla 0 la centra;
   - `tests/upload-local.mjs` falló una vez con 500 en lugar de 413 (Vite «fetch failed» cuando el worker rechaza 22 MB sin leerlos). Repetida tres veces, pasó.
