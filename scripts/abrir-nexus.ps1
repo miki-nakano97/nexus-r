@@ -23,6 +23,22 @@ function Test-PortInUse {
   catch { return $false }
   finally { $socket.Dispose() }
 }
+# .vinext/dev/lock.json keeps the PID of the last dev server. If that server died without cleaning up
+# and Windows reused the PID for another process (29/11/2026: svchost), vinext refuses to start with
+# "Another vinext dev server is already running". Only called when nothing listens on 5173; the lock is
+# kept if its PID is still a node.exe, which could be a real NEXUS-R server.
+function Clear-StaleVinextLock {
+  $lock = Join-Path $projectRoot '.vinext\dev\lock.json'
+  if (-not (Test-Path -LiteralPath $lock)) { return }
+  $lockPid = $null
+  try { $lockPid = [int](Get-Content -LiteralPath $lock -Raw | ConvertFrom-Json).pid } catch { }
+  if ($lockPid) {
+    $owner = Get-CimInstance Win32_Process -Filter ('ProcessId=' + $lockPid) -ErrorAction SilentlyContinue
+    if ($owner -and $owner.Name -ieq 'node.exe') { return }
+  }
+  Remove-Item -LiteralPath $lock -Force
+  Add-Content -LiteralPath (Join-Path $stateDir 'launcher.log') -Value ((Get-Date -Format s) + ' Bloqueo huerfano de vinext borrado (PID ' + $lockPid + ')')
+}
 
 try {
   try { $ownsMutex = $mutex.WaitOne(45000) }
@@ -37,6 +53,7 @@ try {
   if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'node_modules\vinext'))) { throw 'Faltan las dependencias del proyecto. Ejecuta npm ci dentro de NEXUS.' }
   if (-not (Test-Nexus)) {
     if (Test-PortInUse) { throw 'El puerto 5173 esta ocupado o NEXUS-R no puede acceder a sus datos. Revisa .sites-runtime\server-error.log. No se ha iniciado otro servidor.' }
+    Clear-StaleVinextLock
     if (-not (Test-Path -LiteralPath 'dist/server/wrangler.json')) {
       & $nodeExe scripts/run-framework.mjs build *> (Join-Path $stateDir 'build.log')
       if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar NEXUS-R. Consulta .sites-runtime\build.log.' }
