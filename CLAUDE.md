@@ -13,6 +13,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Arrancar
 - Uso normal: acceso directo `NEXUS-R.lnk` del escritorio → `scripts/abrir-nexus.ps1`. Usa un mutex para evitar dobles arranques, compila si falta `dist/`, aplica las migraciones 0000–0005 (de la 0002 a la 0005 son idempotentes y se ejecutan en cada arranque), prepara el secreto de Steam y arranca `run-framework.mjs dev` en http://127.0.0.1:5173 en segundo plano (PID en `.sites-runtime/server.pid`, registros en `.sites-runtime/server*.log`).
 - Sin navegador: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/abrir-nexus.ps1 -NoBrowser`.
+- Bloqueo huérfano de vinext (29/11/2026): `.vinext/dev/lock.json` guarda el PID del último servidor. Si ese servidor muere sin limpiar y Windows reutiliza el PID para otro proceso (aquel día, `svchost`), vinext responde «Another vinext dev server is already running» y NEXUS no abre. Si nada escucha en 5173 y el PID del bloqueo no es un `node.exe`, borrar solo `lock.json` y volver a abrir.
 - Iniciar sesión en local: `/signin-with-chatgpt?return_to=/`.
 - Node: el lanzador prefiere `~/.cache/codex-runtimes/.../node.exe` y, si no existe, usa el `node` del sistema.
 - Al abrir la web con la sesión iniciada se lanza sola una sincronización completa con Steam (llamadas reales a la API de Steam con la clave guardada).
