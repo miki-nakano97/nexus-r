@@ -4,11 +4,12 @@ import { groups, type Archive } from '../anime/model';
 import { dated, type AchievementLog } from './chronicle';
 import { totalWords, type WritingSummary } from './writing';
 import { bunkerBadgeValues, type BunkerData } from './bunker';
+import { isSeen } from './movies';
 
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
-export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect' | 'iron' | 'survivor' | 'transformation';
+export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect' | 'iron' | 'survivor' | 'transformation' | 'cinephile';
 export type Badge = {
-  id: BadgeId; name: string; world: 'game' | 'anime' | 'story' | 'discipline'; unit: string; one: string; description: string;
+  id: BadgeId; name: string; world: 'game' | 'anime' | 'story' | 'discipline' | 'movie'; unit: string; one: string; description: string;
   value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
 };
 
@@ -71,6 +72,10 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
     badge('quill', 'Pluma', 'story', ['palabra escrita', 'palabras escritas'], 'Palabras que has escrito en La Forja.', totalWords(writing), [1000, 10000, 50000, 100000, 250000]),
     badge('architect', 'Arquitecto de mundos', 'story', ['pieza del mundo', 'piezas del mundo'], 'Relaciones entre personajes y acontecimientos de tus cronologías.', world, [1, 10, 30, 75, 150]),
   ];
+  // Películas: only once there is a film, so the archive without films keeps its badges.
+  const movies = entries.filter(e => e.kind === 'movie');
+  if (movies.length)
+    list.push(badge('cinephile', 'Cinéfilo', 'movie', ['película vista', 'películas vistas'], 'Películas distintas que has visto.', movies.filter(isSeen).length, [5, 25, 100, 250, 500]));
   // Disciplina (Bunker Diario): only once the bunker has been seen, so nothing changes without it.
   if (bunker) {
     const v = bunkerBadgeValues(bunker);

@@ -3,6 +3,7 @@ import { isPerfect, type Entry } from './model';
 import type { Badge } from './badges';
 import type { Archive } from '../anime/model';
 import { bunkerXp, type BunkerData } from './bunker';
+import { viewings } from './movies';
 
 /** Level titles: the first level of each rank. */
 export const ranks: [number, string][] = [
@@ -42,6 +43,7 @@ export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: B
     source('words', 'Cada 100 palabras escritas', Math.floor(totalWords(writing) / 100), 5),
     source('chapters', 'Capítulos escritos', totalChapters(writing), 60),
     source('world', 'Relaciones y acontecimientos', stories.reduce((n, e) => n + (e.relations?.length || 0) + (e.timeline?.length || 0), 0), 25),
+    source('movies', 'Películas vistas (y revistas)', entries.filter(e => e.kind === 'movie').reduce((n, e) => n + viewings(e), 0), 40),
     source('bunker', 'Días de búnker completados', bx.days, 50),
     source('weighins', 'Pesajes', bx.weighins, 30),
     source('training', 'Días de entrenamiento', bx.sessions, 15),

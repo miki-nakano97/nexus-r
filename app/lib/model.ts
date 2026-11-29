@@ -25,7 +25,7 @@ const status = z.enum(['Pendiente', 'En curso', 'Completado']);
 const characterId = z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/, 'Identificador de personaje no válido.');
 export const entrySchema = z.object({
   id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Identificador de ficha no válido.'),
-  kind: z.enum(['game', 'anime', 'story']),
+  kind: z.enum(['game', 'anime', 'story', 'movie']),
   title: z.string().trim().min(1, 'Escribe un título.').max(160, 'El título admite hasta 160 caracteres.'),
   synopsis: z.string().max(12000).default(''),
   cover: image.default(''),
@@ -67,6 +67,19 @@ export const entrySchema = z.object({
     text: z.string().max(2000).default(''),
     characters: z.array(characterId).max(30).default([]),
   })).max(200).optional(),
+  // Películas: datos del catálogo (Wikidata) y tu historial de visionados.
+  movie: z.object({
+    qid: z.string().regex(/^Q\d{1,12}$/, 'Identificador de Wikidata no válido.').optional(),
+    original: z.string().trim().max(200).default(''),
+    year: z.number().int().min(1870).max(2100).nullable().default(null),
+    minutes: z.number().int().min(0).max(1500).nullable().default(null),
+    director: z.string().trim().max(300).default(''),
+    cast: z.array(z.string().trim().min(1).max(120)).max(12).default([]),
+    country: z.string().trim().max(120).default(''),
+    watched: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Fecha de visionado no válida.')).max(300).default([]),
+    favorite: z.boolean().default(false),
+    notes: z.string().max(6000).default(''),
+  }).optional(),
   appid: z.number().int().positive().optional(),
   achievements: z.object({
     steamId: z.string(), state: z.enum(['verified','unavailable']),
