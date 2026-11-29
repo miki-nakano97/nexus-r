@@ -1,6 +1,6 @@
 # NEXUS-R
 
-Portfolio privado de Miki: Gaming (Steam + PlayStation manual), Anime (Kitsu) e Historias (PDF + personajes). Estética negra y roja, textos de la interfaz en español.
+Portfolio privado de Miki: Gaming (Steam + PlayStation manual), Anime (Kitsu), Historias (PDF + personajes) y Disciplina (datos de Bunker Diario). Estética negra y roja, textos de la interfaz en español.
 
 Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado en local (Miniflare), D1 (`env.DB`), R2 (`env.BUCKET`), autenticación de ChatGPT Sites (cabeceras `oai-authenticated-*`; en local, simulador con la identidad `seedy@sites.test`). Validación con Zod 4: un `z.record` con claves de un enum exige todas las claves, así que los registros parciales usan `z.partialRecord`, y `z.record` siempre lleva el tipo de la clave. Sin Tailwind en las pantallas propias: CSS a mano.
 
@@ -29,7 +29,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 ## Comprobar
 - `npx tsc --noEmit`
 - `npm run build`
-- Sin servidor: `npm run test:regression` (86), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (39: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia, Recap, crónica y La Forja).
+- Sin servidor: `npm run test:regression` (86), `test:gaming` (15), `test:anime` (32), `test:stories` (5), `test:evolution` (39: historial, actividad conjunta, búsqueda, informe, escaparate, insignias, ruleta, color ambiental, Konami, nivel, misiones, galaxia, Recap, crónica y La Forja), `test:discipline` (10: Disciplina y Bunker Diario).
 - Con servidor: `npm run test:local`, `test:anime-local`, `test:stories-local`, `node tests/upload-local.mjs`. Usan el puerto 5173 fijo. Para no tocar los datos reales, ejecutarlas en un `git worktree` fuera de OneDrive, con su propia `.wrangler/state` vacía (migraciones 0000–0005 con `wrangler d1 execute --local`), el servidor en `--port 5174` y copias de las pruebas con el puerto sustituido. Así se validó la actualización de dependencias del 25/11/2026.
 - Dependencias: npm 11 no ejecuta los scripts de instalación de esbuild ni de workerd y aun así todo funciona.
 - El 25/11/2026 se pasó a zod 4.6.7 y vinext 1.4.6, lo que obliga a react 19.3.1 y @vitejs/plugin-rsc 0.5.39. Antes se comprobó que los datos reales dan resultados idénticos con los esquemas de zod 3 y de zod 4 (764 validaciones).
@@ -84,6 +84,12 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
   - `stories/character-card.tsx`: carta de personaje PNG de 1080×1512 dibujada en un lienzo. Solo usa imágenes del mismo origen; con un enlace externo dibuja la inicial y lo avisa;
   - integración: insignias Pluma (palabras en capítulos) y Arquitecto de mundos (relaciones + acontecimientos); XP por cada 100 palabras (5), capítulo (60) y relación o acontecimiento (25); misión «Escribe N palabras», que solo entra en el sorteo tras una semana con palabras; la actividad de Archivo muestra las sesiones; Informe y Recap cuentan las palabras del año;
   - estilos: `.story-app button` y `.story-app p` de Historias se deshacen en el gráfico de columnas compartido y en la prosa (si no, cada columna sale enmarcada y el texto en Sepia sale gris).
+- Mundo Disciplina del 29/11/2026 (`app/discipline.css`, cargado después de `chronicle.css`). Sin tablas, rutas ni migraciones nuevas:
+  - los datos salen de **Bunker Diario** (`C:UsersjvilaOneDriveEscritorioBunker Vigilant`, programa C# aparte que bloquea el PC hasta cumplir los hábitos). Desde su versión 2.2 expone una API local de solo lectura en `http://127.0.0.1:47913`: `GET /v1/resumen` (JSON: hoy, racha, mejor racha, días `C`/`W`/`S`/`F`, comodines, ejercicios, peso, medidas y frase) y `GET /v1/foto/<nombre>` (fotos de progreso). Solo escucha en loopback, rechaza otra cabecera `Host` (DNS rebinding) y solo da CORS a orígenes `http(s)://127.0.0.1|localhost:<puerto>`;
+  - el navegador la lee directamente (`fetchBunker` en `nexus.tsx`, al entrar, cada 60 s y al recuperar el foco), solo con sesión iniciada. Se valida con zod (`lib/bunker.ts`, `bunkerSchema`) y la última copia buena se guarda en `localStorage` `nexus-bunker`, para que el nivel no baje con el búnker cerrado;
+  - `discipline.tsx`: sección `/?s=discipline` (puerta 04 de la barra lateral y de `world-nav`): hoy (estado, tareas y frase), cifras, mapa de 26 semanas, antes y después, peso, medidas y entrenamiento (`LineChart`: SVG estirado con trazos `non-scaling-stroke`, puntos y detalle en HTML, tabla). `BunkerTeaser` en Archivo. Color del mundo `--w-discipline` `#34c77b`;
+  - integración, todo aditivo: XP por día de búnker completado (50), pesaje (30) y día de entrenamiento (15); insignias Disciplina de hierro (mejor racha), Superviviente (días completados) y Transformación (pesajes con foto), que solo aparecen si hay datos del búnker; una cuarta misión semanal «Completa el búnker N días» (`bunkerMissionCard`, objetivo 4–6 fijo por semana), aparte de las tres de siempre, así que las misiones pasadas y su XP no cambian. «Ir a Disciplina» en la paleta;
+  - pendiente: Informe, Recap y la galaxia todavía no cuentan la disciplina.
 - Lecciones de interfaz:
   - con la emulación de tamaño del navegador integrado puede colarse una rueda del ratón que amplía la galaxia al máximo: la tecla 0 la centra;
   - `tests/upload-local.mjs` falló una vez con 500 en lugar de 413 (Vite «fetch failed» cuando el worker rechaza 22 MB sin leerlos). Repetida tres veces, pasó.
@@ -119,6 +125,7 @@ Stack: Next 16 sobre Vinext 1.4/Vite 8 y React 19.3, Cloudflare Workers emulado 
 - Las migraciones existentes son inmutables: un cambio de esquema necesita una migración nueva y su paso en `abrir-nexus.ps1`.
 - No compartir promesas de red pendientes entre peticiones del Worker; solo valores ya resueltos.
 - No publicar el sitio. Está registrado como privado (`appgprj_6ad53878ba7081919a3b2315ad0f6508`, en `.openai/hosting.json`; no recrearlo) y nunca se ha desplegado. Publicar exigiría migrar los datos locales y configurar `NEXUS_SECRET` como secreto.
+- Bunker Diario se integra solo leyendo su API local: NEXUS nunca escribe en el búnker ni en sus archivos.
 - Pendiente conocido: sin sincronización PSN y sin perfil público. Las subidas huérfanas se limpian a mano desde Tus datos, nunca solas. La copia completa no tiene todavía restauración desde la web.
 - Revisión visual (25/11/2026, navegador integrado, escritorio y móvil): Archivo, Gaming, Anime e Historias funcionan. Se corrigieron cinco fallos:
   - el worker de PDF.js se sirve desde `public/pdfjs/pdf.worker.min.mjs`, porque si pasa por Vite recibe `/@vite/client` y falla; debe coincidir con `node_modules`, lo comprueba `tests/stories.mjs`;

@@ -39,6 +39,11 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Mapa de relaciones entre personajes, cronología del mundo y cartas de personaje descargables.
   - Las palabras escritas suben tu nivel, dan una misión semanal y dos insignias nuevas (Pluma y Arquitecto de mundos).
 
+- Desde el 29/11/2026:
+  - Mundo Disciplina (`/?s=discipline`), con los datos de Bunker Diario 2.2 o posterior: estado de hoy, racha, mapa de días, antes y después, peso, medidas y entrenamiento.
+  - Se comunican solo dentro del PC (127.0.0.1:47913). Si el búnker está cerrado, NEXUS muestra la última copia.
+  - La disciplina da XP, tres insignias nuevas y una cuarta misión semanal.
+
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
 El 25 de noviembre de 2026 se revisó la web en el navegador (escritorio y móvil), se creó un repositorio git local y se corrigieron:

@@ -2,10 +2,11 @@ import { type ActivityData, type GameEvent, localDay, startOfWeek } from './acti
 import type { Entry } from './model';
 import type { Archive } from '../anime/model';
 import type { WritingEvent } from './writing';
+import { bunkerMission, type BunkerData } from './bunker';
 
-export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story' | 'words';
+export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story' | 'words' | 'bunker';
 export type Mission = {
-  id: string; kind: MissionKind; world: 'game' | 'anime' | 'story';
+  id: string; kind: MissionKind; world: 'game' | 'anime' | 'story' | 'discipline';
   title: string; detail: string; unit: string; target: number; progress: number; done: boolean; xp: number;
 };
 export const MISSION_XP = 300;
@@ -107,6 +108,9 @@ export function missionFor(kind: MissionKind, now: Date, src: Sources): Mission 
         const target = priorWords >= 50 ? Math.max(300, Math.min(5000, Math.round(priorWords * 1.15 / 50) * 50)) : pick([300, 500, 800], random);
         return { ...base, world: 'story', title: 'Escribe ' + target.toLocaleString('es-ES') + ' palabras', detail: priorWords >= 50 ? 'Tu media: ' + Math.round(priorWords).toLocaleString('es-ES') + ' por semana' : 'En el Taller de cualquier historia', unit: 'palabras', target, progress: writeWeek.reduce((n, e) => n + Math.max(0, e.delta), 0) };
       }
+      case 'bunker':
+        // Built by bunkerMissionCard with the Bunker Diario data; never drawn from the weekly pool.
+        return { ...base, world: 'discipline', title: 'Completa el búnker', detail: 'Bunker Diario', unit: 'días', target: 1, progress: 0 };
       case 'story':
         return { ...base, world: 'story', title: 'Vuelve a una de tus historias', detail: 'Edita la ficha, un personaje o el PDF', unit: 'historia', target: 1, progress: within(src.activity?.stories || [], s => s.updated, week.start, week.end).length };
     }
@@ -147,4 +151,10 @@ export function missionsCompleted(now: Date, src: Sources) {
 export function timeLeft(now: Date) {
   const days = Math.ceil((weekOf(now).end.getTime() - now.getTime()) / DAY);
   return days <= 1 ? 'Último día' : 'Quedan ' + days + ' días';
+}
+
+/** The Disciplina mission (Bunker Diario), shown as a fourth card: it never changes the other three. */
+export function bunkerMissionCard(now: Date, d: BunkerData): Mission {
+  const m = bunkerMission(now, d);
+  return { id: m.id, kind: 'bunker', world: 'discipline', title: 'Completa el búnker ' + m.target + ' días', detail: 'Todas las tareas del día, sin comodín ni código', unit: 'días', target: m.target, progress: m.progress, done: m.done, xp: MISSION_XP };
 }

@@ -1,8 +1,8 @@
 'use client';
-import {Trophy,Library,Clock3,Zap,CalendarCheck,Tv,Sparkles,Users,WandSparkles,ArrowUpRight,Gem,History,Feather,Network} from 'lucide-react';
+import {Trophy,Library,Clock3,Zap,CalendarCheck,Tv,Sparkles,Users,WandSparkles,ArrowUpRight,Gem,History,Feather,Network,Dumbbell,ShieldCheck,Camera} from 'lucide-react';
 import {type Badge,type BadgeId,badgeUnit,tierNames} from './lib/badges';
 
-const icons:Record<BadgeId,typeof Trophy>={completist:Trophy,collector:Library,veteran:Clock3,marathon:Zap,streak:CalendarCheck,hunter:Gem,trajectory:History,otaku:Tv,constellation:Sparkles,creator:Users,metamorphosis:WandSparkles,quill:Feather,architect:Network};
+const icons:Record<BadgeId,typeof Trophy>={completist:Trophy,collector:Library,veteran:Clock3,marathon:Zap,streak:CalendarCheck,hunter:Gem,trajectory:History,otaku:Tv,constellation:Sparkles,creator:Users,metamorphosis:WandSparkles,quill:Feather,architect:Network,iron:Dumbbell,survivor:ShieldCheck,transformation:Camera};
 // Tier metals; used only for the emblem, never for text.
 export const tierColors=['#c58a5c','#c8cdd6','#e9b949','#8fd8ef','#ff304a'];
 const fmt=(n:number)=>n.toLocaleString('es-ES');

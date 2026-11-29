@@ -2,6 +2,7 @@ import { totalWords, totalChapters, type WritingSummary } from './writing';
 import { isPerfect, type Entry } from './model';
 import type { Badge } from './badges';
 import type { Archive } from '../anime/model';
+import { bunkerXp, type BunkerData } from './bunker';
 
 /** Level titles: the first level of each rank. */
 export const ranks: [number, string][] = [
@@ -22,7 +23,8 @@ export type XpSource = { id: string; label: string; count: number; each: number;
  * NEXUS level from what is in the archive today. Every source is a real number the user can see
  * elsewhere; weekly missions add their reward on top.
  */
-export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: Badge[], missionsDone = 0, writing: WritingSummary | null = null) {
+export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: Badge[], missionsDone = 0, writing: WritingSummary | null = null, bunker: BunkerData | null = null) {
+  const bx = bunkerXp(bunker);
   const games = entries.filter(e => e.kind === 'game');
   const stories = entries.filter(e => e.kind === 'story');
   const unlocked = games.reduce((n, e) => n + (e.platform === 'Steam' && e.achievements?.state === 'verified' ? e.achievements.unlocked : 0), 0);
@@ -40,6 +42,9 @@ export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: B
     source('words', 'Cada 100 palabras escritas', Math.floor(totalWords(writing) / 100), 5),
     source('chapters', 'Capítulos escritos', totalChapters(writing), 60),
     source('world', 'Relaciones y acontecimientos', stories.reduce((n, e) => n + (e.relations?.length || 0) + (e.timeline?.length || 0), 0), 25),
+    source('bunker', 'Días de búnker completados', bx.days, 50),
+    source('weighins', 'Pesajes', bx.weighins, 30),
+    source('training', 'Días de entrenamiento', bx.sessions, 15),
     source('badges', 'Niveles de insignia', badgeList.reduce((n, b) => n + (b.tier + 1), 0), 400),
     source('missions', 'Misiones completadas', missionsDone, 300),
   ];

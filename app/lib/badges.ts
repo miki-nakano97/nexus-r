@@ -3,11 +3,12 @@ import { type ActivityData, type GameEvent, localDay, startOfWeek } from './acti
 import { groups, type Archive } from '../anime/model';
 import { dated, type AchievementLog } from './chronicle';
 import { totalWords, type WritingSummary } from './writing';
+import { bunkerBadgeValues, type BunkerData } from './bunker';
 
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
-export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect';
+export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect' | 'iron' | 'survivor' | 'transformation';
 export type Badge = {
-  id: BadgeId; name: string; world: 'game' | 'anime' | 'story'; unit: string; one: string; description: string;
+  id: BadgeId; name: string; world: 'game' | 'anime' | 'story' | 'discipline'; unit: string; one: string; description: string;
   value: number; tiers: number[]; tier: number; tierName: string | null; next: number | null; progress: number;
 };
 
@@ -45,7 +46,7 @@ function badge(id: BadgeId, name: string, world: Badge['world'], [one, unit]: [s
 }
 
 /** The archive's own achievements, computed from real data only. */
-export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null, log: AchievementLog | null = null, writing: WritingSummary | null = null): Badge[] {
+export function badges(entries: Entry[], anime: Archive | null, activity: ActivityData | null, log: AchievementLog | null = null, writing: WritingSummary | null = null, bunker: BunkerData | null = null): Badge[] {
   const games = entries.filter(e => e.kind === 'game');
   const stories = entries.filter(e => e.kind === 'story');
   const events = activity?.games || [];
@@ -55,7 +56,7 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
   const world = stories.reduce((n, e) => n + (e.relations?.length || 0) + (e.timeline?.length || 0), 0);
   const unlockDays = dated(unlocks).map(u => localDay(new Date(u.at)));
   const huntYears = new Set(dated(unlocks).map(u => new Date(u.at).getFullYear())).size;
-  return [
+  const list = [
     badge('completist', 'Completista', 'game', ['juego al 100 %', 'juegos al 100 %'], 'Juegos de Steam con todos sus logros verificados.', games.filter(isPerfect).length, [5, 15, 50, 100, 200]),
     badge('collector', 'Coleccionista', 'game', ['juego', 'juegos'], 'Juegos en tu biblioteca.', games.length, [25, 100, 250, 500, 1000]),
     badge('veteran', 'Veterano', 'game', ['hora', 'horas'], 'Horas de juego en toda tu biblioteca.', Math.floor(games.reduce((n, e) => n + e.hours, 0)), [100, 500, 1000, 2500, 5000]),
@@ -70,6 +71,16 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
     badge('quill', 'Pluma', 'story', ['palabra escrita', 'palabras escritas'], 'Palabras que has escrito en La Forja.', totalWords(writing), [1000, 10000, 50000, 100000, 250000]),
     badge('architect', 'Arquitecto de mundos', 'story', ['pieza del mundo', 'piezas del mundo'], 'Relaciones entre personajes y acontecimientos de tus cronologías.', world, [1, 10, 30, 75, 150]),
   ];
+  // Disciplina (Bunker Diario): only once the bunker has been seen, so nothing changes without it.
+  if (bunker) {
+    const v = bunkerBadgeValues(bunker);
+    list.push(
+      badge('iron', 'Disciplina de hierro', 'discipline', ['día seguido', 'días seguidos'], 'Tu mejor racha de días completando el búnker.', v.iron, [3, 7, 30, 60, 120]),
+      badge('survivor', 'Superviviente', 'discipline', ['día completado', 'días completados'], 'Días en los que cumpliste todas las tareas del búnker.', v.survivor, [7, 30, 100, 250, 500]),
+      badge('transformation', 'Transformación', 'discipline', ['foto de progreso', 'fotos de progreso'], 'Pesajes con foto de progreso.', v.transformation, [1, 4, 12, 26, 52]),
+    );
+  }
+  return list;
 }
 
 /** The unit that goes with a count: "1 día seguido", "3 días seguidos". */
