@@ -49,6 +49,7 @@ import {AccountBox,BunkerLinkBox,WelcomeCard} from './cloud-boxes';
 import {BUNKER_PROXY,BUNKER_CACHE,parseBunker,readCache,bunkerMissionsCompleted,type BunkerData} from './lib/bunker';
 import {ShieldCheck,Clapperboard,CircleHelp} from 'lucide-react';
 import Tutorial,{GUIDE_SEEN,type GuideTarget} from './tutorial';
+import {BackupWarning} from './backups';
 import Movies from './movies';
 
 type Section='home'|'game'|'anime'|'movie'|'story'|'discipline'|'chronicle'|'report';
@@ -302,7 +303,7 @@ return <div className="app">
 {signedIn&&<PulseStrip data={pulseData}/>}
 {signedIn&&<BadgeTeaser badge={teaser} open={showBadges}/>}
 {signedIn&&<Spotlight data={spot} open={openTarget}/>}
-{signedIn&&profile.saved===false&&<WelcomeCard profile={profile} saved={p=>{setProfile(p);if(!guideSeen())setGuide(true);}}/>}{signedIn&&<ThisDayTeaser log={log} entries={entries} open={()=>navigate('chronicle')}/>}{signedIn&&<BunkerTeaser data={bunker} open={()=>navigate('discipline')}/>}
+{signedIn&&<BackupWarning open={()=>setDataCare(true)}/>}{signedIn&&profile.saved===false&&<WelcomeCard profile={profile} saved={p=>{setProfile(p);if(!guideSeen())setGuide(true);}}/>}{signedIn&&<ThisDayTeaser log={log} entries={entries} open={()=>navigate('chronicle')}/>}{signedIn&&<BunkerTeaser data={bunker} open={()=>navigate('discipline')}/>}
 {signedIn&&<MissionBoard missions={missions} now={new Date()}/>}
 <div className="section-heading"><h2>Tres mundos. <span>Un mismo ADN.</span></h2><span className="mono">ARCHIVO / 001—003</span></div>
 <div className="worlds">{([{kind:'game',title:'GAMING',copy:'Cada partida deja una marca.',tag:'STEAM + PLAYSTATION',Icon:Gamepad2},{kind:'anime',title:'ANIME',copy:'Un universo detrás de cada portada.',tag:'SERIES + TEMPORADAS',Icon:Flame},{kind:'story',title:'HISTORIAS',copy:'Mis reglas. Mis personajes. Mi mundo.',tag:'ORIGINALES + PDF',Icon:BookOpen}] as const).map((w,i)=><button className={'world world-'+w.kind} key={w.kind} onClick={()=>navigate(w.kind)}><div className="world-top"><span>0{i+1} / {w.tag}</span><ArrowUpRight size={20}/></div><w.Icon className="world-icon" strokeWidth={.8}/><div className="world-bottom"><span className="world-count">{String(stats(w.kind)).padStart(2,'0')} <small>{w.kind==='game'?'juegos':w.kind==='anime'?'series':'historias'}</small></span><h3>{w.title}</h3><p>{w.copy}</p>{signedIn&&worldLive(w.kind)&&<small className="world-live"><i/>{worldLive(w.kind)}</small>}</div></button>)}</div>

@@ -4,6 +4,7 @@ import hostingConfig from "./.openai/hosting.json";
 import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 import { sites } from "./build/sites-vite-plugin";
 import { mobile, isPairedRequest } from "./build/mobile-access";
+import { backups } from "./build/backup-plugin";
 import { connectorPreview } from "./build/connector-preview-plugin.mjs";
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
@@ -63,6 +64,7 @@ export default defineConfig(async ({ command }) => {
     },
     plugins: [
       mobile(),
+      backups(),
       vinext(),
       sites({ mockAuth: !managedLinux, trusted: isPairedRequest }),
       connectorPreview(),

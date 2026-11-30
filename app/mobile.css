@@ -77,3 +77,23 @@
 .guide-dots button{width:9px;height:9px;padding:0;border-radius:50%;background:#3c2939}
 .guide-dots button.on{background:var(--red);transform:scale(1.25)}
 @media(max-width:600px){.guide-head h2{font-size:28px}.guide-icon{width:44px;height:44px}.guide-nav{flex-wrap:wrap}.guide-dots{order:-1;width:100%}.guide-nav .outline,.guide-nav .primary{flex:1}}
+
+/* Copias de seguridad automáticas (app/backups.tsx). */
+.backups-box{border:1px solid #2f6a4a;border-left:3px solid #34c77b;background:#0f1612;padding:4px 18px 16px;margin-bottom:18px}
+.backups-box h3 svg{color:#34c77b}
+.backup-last{display:flex;align-items:center;gap:8px;color:#d7f5e3!important}
+.backup-last svg{color:#34c77b}.backup-last.bad,.backup-last.bad svg{color:#ffb2a1!important}
+.backup-folder{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.backup-folder span{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#7fe0a8}
+.backup-folder code,.backups-box .hint code{font:12px 'IBM Plex Mono',monospace;color:#e8f7ee;overflow-wrap:anywhere}
+.backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.backup-actions .primary,.backup-actions .outline{gap:10px;min-height:40px}
+.backup-edit label{margin:12px 0 0!important}
+.backup-list{margin-top:14px;font-size:13px;color:#b8c9be}
+.backup-list summary{cursor:pointer;color:#7fe0a8}
+.backup-list ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.backup-list li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #1f3a2a;padding:5px 0}
+.backup-list small{color:#86a593}
+.backup-warning{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.backup-warning span{display:inline-flex;align-items:center;gap:8px}
+.backup-warning .outline{min-height:36px;padding:8px 12px;gap:8px}

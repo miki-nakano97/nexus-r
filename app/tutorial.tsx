@@ -49,8 +49,8 @@ export const GUIDE_STEPS:Step[]=[
   data:'Está en la barra lateral, abajo: «Conexiones».',action:{label:'Abrir Conexiones',target:'connections'}},
  {icon:HardDrive,kicker:'TUS DATOS',title:'Dónde se guarda todo',
   body:['Todo vive dentro de la carpeta donde instalaste NEXUS-R (la del acceso directo del escritorio): la base de datos y los archivos que subes están en .wrangler\\state, y la clave que cifra tu Steam en .dev.vars. Nada se guarda en internet.',
-   'Copia de seguridad: con NEXUS cerrado, copia la carpeta NEXUS-R entera. Así también te lo llevas a otro PC. En «Tus datos» puedes descargar además una copia completa en un archivo, para tenerla a mano.'],
-  data:'No borres .wrangler ni .dev.vars: son tu archivo. Si pasas NEXUS a otra persona, usa el paquete limpio, no tu carpeta.',action:{label:'Abrir Tus datos',target:'data'}},
+   'Copias de seguridad: NEXUS las hace solo, al arrancar y cada día, y guarda las 8 últimas en Documentos\\NEXUS-copias. En «Tus datos» ves la última, haces una al momento o eliges otra carpeta (mejor un disco externo o una carpeta de tu nube). Para volver a una, cierra NEXUS y ejecuta scripts\\restaurar-copia.ps1.'],
+  data:'No borres .wrangler ni .dev.vars: son tu archivo. Si Archivo te avisa de que la copia falló (por ejemplo, falta el disco externo), revísalo en Tus datos. Si pasas NEXUS a otra persona, usa el paquete limpio, no tu carpeta.',action:{label:'Abrir Tus datos',target:'data'}},
 ];
 
 export default function Tutorial({close,go}:{close:()=>void;go:(t:GuideTarget)=>void}){

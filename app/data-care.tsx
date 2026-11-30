@@ -1,4 +1,5 @@
 'use client';
+import BackupsBox from './backups';
 import {useEffect,useState} from 'react';
 import {Download,Trash2,FileText,LoaderCircle} from 'lucide-react';
 
@@ -83,8 +84,9 @@ export default function DataCare(){
  const total=orphans?.reduce((n,o)=>n+o.size,0)||0,chosen=orphans?.filter(o=>selected.has(o.key))||[];
  return <div className="data-care">
   {error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="notice" role="status">{message}</p>}
+  <BackupsBox/>
   <section>
-   <h3><Download size={18}/> Copia completa</h3>
+   <h3><Download size={18}/> Copia completa en un archivo</h3>
    <p>Descarga en un solo archivo todas tus fichas de Gaming, Anime e Historias, tu historial de juego y los archivos que usan (portadas, PDF e imágenes de personajes). La clave de Steam no se incluye.</p>
    <p className="hint">Guárdala fuera de esta carpeta: en otro disco o en una nube distinta.</p>
    <button className="primary full" disabled={backupBusy} onClick={()=>void download()}>{backupBusy?<LoaderCircle className="spin" size={18}/>:<Download size={18}/>} {backupBusy&&backup?'PREPARANDO '+backup.done+' / '+backup.total+' ARCHIVOS · '+mb(backup.bytes):'DESCARGAR COPIA COMPLETA'}</button>

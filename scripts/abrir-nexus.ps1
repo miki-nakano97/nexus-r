@@ -58,6 +58,9 @@ try {
       & $nodeExe scripts/run-framework.mjs build *> (Join-Path $stateDir 'build.log')
       if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar NEXUS-R. Consulta .sites-runtime\build.log.' }
     }
+    # Copia de seguridad antes de arrancar (y antes de cualquier migracion): como mucho una cada 20 h.
+    # Si falla (p. ej. falta el disco externo) NEXUS abre igual; el aviso sale en Archivo y en Tus datos.
+    if (Test-Path -LiteralPath '.wrangler/state') { & $nodeExe scripts/copias.mjs --auto *>> (Join-Path $stateDir 'launcher.log') }
     $initMarker = Join-Path $stateDir 'local-db-initialized'
     $databaseFiles = @(Get-ChildItem -LiteralPath '.wrangler/state/v3/d1' -Filter '*.sqlite' -Recurse -ErrorAction SilentlyContinue)
     if (-not (Test-Path -LiteralPath $initMarker) -or $databaseFiles.Count -eq 0) {
