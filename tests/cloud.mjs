@@ -9,7 +9,7 @@ import {generateKeyPairSync,createSign} from 'node:crypto';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 const out='.sites-runtime/cloud-test/';
-const files={auth:'build/cloud-auth.ts',cloud:'app/lib/cloud.ts',boxes:'app/cloud-boxes.tsx',bunker:'app/lib/bunker.ts',level:'app/level-view.tsx'};
+const files={auth:'build/cloud-auth.ts',cloud:'app/lib/cloud.ts',boxes:'app/cloud-boxes.tsx',bunker:'app/lib/bunker.ts',level:'app/level-view.tsx',guide:'app/tutorial.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:out+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve(out+name+'.mjs')).href);
@@ -17,6 +17,7 @@ const A=await mod('auth'),C=await mod('cloud');
 const {AccountBox,WelcomeCard}=await mod('boxes');
 const B=await mod('bunker');
 const {SidebarLevel}=await mod('level');
+const G=await mod('guide');
 let passed=0;async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
 
 const TEAM='miki',ISS='https://miki.cloudflareaccess.com',AUD='a'.repeat(64);
@@ -164,6 +165,17 @@ await test('moving the local archive to an account: user, R2 keys and long texts
  assert.throws(()=>M.statements('steam_connections',[],'a','b'),/desconocida/,'the Steam key never leaves this PC');
  assert.equal(M.chunks(['a'.repeat(10),'b'.repeat(10),'c'],15).length,2);
  assert.equal(M.sniff(Buffer.from('%PDF-1.7')),'application/pdf');assert.equal(M.sniff(Buffer.from([0xff,0xd8,0xff,0xe0])),'image/jpeg');
+});
+
+await test('guide: ten steps, each says where your data goes, and it can be opened from three places',()=>{
+ assert.equal(G.GUIDE_STEPS.length,10);
+ const targets=new Set(['home','game','movie','discipline','chronicle','report','connections','data','/anime','/stories']);
+ for(const st of G.GUIDE_STEPS){assert.ok(st.body.length&&st.data.length>10,st.title);if(st.action)assert.ok(targets.has(st.action.target),st.action.target);}
+ const last=G.GUIDE_STEPS.at(-1).body.join(' ');assert.ok(last.includes('.wrangler\\state'));assert.ok(last.includes('.dev.vars'));
+ const html=renderToStaticMarkup(createElement(G.default,{close(){},go(){}}));
+ assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('GUÍA · 1 / 10'));assert.ok(html.includes('DÓNDE PONER TUS DATOS'));assert.equal(html.split('aria-label="Paso ').length-1,10);
+ const nx=readFileSync('app/nexus.tsx','utf8');
+ for(const t of ["id:'guide',label:'Abrir la guía'",'aria-label="Abrir la guía"','<CircleHelp size={17}/> Guía','p.saved&&!guideSeen())setGuide(true)'])assert.ok(nx.includes(t),t);
 });
 
 console.log(passed+' cloud tests passed.');
