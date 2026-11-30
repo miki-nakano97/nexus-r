@@ -105,7 +105,7 @@ export default function Discipline({data,live,reload,now}:{data:BunkerData|null;
  </div>;
  const heading=<div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 04 · BUNKER DIARIO</div><h1>Disciplina<span className="disc-dot-title">.</span></h1><p>Lo que haces cada día cuando nadie te mira.</p></div>{status}</div>;
  if(!data)return <div className="discipline">{heading}<div className="empty"><div className="empty-glyph"><ShieldCheck/></div><h2>Conecta tu búnker.</h2>
-  <p>NEXUS lee tus hábitos de Bunker Diario, el programa que bloquea el PC hasta que cumples tus tareas. Solo se comunican dentro de este ordenador (127.0.0.1:47913): ábrelo o instala la versión 2.2 o posterior y pulsa Reintentar.</p>
+  <p>NEXUS lee tus hábitos de Bunker Diario, el programa que bloquea el PC hasta que cumples tus tareas. El búnker solo escucha dentro de tu PC (127.0.0.1:47913) y NEXUS te trae sus datos, también al móvil: ábrelo en el PC o instala la versión 2.2 o posterior y pulsa Reintentar.</p>
   <button className="outline" onClick={reload}><RefreshCw size={15}/> REINTENTAR</button></div></div>;
  const counts=dayCounts(data),hoy=data.hoy;
  const stats=[

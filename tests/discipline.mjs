@@ -99,7 +99,7 @@ await test('heatmap: 26 weeks of seven days ending this week, future days marked
 await test('helpers: change, days ago, photo URL and cache',()=>{
  assert.equal(B.change([['a',80.2],['b',78.9]]),-1.3);assert.equal(B.change([['a',1]]),null);
  assert.equal(B.daysAgo(day(0),now),'hoy');assert.equal(B.daysAgo(day(1),now),'ayer');assert.equal(B.daysAgo(day(5),now),'hace 5 días');
- assert.equal(B.photoUrl('pesaje ñ 1.jpg'),'http://127.0.0.1:47913/v1/foto/pesaje%20%C3%B1%201.jpg');
+ assert.equal(B.photoUrl('pesaje ñ 1.jpg'),'/__nexus/bunker/v1/foto/pesaje%20%C3%B1%201.jpg');
  const store={getItem:k=>k===B.BUNKER_CACHE?JSON.stringify(sample()):null};
  assert.equal(B.readCache(store).racha,7);
  assert.equal(B.readCache({getItem:()=>'{roto'}),null);assert.equal(B.readCache(null),null);
@@ -108,7 +108,7 @@ await test('Disciplina renders today, stats, heatmap, before/after, body and tra
  const d=B.parseBunker(sample());
  const html=renderToStaticMarkup(createElement(Discipline,{data:d,live:true,reload:()=>{},now}));
  for(const t of ['Disciplina','Búnker a las 08:00','2 de 5 tareas hechas','BUNKER DIARIO CONECTADO','Tus días','Antes y después','Peso','Medidas','Entrenamiento','Flexiones','FUERA DE LA RUTINA','El trabajo duro nunca traiciona.'])assert.ok(html.includes(t),'falta: '+t);
- assert.match(html,/src="http:\/\/127\.0\.0\.1:47913\/v1\/foto\/a\.jpg"/);
+ assert.match(html,/src="\/__nexus\/bunker\/v1\/foto\/a\.jpg"/,'through the NEXUS server, so it also works on the phone');
  assert.match(html,/role="meter"/);
  assert.equal((html.match(/class="c-/g)||[]).length,26*7+5,'one cell per day plus the five legend swatches');
  const off=renderToStaticMarkup(createElement(Discipline,{data:d,live:false,reload:()=>{},now}));

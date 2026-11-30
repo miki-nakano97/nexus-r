@@ -3,10 +3,12 @@ import { localDay, startOfWeek } from './activity';
 
 /**
  * Bunker Diario (el programa de hábitos de Windows) expone sus datos en una API local de solo
- * lectura. NEXUS la lee desde el navegador: no hay tablas ni rutas nuevas, y si el búnker no
- * responde se usa la última copia guardada en localStorage.
+ * lectura (BUNKER_URL, solo loopback). Desde el 30/11/2026 NEXUS la lee a través de su propio
+ * servidor (BUNKER_PROXY, build/mobile-access.ts), para que también llegue al móvil emparejado.
+ * No hay tablas ni rutas nuevas, y si el búnker no responde se usa la última copia de localStorage.
  */
 export const BUNKER_URL = 'http://127.0.0.1:47913';
+export const BUNKER_PROXY = '/__nexus/bunker';
 export const BUNKER_CACHE = 'nexus-bunker';
 
 const serie = z.array(z.tuple([z.string(), z.number()]));
@@ -38,7 +40,7 @@ export function parseBunker(raw: unknown): BunkerData | null {
   return r.success ? r.data : null;
 }
 
-export const photoUrl = (name: string) => BUNKER_URL + '/v1/foto/' + encodeURIComponent(name);
+export const photoUrl = (name: string) => BUNKER_PROXY + '/v1/foto/' + encodeURIComponent(name);
 
 const DAY = 86400000;
 const fromDay = (s: string) => new Date(s + 'T00:00:00');

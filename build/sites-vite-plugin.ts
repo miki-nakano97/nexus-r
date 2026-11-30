@@ -29,7 +29,12 @@ async function exists(path: string): Promise<boolean> {
   }
 }
 
-export function sites({ mockAuth = true } = {}): Plugin {
+// NEXUS-R: `trusted` marca peticiones que no son de este PC pero sí de un móvil emparejado
+// (build/mobile-access.ts). Reciben el mismo inicio de sesión local que este PC.
+export function sites({
+  mockAuth = true,
+  trusted = (_request: IncomingMessage): boolean => false,
+}: { mockAuth?: boolean; trusted?: (request: IncomingMessage) => boolean } = {}): Plugin {
   let root = process.cwd();
   let command: "build" | "serve" = "build";
 
@@ -70,11 +75,10 @@ export function sites({ mockAuth = true } = {}): Plugin {
         const hostname = authority.hostname
           .replace(/^\[|\]$/g, "")
           .toLowerCase();
-        if (
-          !localHosts.has(hostname) ||
-          !localAddresses.has(request.socket.remoteAddress ?? "") ||
-          url.origin !== authority.origin
-        ) {
+        const local =
+          localHosts.has(hostname) &&
+          localAddresses.has(request.socket.remoteAddress ?? "");
+        if ((!local && !trusted(request)) || url.origin !== authority.origin) {
           if (authPaths.has(url.pathname)) respond(response, 403);
           else next();
           return;

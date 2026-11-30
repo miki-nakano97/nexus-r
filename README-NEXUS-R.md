@@ -46,6 +46,15 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Se comunican solo dentro del PC (127.0.0.1:47913). Si el búnker está cerrado, NEXUS muestra la última copia.
   - La disciplina da XP, tres insignias nuevas y una cuarta misión semanal.
 
+- Desde el 30/11/2026, NEXUS en el móvil (en casa y fuera) con Tailscale:
+  1. Instala Tailscale en el PC y en el móvil y entra con la misma cuenta.
+  2. En la carpeta de NEXUS, ejecuta `scripts\activar-movil.ps1`. Pide permiso de administrador una vez para una regla del cortafuegos que solo deja entrar a Tailscale.
+  3. En el PC: Conexiones → Móvil → «Emparejar un móvil» y escanea el QR (o escribe el código).
+  - Sin emparejar no entra nadie, aunque esté en tu Wi-Fi o en tu Tailscale. Desde Conexiones ves y quitas los móviles.
+  - Disciplina también llega al móvil: NEXUS pide los datos al búnker por ti. El bloqueo del búnker sigue siendo solo del PC.
+  - Solo funciona con el PC encendido. Añádelo a la pantalla de inicio para abrirlo como una app.
+  - Para volver a cerrarlo: `scripts\activar-movil.ps1 -Desactivar`.
+
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
 El 25 de noviembre de 2026 se revisó la web en el navegador (escritorio y móvil), se creó un repositorio git local y se corrigieron:
