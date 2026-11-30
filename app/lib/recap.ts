@@ -7,6 +7,7 @@ import { groups } from '../anime/model';
 import { yearReport } from './report';
 import type { Badge } from './badges';
 import type { NexusLevel } from './level';
+import { isSeen, viewings, info } from './movies';
 
 export type ArchetypeId = 'hunter' | 'devoted' | 'collector' | 'otaku' | 'creator' | 'explorer';
 export const archetypes: Record<ArchetypeId, { name: string; line: string }> = {
@@ -55,6 +56,10 @@ export function recapData(year: number, entries: Entry[], anime: Archive | null,
   const earned = badgeList.filter(b => b.tier >= 0);
   const best = [...earned].sort((a, b) => b.tier - a.tier || b.progress - a.progress)[0] || null;
   const id = archetype(entries, anime);
+  // Películas: lifetime numbers, this year's from the report, and the best-rated film.
+  const films = entries.filter(e => e.kind === 'movie');
+  const seenFilms = films.filter(isSeen);
+  const bestFilm = [...seenFilms].sort((a, b) => b.rating - a.rating || viewings(b) - viewings(a) || a.title.localeCompare(b.title, 'es'))[0] || null;
   return {
     year,
     hours: report.totals.hours, hoursYear: report.gaming.hours,
@@ -66,6 +71,12 @@ export function recapData(year: number, entries: Entry[], anime: Archive | null,
     series: series.length, favourite: ranked[0] || null,
     stories: stories.length, characters: report.stories.characters, forms: report.stories.transformations,
     words: totalWords(writing), wordsYear: report.stories.words, chapters: totalChapters(writing),
+    movies: {
+      seen: seenFilms.length, viewings: seenFilms.reduce((n, e) => n + viewings(e), 0),
+      hours: Math.round(seenFilms.reduce((n, e) => n + (info(e).minutes || 0) * viewings(e), 0) / 6) / 10,
+      year: report.movies.films, yearViewings: report.movies.viewings,
+      best: bestFilm ? { title: bestFilm.title, poster: bestFilm.cover, rating: bestFilm.rating, times: viewings(bestFilm) } : null,
+    },
     badges: { earned: earned.length, total: badgeList.length, best },
     level: { level: level.level, rank: level.rank, xp: level.xp },
     archetype: { id, ...archetypes[id] },

@@ -110,7 +110,7 @@ await test('yearly report: hours by month, top games, 100 %, anime completions, 
  assert.equal(r.anime.completed,2,'one by finish date, one by a Completado event');assert.equal(r.anime.episodes,13,'+3 +9 +2 and a -1 correction');
  assert.deepEqual(r.anime.topRated.map(x=>x.media.id),['kitsu-1','kitsu-2']);assert.deepEqual(r.anime.genres[0],['Action',2]);
  assert.equal(r.busiest,10);assert.equal(r.stories.edited,1);assert.equal(r.stories.characters,2);assert.equal(r.stories.transformations,1);
- assert.deepEqual(r.totals,{games:2,hours:70,perfect:1,anime:2,episodes:77,stories:1});
+ assert.deepEqual(r.totals,{games:2,hours:70,perfect:1,anime:2,episodes:77,stories:1,movies:0,watchlist:0});
  assert.equal(yearReport(2025,entries,activity,anime).gaming.hours,5);
  const inflated={...anime,activity:[...anime.activity,{id:'a9',title:'Pokémon',date:at(1),delta:500,status:'Viendo'}]};
  assert.equal(yearReport(2026,entries,activity,inflated).anime.episodes,77,'the year never exceeds the episodes watched today');
@@ -151,13 +151,13 @@ await test('spotlight falls back honestly: most played game, latest anime, no st
  assert.equal(s.game.entry.title,'Terraria');assert.equal(s.game.lastPlayed,null);
  assert.equal(s.anime.watching,false);assert.equal(s.anime.title,'Attack on Titan','grouped seasons show their series');assert.equal(s.anime.season,'Shingeki no Kyojin');
  assert.equal(s.story,null);
- assert.deepEqual(spotlight([],null,null,now),{game:null,anime:null,story:null});
+ assert.deepEqual(spotlight([],null,null,now),{game:null,anime:null,story:null,movie:null});
  const sameSync=[{...ev('steam-3',0,0.1),at:at(0)},{...ev('steam-2',0,15.9),at:at(0)},{...ev('steam-1',0,0.5),at:at(0)}];
  assert.equal(spotlight(games,{games:sameSync,stories:[]},anime,now).game.entry.id,'steam-2','one sync, several games: the longest session wins');
 });
 await test('100 % shelf, pulse and achievement progress',()=>{
  assert.deepEqual(perfectShelf(games).map(e=>e.title),['Terraria','Hades'],'only verified Steam 100 %, most played first');
- assert.deepEqual(pulse(games,anime),{hours:270,games:4,perfect:2,episodes:77,series:2,characters:2});
+ assert.deepEqual(pulse(games,anime),{hours:270,games:4,perfect:2,episodes:77,series:2,characters:2,movies:0,hasMovies:false});
  assert.deepEqual(achievementProgress(games[1]),{unlocked:5,total:20,percent:25});
  assert.equal(achievementProgress(games[3]),null,'PlayStation is not verified');
 });
@@ -179,7 +179,7 @@ await test('showcase and game page render real data, accessible meters and escap
  assert.ok(p.includes('aria-label="270 h"'),'screen readers get the final number, not the animation');assert.ok(p.includes('Al 100 %'));
  const s=renderToStaticMarkup(createElement(Spotlight,{data:spotlight(games,{games:[{...ev('steam-2',0,1),title:'<b>x</b>'}],stories:[]},anime,now),open(){}}));
  assert.ok(s.includes('Ahora mismo'));assert.ok(s.includes('5 / 20 logros · 25 %'));assert.ok(s.includes('VIENDO AHORA'));assert.ok(s.includes('Seguir leyendo'));assert.ok(!s.includes('<b>x</b>'));
- assert.equal(renderToStaticMarkup(createElement(Spotlight,{data:{game:null,anime:null,story:null},open(){}})),'');
+ assert.equal(renderToStaticMarkup(createElement(Spotlight,{data:{game:null,anime:null,story:null,movie:null},open(){}})),'');
  const shelf=renderToStaticMarkup(createElement(PerfectShelf,{games:perfectShelf(games),open(){},seeAll(){}}));assert.ok(shelf.includes('2 JUEGOS CON TODOS SUS LOGROS'));assert.ok(shelf.includes('Terraria'));
  assert.equal(renderToStaticMarkup(createElement(PerfectShelf,{games:[],open(){},seeAll(){}})),'');
  const d=renderToStaticMarkup(createElement(GameDetail,{entry:games[1],events:[ev('steam-2',0,1.5),ev('steam-2',1,2,'achievements',{total:5})],busy:false,edit(){},remove(){}}));
@@ -318,7 +318,7 @@ await test('galaxy: one arm per world, heaviest near the core, stable positions 
  assert.equal(by['steam-1'].perfect,true);assert.equal(by['steam-2'].perfect,false);
  assert.equal(by['anime-kitsu-1'].detail,'2 temporadas · 37 episodios vistos');assert.deepEqual(by['anime-kitsu-1'].target,{kind:'anime',id:'kitsu-1'});assert.equal(by['anime-kitsu-1'].perfect,true);
  assert.equal(by['story-1'].detail,'Fantasía · 2 personajes');assert.equal(by['steam-9'],undefined);
- assert.deepEqual(worldColors,{game:'#ff304a',anime:'#3399e8',story:'#c4861e'});
+ assert.deepEqual(worldColors,{game:'#ff304a',anime:'#3399e8',story:'#c4861e',movie:'#8a4ff7'});
  const cam={w:800,h:600,x:0,y:0,scale:1,angle:0.7};const s=by['steam-2'],p=project(cam,s.x,s.y);
  assert.equal(pickStar(cam,stars,p.x+3,p.y-2)?.id,'steam-2');assert.equal(pickStar(cam,stars,-500,-500),null);
  const z={...cam,...zoomAt(cam,2.5,p.x,p.y)},q=project(z,s.x,s.y);assert.ok(Math.abs(q.x-p.x)<1e-6&&Math.abs(q.y-p.y)<1e-6,'zoom keeps the cursor point');

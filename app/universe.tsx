@@ -4,11 +4,10 @@ import {X,Plus,Minus,LocateFixed,List,MousePointerClick} from 'lucide-react';
 import type {Entry} from './lib/model';
 import type {Archive} from './anime/model';
 import type {Target,World} from './lib/feed';
-import {galaxy,dust,pickStar,project,screenRadius,zoomAt,worldColors,worldNames,type Camera,type Star} from './lib/universe';
+import {galaxy,galaxyWorlds,armAngle,dust,pickStar,project,screenRadius,zoomAt,worldColors,worldNames,type Camera,type Star} from './lib/universe';
 import {sfx} from './lib/sound';
 
-const worlds:World[]=['game','anime','story'];
-const unit={game:['juego','juegos'],anime:['serie','series'],story:['historia','historias']} as const;
+const unit={game:['juego','juegos'],anime:['serie','series'],story:['historia','historias'],movie:['película','películas']} as const;
 const count=(w:World,n:number)=>n.toLocaleString('es-ES')+' '+unit[w][n===1?0:1];
 
 function glow(color:string){
@@ -20,8 +19,9 @@ function glow(color:string){
 /** "Tu universo": the whole archive as a rotating spiral galaxy. Drag, zoom, hover and click any star. */
 export default function Universe({entries,anime,close,open}:{entries:Entry[];anime:Archive|null;close:()=>void;open:(t:Target)=>void}){
  const stars=useMemo(()=>galaxy(entries,anime),[entries,anime]);
+ const worlds=useMemo(()=>galaxyWorlds(stars),[stars]);
  const specks=useMemo(()=>dust(),[]);
- const [hidden,setHidden]=useState<Record<World,boolean>>({game:false,anime:false,story:false});
+ const [hidden,setHidden]=useState<Record<World,boolean>>({game:false,anime:false,story:false,movie:false});
  const [tip,setTip]=useState<{star:Star;x:number;y:number}|null>(null);
  const [list,setList]=useState(false);
  const canvas=useRef<HTMLCanvasElement>(null),closeButton=useRef<HTMLButtonElement>(null);
@@ -29,7 +29,7 @@ export default function Universe({entries,anime,close,open}:{entries:Entry[];ani
  const state=useRef({hidden,hover:null as string|null,dirty:true});
  state.current.hidden=hidden;state.current.dirty=true;
  const visible=stars.filter(s=>!hidden[s.world]);
- const totals=useMemo(()=>Object.fromEntries(worlds.map(w=>[w,stars.filter(s=>s.world===w).length])) as Record<World,number>,[stars]);
+ const totals=useMemo(()=>Object.fromEntries(worlds.map(w=>[w,stars.filter(s=>s.world===w).length])) as Record<World,number>,[stars,worlds]);
 
  const choose=(s:Star)=>{sfx.click();close();open(s.target);};
  const zoom=(factor:number)=>{const c=cam.current;Object.assign(c,zoomAt(c,factor,c.w/2,c.h/2));state.current.dirty=true;};
@@ -63,7 +63,7 @@ export default function Universe({entries,anime,close,open}:{entries:Entry[];ani
    const hiddenNow=state.current.hidden,hover=state.current.hover;
    // Arm names at the outer end of each arm (direct labels: the legend is not the only key).
    ctx.font="600 11px 'IBM Plex Mono', monospace";ctx.textAlign='center';
-   worlds.forEach((wd,arm)=>{if(hiddenNow[wd]||!totals[wd])return;const a=arm*(2*Math.PI/3)+3.4,p=project(k,Math.cos(a)*1.08,Math.sin(a)*1.08);ctx.fillStyle='#c9c6cc';ctx.fillText(worldNames[wd].toUpperCase(),Math.max(48,Math.min(w-48,p.x)),Math.max(150,Math.min(h-110,p.y)));});
+   worlds.forEach((wd,arm)=>{if(hiddenNow[wd]||!totals[wd])return;const a=armAngle(arm,worlds.length)+3.4,p=project(k,Math.cos(a)*1.08,Math.sin(a)*1.08);ctx.fillStyle='#c9c6cc';ctx.fillText(worldNames[wd].toUpperCase(),Math.max(48,Math.min(w-48,p.x)),Math.max(150,Math.min(h-110,p.y)));});
    ctx.textAlign='left';
    const labels:{x:number;y:number;w:number;h:number}[]=[];
    for(const s of stars){
@@ -91,7 +91,7 @@ export default function Universe({entries,anime,close,open}:{entries:Entry[];ani
   };
   frame=requestAnimationFrame(loop);
   return()=>{cancelAnimationFrame(frame);ro.disconnect();};
- },[stars,specks,totals]);
+ },[stars,specks,totals,worlds]);
 
  // Pointer: drag to pan, wheel or pinch to zoom, hover for details, click to open.
  useEffect(()=>{

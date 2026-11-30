@@ -41,6 +41,7 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
 
 - Desde el 29/11/2026:
   - Películas (`/?s=movie`): busca cualquier película real (Wikidata) y se rellenan solos el título en español, año, duración, dirección, reparto, géneros, sinopsis y póster. Marca vistas o por ver, tu nota, favoritas, cada vez que la ves y tus notas. Dan XP y la insignia Cinéfilo.
+  - Las películas salen en la búsqueda global, en Archivo (Ahora mismo, actividad y cifras), en el Informe, en el Recap y en la galaxia, y tienen su misión semanal.
   - Mundo Disciplina (`/?s=discipline`), con los datos de Bunker Diario 2.2 o posterior: estado de hoy, racha, mapa de días, antes y después, peso, medidas y entrenamiento.
   - Se comunican solo dentro del PC (127.0.0.1:47913). Si el búnker está cerrado, NEXUS muestra la última copia.
   - La disciplina da XP, tres insignias nuevas y una cuarta misión semanal.

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowUpRight,BookOpen,ChevronLeft,ChevronRight,Flame,Gamepad2,Play,Trophy} from 'lucide-react';
+import {ArrowUpRight,BookOpen,ChevronLeft,ChevronRight,Clapperboard,Flame,Gamepad2,Play,Trophy} from 'lucide-react';
 import type {Entry} from './lib/model';
 import type {Target} from './lib/feed';
 import {achievementCount,formatDuration,relativeDay} from './lib/activity';
@@ -30,24 +30,25 @@ function Counter({value,label,detail,format=(n:number)=>Math.round(n).toLocaleSt
 }
 
 export function PulseStrip({data}:{data:ReturnType<typeof pulse>}){
- return <section className="pulse-strip" aria-label="Tu archivo en cifras">
+ return <section className={'pulse-strip'+(data.hasMovies?' with-movies':'')} aria-label="Tu archivo en cifras">
   <Counter value={data.hours} label="Horas de juego" detail="en toda tu biblioteca" format={n=>Math.floor(n).toLocaleString('es-ES')+' h'}/>
   <Counter value={data.games} label="Juegos" detail="Steam y PlayStation"/>
   <Counter value={data.perfect} label="Al 100 %" detail="todos los logros"/>
   <Counter value={data.episodes} label="Episodios" detail="de anime vistos"/>
   <Counter value={data.series} label="Series" detail="en tu biblioteca"/>
+  {data.hasMovies&&<Counter value={data.movies} label={data.movies===1?"Película":"Películas"} detail={data.movies===1?"vista":"vistas"}/>}
   <Counter value={data.characters} label="Personajes" detail="creados por ti"/>
  </section>;
 }
 
 export function Spotlight({data,open}:{data:ReturnType<typeof spotlight>;open:(t:Target)=>void}){
- const {game,anime,story}=data;
- if(!game&&!anime&&!story)return null;
+ const {game,anime,story,movie}=data;
+ if(!game&&!anime&&!story&&!movie)return null;
  const progress=game?achievementProgress(game.entry):null;
  const ep=anime?.item;const total=ep?.media.episodes??null;
  return <section className="spotlight" aria-labelledby="spotlight-title">
   <div className="section-heading"><h2 id="spotlight-title">Ahora mismo<span className="red">.</span></h2><span className="mono">LO ÚLTIMO DE CADA MUNDO</span></div>
-  <div className="spotlight-grid">
+  <div className={'spotlight-grid'+(movie?' with-movie':'')}>
    {game&&<button className="spot spot-game" onClick={()=>open({kind:'game',id:game.entry.id})}>
     <span className="spot-art" aria-hidden="true"><Picture src={game.entry.cover} title={game.entry.title} appid={game.entry.platform==='Steam'?game.entry.appid:undefined} variant="hero"/></span>
     <span className="spot-shade" aria-hidden="true"/>
@@ -68,6 +69,16 @@ export function Spotlight({data,open}:{data:ReturnType<typeof spotlight>;open:(t
      <span className="spot-meta">{ep!.personal.status}{ep!.personal.rating!==null?' · '+ep!.personal.rating!.toLocaleString('es-ES')+' / 10':''}</span>
      {total?<span className="spot-meter" aria-label={ep!.personal.watched+' de '+total+' episodios'}><i style={{width:Math.min(100,ep!.personal.watched/total*100)+'%'}}/><small>{ep!.personal.watched} / {total} episodios</small></span>:<span className="spot-meta">{ep!.personal.watched} episodios vistos</span>}
      <span className="spot-cta">{anime.watching?'Seguir viendo':'Ver ficha'} <ArrowUpRight size={15}/></span>
+    </span>
+   </button>}
+   {movie&&<button className="spot spot-movie" onClick={()=>open({kind:'movie',id:movie.entry.id})}>
+    <span className="spot-poster" aria-hidden="true"><Picture src={movie.entry.cover} title={movie.entry.title}/></span>
+    <span className="spot-body">
+     <span className="spot-kicker"><Clapperboard size={14}/> {movie.seen?'TU ÚLTIMA PELÍCULA'+(movie.last?' · '+relativeDay(movie.last+'T12:00:00').toUpperCase():''):'EN TU LISTA'}</span>
+     <strong>{movie.entry.title}</strong>
+     <span className="spot-meta">{[movie.year,movie.director].filter(Boolean).join(' · ')||'Película'}</span>
+     <span className="spot-meta">{movie.seen?(movie.entry.rating>0?movie.entry.rating.toLocaleString('es-ES')+' / 10':'Sin nota')+(movie.times>1?' · vista '+movie.times+' veces':''):'Todavía por ver'}</span>
+     <span className="spot-cta">Ver ficha <ArrowUpRight size={15}/></span>
     </span>
    </button>}
    {story&&<button className="spot spot-story" onClick={()=>story.entry.pdf?window.location.assign('/stories?story='+encodeURIComponent(story.entry.id)+'&tab=read'):open({kind:'story',id:story.entry.id})}>

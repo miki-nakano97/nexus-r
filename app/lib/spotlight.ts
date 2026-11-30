@@ -1,6 +1,7 @@
 import { isPerfect, type Entry } from './model';
 import type { ActivityData } from './activity';
 import { groups, type Archive, type LibraryItem } from '../anime/model';
+import { info, isSeen, lastWatched, viewings } from './movies';
 
 const DAY = 86400000;
 
@@ -40,7 +41,13 @@ export function spotlight(entries: Entry[], activity: ActivityData | null, anime
   const storyEntry = (editedId && stories.find(s => s.id === editedId)) || stories[0];
   const story = storyEntry ? { entry: storyEntry, updated: activity?.stories?.find(s => s.id === storyEntry.id)?.updated ?? null } : null;
 
-  return { game, anime: animeCard, story };
+  // Film: the last one seen (latest viewing date), otherwise the newest one on the watchlist.
+  const films = entries.filter(e => e.kind === 'movie');
+  const seenFilms = films.filter(isSeen).sort((a, b) => lastWatched(b).localeCompare(lastWatched(a)));
+  const filmEntry = seenFilms[0] || films[0];
+  const movie = filmEntry ? { entry: filmEntry, seen: isSeen(filmEntry), last: lastWatched(filmEntry) || null, times: viewings(filmEntry), year: info(filmEntry).year, director: info(filmEntry).director } : null;
+
+  return { game, anime: animeCard, story, movie };
 }
 
 /** Every Steam game at 100 %, most played first. */
@@ -59,6 +66,8 @@ export function pulse(entries: Entry[], anime: Archive | null) {
     episodes: (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0),
     series: anime ? groups(anime.library).length : 0,
     characters: stories.reduce((n, e) => n + e.characters.length, 0),
+    movies: entries.filter(e => e.kind === 'movie' && isSeen(e)).length,
+    hasMovies: entries.some(e => e.kind === 'movie'),
   };
 }
 

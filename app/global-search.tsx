@@ -1,12 +1,12 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
-import {Search,Gamepad2,Flame,BookOpen,X,Zap} from 'lucide-react';
+import {Search,Gamepad2,Flame,BookOpen,X,Zap,Clapperboard} from 'lucide-react';
 import type {Entry} from './lib/model';
 import type {Archive} from './anime/model';
 import {searchAll,type Target} from './lib/feed';
 
-const icons={game:Gamepad2,anime:Flame,story:BookOpen};
-const worldName={game:'Gaming',anime:'Anime',story:'Historias'};
+const icons={game:Gamepad2,anime:Flame,story:BookOpen,movie:Clapperboard};
+const worldName={game:'Gaming',anime:'Anime',story:'Historias',movie:'Películas'};
 export type Action={id:string;label:string;hint:string;keywords?:string;run:()=>void};
 
 const fold=(t:string)=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLocaleLowerCase('es');

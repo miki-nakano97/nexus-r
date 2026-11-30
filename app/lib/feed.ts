@@ -3,8 +3,9 @@ import { formatDuration, localDay } from './activity';
 import type { Entry } from './model';
 import type { Archive } from '../anime/model';
 import type { WritingEvent } from './writing';
+import { info, isSeen, runtime } from './movies';
 
-export type World = 'game' | 'anime' | 'story';
+export type World = 'game' | 'anime' | 'story' | 'movie';
 export type Target = { kind: World; id: string };
 export type FeedItem = { key: string; world: World; at: string; title: string; detail: string; target: Target | null };
 
@@ -12,7 +13,7 @@ export type FeedItem = { key: string; world: World; at: string; title: string; d
  * One feed across the three worlds. Syncs every 15 minutes would flood it, so playtime and
  * achievements are merged per game and day, and episodes per anime and day.
  */
-export function buildFeed(activity: ActivityData | null, anime: Archive | null, limit = 12, writing: WritingEvent[] = []): FeedItem[] {
+export function buildFeed(activity: ActivityData | null, anime: Archive | null, limit = 12, writing: WritingEvent[] = [], entries: Entry[] = []): FeedItem[] {
   const items: FeedItem[] = [];
   const merged = new Map<string, { at: string; title: string; game: string; hours: number; achievements: number; perfect: boolean }>();
   for (const e of activity?.games || []) {
@@ -54,6 +55,17 @@ export function buildFeed(activity: ActivityData | null, anime: Archive | null, 
   }
   for (const [key, s] of sessions) items.push({ key: 'w:' + key, world: 'story', at: s.at, title: s.storyTitle, detail: (s.words > 0 ? 'Escritas ' + s.words.toLocaleString('es-ES') + (s.words === 1 ? ' palabra' : ' palabras') : 'Revisión') + ' · «' + s.title + '»', target: { kind: 'story', id: s.story } });
 
+  // Películas: one item per viewing (the date has no time, so it sits at midday).
+  for (const e of entries) {
+    if (e.kind !== 'movie') continue;
+    const dates = [...info(e).watched].sort();
+    dates.forEach((day, i) => {
+      const [y, m, d] = day.split('-').map(Number);
+      const parts = [i ? 'Vuelta a ver (' + (i + 1) + '.ª vez)' : 'Vista', e.rating > 0 ? e.rating.toLocaleString('es-ES') + ' / 10' : '', runtime(info(e).minutes)].filter(Boolean);
+      items.push({ key: 'm:' + e.id + ':' + i, world: 'movie', at: new Date(y, m - 1, d, 12).toISOString(), title: e.title, detail: parts.join(' · '), target: { kind: 'movie', id: e.id } });
+    });
+  }
+
   for (const story of activity?.stories || [])
     items.push({ key: 's:' + story.id, world: 'story', at: story.updated, title: story.title, detail: 'Historia actualizada', target: { kind: 'story', id: story.id } });
 
@@ -64,7 +76,7 @@ export type SearchHit = { key: string; world: World; title: string; subtitle: st
 
 const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es');
 
-/** Search games, anime (one hit per series) and stories with their characters. Prefix matches first. */
+/** Search games, anime (one hit per series), films, and stories with their characters. Prefix matches first. */
 export function searchAll(query: string, entries: Entry[], anime: Archive | null, perWorld = 5): SearchHit[] {
   const q = fold(query.trim());
   if (q.length < 2) return [];
@@ -94,5 +106,10 @@ export function searchAll(query: string, entries: Entry[], anime: Archive | null
     storyHits.push({ key: 's:' + e.id, world: 'story', title: e.title, subtitle: e.genre || 'Historia original', target: { kind: 'story', id: e.id }, score: score(e.title, e.genre) });
     e.characters.forEach((c, i) => storyHits.push({ key: 's:' + e.id + ':' + i, world: 'story', title: c.name, subtitle: (c.role === 'antagonist' ? 'Antagonista' : 'Personaje') + ' en ' + e.title, target: { kind: 'story', id: e.id }, score: score(c.name, ...(c.transformations || []).map(t => t.name)) }));
   }
-  return [...games, ...animeHits, ...top(storyHits)];
+  const movieHits = top(entries.filter(e => e.kind === 'movie').map(e => {
+    const m = info(e);
+    return { key: 'm:' + e.id, world: 'movie' as const, title: e.title, subtitle: [m.year, m.director, isSeen(e) ? (e.rating > 0 ? e.rating.toLocaleString('es-ES') + ' / 10' : 'Vista') : 'Por ver'].filter(Boolean).join(' · '),
+      target: { kind: 'movie' as const, id: e.id }, score: score(e.title, m.original, m.director, ...m.cast) };
+  }));
+  return [...games, ...animeHits, ...movieHits, ...top(storyHits)];
 }

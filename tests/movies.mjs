@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={catalog:'app/movies/catalog.ts',movies:'app/lib/movies.ts',model:'app/lib/model.ts',level:'app/lib/level.ts',badges:'app/lib/badges.ts',view:'app/movies.tsx'};
+const files={catalog:'app/movies/catalog.ts',movies:'app/lib/movies.ts',model:'app/lib/model.ts',level:'app/lib/level.ts',badges:'app/lib/badges.ts',view:'app/movies.tsx',feed:'app/lib/feed.ts',spotlight:'app/lib/spotlight.ts',report:'app/lib/report.ts',recap:'app/lib/recap.ts',universe:'app/lib/universe.ts',missions:'app/lib/missions.ts',showcase:'app/home-showcase.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/movies/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/movies/'+name+'.mjs')).href);
@@ -15,6 +15,13 @@ const {entrySchema}=await mod('model');
 const {nexusLevel}=await mod('level');
 const {badges}=await mod('badges');
 const {default:Movies}=await mod('view');
+const {buildFeed,searchAll}=await mod('feed');
+const {spotlight,pulse}=await mod('spotlight');
+const {yearReport,reportYears}=await mod('report');
+const {recapData}=await mod('recap');
+const {galaxy,galaxyWorlds,worldColors}=await mod('universe');
+const {movieMissionCard,movieMissionsCompleted,weeklyMissions}=await mod('missions');
+const {Spotlight,PulseStrip}=await mod('showcase');
 let passed=0;async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
 
 const item=(id,value)=>({mainsnak:{datavalue:{value:typeof value==='string'?{id:value}:value}}});
@@ -110,6 +117,73 @@ await test('Películas renders stats, filters and posters; empty state invites t
  const empty=renderToStaticMarkup(createElement(Movies,{movies:[],order:[],signedIn:true,saved:()=>{},removed:()=>{}}));
  assert.match(empty,/Tu cine empieza aquí/);assert.match(empty,/AÑADIR MI PRIMERA PELÍCULA/);
  assert.match(renderToStaticMarkup(createElement(Movies,{movies:[],order:[],signedIn:false,saved:()=>{},removed:()=>{}})),/signin-with-chatgpt/);
+});
+
+await test('global search finds films by title, original title, director and actor',()=>{
+ const hits=searchAll('coppola',archive,null);
+ assert.deepEqual(hits.map(h=>[h.world,h.title]),[['movie','El padrino']]);
+ assert.match(hits[0].subtitle,/1972 · Francis Ford Coppola · 9,5 \/ 10/);assert.deepEqual(hits[0].target,{kind:'movie',id:'a'});
+ assert.equal(searchAll('anthony',archive,null)[0].title,'Coco');
+ assert.ok(searchAll('dune',archive,null)[0].subtitle.endsWith('Por ver'));
+});
+await test('Archivo activity: one item per viewing, rewatches marked, newest first',()=>{
+ const feed=buildFeed(null,null,12,[],archive);
+ assert.deepEqual(feed.map(i=>[i.title,i.detail.split(' · ')[0]]),[['Coco','Vista'],['El padrino','Vuelta a ver (2.ª vez)'],['El padrino','Vista']]);
+ assert.equal(feed[0].world,'movie');assert.deepEqual(feed[0].target,{kind:'movie',id:'b'});
+ assert.equal(new Date(feed[0].at).getDate(),20);
+ assert.equal(buildFeed(null,null,12,[]).length,0,'without films nothing changes');
+});
+await test('Ahora mismo and the home numbers: last film seen, or the watchlist',()=>{
+ const sp=spotlight(archive,null,null,now);
+ assert.equal(sp.movie.entry.id,'b');assert.equal(sp.movie.seen,true);assert.equal(sp.movie.last,'2026-11-20');
+ assert.equal(spotlight([archive[2]],null,null,now).movie.seen,false,'only the watchlist');
+ assert.equal(spotlight([],null,null,now).movie,null);
+ const p=pulse(archive,null);assert.equal(p.movies,3);assert.equal(p.hasMovies,true);assert.equal(pulse([],null).hasMovies,false);
+ const html=renderToStaticMarkup(createElement(Spotlight,{data:sp,open(){}}));
+ assert.match(html,/spotlight-grid with-movie/);assert.match(html,/TU ÚLTIMA PELÍCULA/);assert.match(html,/8 \/ 10/);
+ assert.match(renderToStaticMarkup(createElement(PulseStrip,{data:p})),/pulse-strip with-movies.*Películas/);
+ assert.doesNotMatch(renderToStaticMarkup(createElement(PulseStrip,{data:pulse([],null)})),/with-movies|Películas/);
+});
+await test('yearly report: films, viewings, hours, months, best rated, genres and years',()=>{
+ const r=yearReport(2026,archive,null,null);
+ assert.equal(r.movies.films,2);assert.equal(r.movies.viewings,3);assert.equal(r.movies.hours,Math.round((175*2+109)/6)/10);
+ assert.equal(r.movies.months[0],1);assert.equal(r.movies.months[10],2);
+ assert.deepEqual(r.movies.topRated.map(e=>e.id),['a','b']);assert.deepEqual(r.movies.genres[0],['Drama',2]);
+ assert.equal(r.totals.movies,3);assert.equal(r.totals.watchlist,1);
+ assert.equal(r.daysPerMonth[10],2,'viewing days count as active days');
+ assert.equal(yearReport(2025,archive,null,null).movies.viewings,0);
+ const old=m({id:'z',movie:{...archive[0].movie,watched:['2019-05-01']}});
+ assert.ok(reportYears(null,null,now,null,[old]).includes(2019));
+});
+await test('Recap: lifetime films, hours, this year and the best-rated film',()=>{
+ const list=badges(archive,null,null),level=nexusLevel(archive,null,list,0,null);
+ const r=recapData(2026,archive,null,null,list,level).movies;
+ assert.deepEqual({seen:r.seen,viewings:r.viewings,year:r.year,yearViewings:r.yearViewings},{seen:3,viewings:4,year:2,yearViewings:3});
+ assert.equal(r.best.title,'El padrino');assert.equal(r.best.times,2);
+ assert.equal(recapData(2026,[],null,null,[],nexusLevel([],null,[],0,null)).movies.best,null);
+});
+await test('galaxy: a fourth arm for films only when there are films; three arms stay exactly as before',()=>{
+ const story={...M.blankMovie(),id:'s1',kind:'story',title:'Mi historia',movie:undefined,characters:[{name:'Ana',description:'',image:''}]};
+ const before=galaxy([story],null),after=galaxy([story,...archive],null);
+ assert.deepEqual(galaxyWorlds(before),['game','anime','story']);assert.deepEqual(galaxyWorlds(after),['game','anime','story','movie']);
+ assert.equal(after.filter(s=>s.world==='movie').length,4);
+ const fav=after.find(s=>s.id==='a');assert.equal(fav.perfect,true,'favourites shine');assert.match(fav.detail,/9,5 \/ 10/);
+ assert.equal(worldColors.movie,'#8a4ff7');
+ assert.deepEqual(galaxy([story],null),before,'stable positions');
+});
+await test('weekly film mission: only after a first viewing, fixed target, rewatches count, completed weeks',()=>{
+ assert.equal(movieMissionCard(now,[]),null);
+ const first=[m({id:'x',movie:{...archive[0].movie,watched:['2026-11-27']}})];
+ assert.equal(movieMissionCard(now,first),null,'the week of the first viewing has no film mission');
+ const card=movieMissionCard(now,archive);
+ assert.ok([1,2,3].includes(card.target));assert.equal(card.kind,'movies');assert.equal(card.world,'movie');assert.equal(card.xp,300);
+ assert.equal(card.progress,0,'nothing seen from Mon 23 to Sun 29 Nov');
+ const busy=[...archive,m({id:'y',movie:{...archive[0].movie,watched:['2026-11-24','2026-11-25','2026-11-26']}})];
+ const c2=movieMissionCard(now,busy);assert.equal(c2.progress,3);assert.equal(c2.done,true);
+ assert.equal(movieMissionCard(new Date(2026,10,23,9),busy).target,c2.target,'same target all week');
+ assert.ok(movieMissionsCompleted(now,busy)>=1);assert.equal(movieMissionsCompleted(now,[]),0);
+ const src={games:[],anime:null,activity:{games:[],stories:[]},entries:archive,writing:[]};
+ assert.ok(!weeklyMissions(now,src).some(x=>x.kind==='movies'),'never in the usual three');
 });
 
 console.log(passed+' movie tests passed.');

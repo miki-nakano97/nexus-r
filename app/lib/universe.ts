@@ -2,10 +2,19 @@ import { isPerfect, type Entry } from './model';
 import type { Target, World } from './feed';
 import { groups, type Archive } from '../anime/model';
 import { formatDuration } from './activity';
+import { info, isSeen, viewings, runtime } from './movies';
 
 /** Categorical hues, validated together on the NEXUS dark surface (lightness band, CVD and contrast). */
-export const worldColors: Record<World, string> = { game: '#ff304a', anime: '#3399e8', story: '#c4861e' };
-export const worldNames: Record<World, string> = { game: 'Gaming', anime: 'Anime', story: 'Historias' };
+// Películas (#8a4ff7) was validated with the other three: ΔE 9.7 against anime under deuteranopia, inside the lightness band.
+export const worldColors: Record<World, string> = { game: '#ff304a', anime: '#3399e8', story: '#c4861e', movie: '#8a4ff7' };
+export const worldNames: Record<World, string> = { game: 'Gaming', anime: 'Anime', story: 'Historias', movie: 'Películas' };
+
+/** Arms in a fixed order. Films get their own arm only when there are films, so a galaxy without them keeps every star where it was. */
+export function galaxyWorlds(stars: Pick<Star, 'world'>[]): World[] {
+  return stars.some(s => s.world === 'movie') ? ['game', 'anime', 'story', 'movie'] : ['game', 'anime', 'story'];
+}
+/** Where an arm starts: its turn of the disc. */
+export const armAngle = (arm: number, arms: number) => arm * (2 * Math.PI / arms);
 
 export type Star = {
   id: string; target: Target; world: World; title: string; detail: string;
@@ -28,7 +37,7 @@ type Seed = Omit<Star, 'x' | 'y' | 'twinkle'>;
  * most episodes, most characters) closest to the core. Positions are stable for the same data.
  */
 export function galaxy(entries: Entry[], anime: Archive | null): Star[] {
-  const seeds: Record<World, Seed[]> = { game: [], anime: [], story: [] };
+  const seeds: Record<World, Seed[]> = { game: [], anime: [], story: [], movie: [] };
   for (const e of entries) {
     if (e.kind === 'game') {
       const a = e.achievements;
@@ -36,6 +45,11 @@ export function galaxy(entries: Entry[], anime: Archive | null): Star[] {
       seeds.game.push({ id: e.id, target: { kind: 'game', id: e.id }, world: 'game', title: e.title,
         detail: (e.hours > 0 ? formatDuration(e.hours) + ' jugadas' : 'Sin estrenar') + ach,
         r: 1.3 + 3.2 * Math.sqrt(Math.min(e.hours, 600) / 600), weight: e.hours, perfect: isPerfect(e) });
+    } else if (e.kind === 'movie') {
+      const m = info(e), seen = isSeen(e);
+      seeds.movie.push({ id: e.id, target: { kind: 'movie', id: e.id }, world: 'movie', title: e.title,
+        detail: [m.year, runtime(m.minutes), seen ? (e.rating > 0 ? e.rating.toLocaleString('es-ES') + ' / 10' : 'Vista') : 'Por ver'].filter(Boolean).join(' · '),
+        r: seen ? 2 + 1.4 * Math.min(4, viewings(e)) * 0.5 + e.rating * 0.15 : 1.4, weight: viewings(e) * 10 + e.rating, perfect: m.favorite });
     } else if (e.kind === 'story') {
       seeds.story.push({ id: e.id, target: { kind: 'story', id: e.id }, world: 'story', title: e.title,
         detail: (e.genre || 'Historia original') + ' · ' + (e.characters.length === 1 ? '1 personaje' : e.characters.length + ' personajes'),
@@ -52,13 +66,14 @@ export function galaxy(entries: Entry[], anime: Archive | null): Star[] {
       perfect: group.every(x => x.personal.status === 'Completado') });
   }
   const stars: Star[] = [];
-  (['game', 'anime', 'story'] as World[]).forEach((world, arm) => {
+  const arms = seeds.movie.length ? ['game', 'anime', 'story', 'movie'] as World[] : ['game', 'anime', 'story'] as World[];
+  arms.forEach((world, arm) => {
     const list = seeds[world].sort((a, b) => b.weight - a.weight || a.title.localeCompare(b.title, 'es'));
     list.forEach((s, i) => {
       const t = (i + 0.5) / list.length;
       const h1 = hash(s.id), h2 = hash(s.id + '#'), h3 = hash('*' + s.id);
       const radius = 0.1 + 0.86 * Math.sqrt(t) + (h1 - 0.5) * 0.07;
-      const angle = arm * (2 * Math.PI / 3) + t * 3.4 + (h2 - 0.5) * (0.5 - 0.25 * t);
+      const angle = armAngle(arm, arms.length) + t * 3.4 + (h2 - 0.5) * (0.5 - 0.25 * t);
       stars.push({ ...s, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, twinkle: h3 * Math.PI * 2 });
     });
   });

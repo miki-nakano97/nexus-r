@@ -14,10 +14,10 @@ const longDate=(iso:string)=>new Date(iso).toLocaleDateString('es-ES',{day:'nume
 const days=(n:number)=>n===1?'1 día':n+' días';
 
 export default function YearReport({entries,activity,anime,log=null,writing=[],loading,open}:{entries:Entry[];activity:ActivityData|null;anime:Archive|null;log?:AchievementLog|null;writing?:WritingEvent[];loading:boolean;open:(t:Target)=>void}){
- const years=reportYears(activity,anime,undefined,log);
+ const years=reportYears(activity,anime,undefined,log,entries);
  const [year,setYear]=useState(years[0]);
  const r=yearReport(year,entries,activity,anime,log,writing);
- const nothing=!r.gaming.hours&&!r.gaming.achievements&&!r.anime.episodes&&!r.anime.completed&&!r.stories.edited&&!r.stories.words;
+ const nothing=!r.gaming.hours&&!r.gaming.achievements&&!r.anime.episodes&&!r.anime.completed&&!r.stories.edited&&!r.stories.words&&!r.movies.viewings;
  return <div className="year-report">
   <div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 04</div><h1>Informe {year}<span>.</span></h1><p>Tu año en NEXUS-R: lo que has jugado, visto y escrito.</p></div>
    {years.length>1&&<label className="report-year">AÑO<select value={year} onChange={e=>setYear(Number(e.target.value))}>{years.map(y=><option key={y} value={y}>{y}</option>)}</select></label>}</div>
@@ -58,12 +58,22 @@ export default function YearReport({entries,activity,anime,log=null,writing=[],l
     {r.anime.genres.length>0&&<p className="report-genres"><b>Géneros:</b> {r.anime.genres.map(([g,n])=>g+' ('+n+')').join(' · ')}</p>}
    </section>
   </div>
+  {(r.movies.viewings>0||r.totals.movies>0)&&<div className="activity-grid">
+   <ColumnChart id="report-movies" title="Películas vistas" subtitle={'Por mes · '+year+' · '+(r.movies.films===1?'1 película':r.movies.films+' películas')+(r.movies.viewings>r.movies.films?', '+r.movies.viewings+' visionados':'')+' · '+r.movies.hours.toLocaleString('es-ES')+' h'} format={v=>v===1?'1 película':v+' películas'} axisFormat={v=>String(Math.round(v))} tableHeader={['Mes','Visionados']}
+    columns={r.movies.months.map((v,i)=>({key:String(i),label:monthNames[i],axisLabel:monthNames[i].slice(0,3),value:v}))}/>
+   <section className="activity-list" aria-labelledby="report-films">
+    <h3 id="report-films">Películas mejor valoradas</h3>
+    {r.movies.topRated.length?<ol>{r.movies.topRated.map(e=><li key={e.id}><button onClick={()=>open({kind:'movie',id:e.id})}>{e.title}</button><span>{e.rating.toLocaleString('es-ES')} / 10</span></li>)}</ol>:<p className="gaming-note">Sin películas vistas y puntuadas en {year}.</p>}
+    {r.movies.genres.length>0&&<p className="report-genres"><b>Géneros:</b> {r.movies.genres.map(([g,n])=>g+' ('+n+')').join(' · ')}</p>}
+   </section>
+  </div>}
   <section className="report-section" aria-labelledby="report-totals">
    <div className="section-heading"><h2 id="report-totals">Desde siempre<span className="red">.</span></h2><span className="mono">TOTALES DE TU ARCHIVO</span></div>
    <div className="activity-tiles report-tiles">
     <article><span>Biblioteca</span><strong>{r.totals.games.toLocaleString('es-ES')}</strong><small>{shortHours(r.totals.hours)} en total · {r.totals.perfect} al 100 %</small></article>
     <article><span>Anime</span><strong>{r.totals.anime}</strong><small>series · {r.totals.episodes.toLocaleString('es-ES')} episodios vistos</small></article>
     <article><span>Historias</span><strong>{r.totals.stories}</strong><small>{r.stories.characters} personajes · {r.stories.transformations} transformaciones</small></article>
+    {r.totals.movies+r.totals.watchlist>0&&<article><span>Películas</span><strong>{r.totals.movies}</strong><small>{r.totals.movies===1?'vista':'vistas'} · {r.totals.watchlist} por ver</small></article>}
     <article><span>Historias editadas</span><strong>{r.stories.edited}</strong><small>en {year}</small></article>
     <article><span>Palabras escritas</span><strong>{r.stories.words.toLocaleString('es-ES')}</strong><small>{days(r.stories.writingDays)} en La Forja</small></article>
    </div>

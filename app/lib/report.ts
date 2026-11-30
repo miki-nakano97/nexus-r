@@ -3,17 +3,19 @@ import { isPerfect, type Entry } from './model';
 import { groups, type Archive } from '../anime/model';
 import { dated, perfectTimeline, type AchievementLog } from './chronicle';
 import type { WritingEvent } from './writing';
+import { info, isSeen } from './movies';
 
 export const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 /** Years that have anything recorded, newest first; always includes the current year. */
-export function reportYears(activity: ActivityData | null, anime: Archive | null, now = new Date(), log: AchievementLog | null = null) {
+export function reportYears(activity: ActivityData | null, anime: Archive | null, now = new Date(), log: AchievementLog | null = null, entries: Entry[] = []) {
   const years = new Set<number>([now.getFullYear()]);
   for (const e of activity?.games || []) years.add(new Date(e.at).getFullYear());
   for (const s of activity?.stories || []) years.add(new Date(s.updated).getFullYear());
   for (const a of anime?.activity || []) years.add(new Date(a.date).getFullYear());
   for (const x of anime?.library || []) if (x.personal.finished) years.add(Number(x.personal.finished.slice(0, 4)));
   for (const u of log ? dated(log.unlocks) : []) years.add(new Date(u.at).getFullYear());
+  for (const e of entries) if (e.kind === 'movie') for (const d of info(e).watched) years.add(Number(d.slice(0, 4)));
   return [...years].sort((a, b) => b - a);
 }
 
@@ -56,6 +58,15 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
   for (const a of animeEvents) activeDays[new Date(a.date).getMonth()].add(localDay(a.date));
   const storiesEdited = (activity?.stories || []).filter(s => inYear(s.updated));
   for (const s of storiesEdited) activeDays[new Date(s.updated).getMonth()].add(localDay(s.updated));
+  // Películas: every dated viewing in the year (rewatches count as viewings, the film once).
+  const films = entries.filter(e => e.kind === 'movie');
+  const views = films.flatMap(e => info(e).watched.filter(d => d.startsWith(String(year))).map(day => ({ e, day })));
+  for (const v of views) activeDays[Number(v.day.slice(5, 7)) - 1].add(v.day);
+  const filmsYear = [...new Map(views.map(v => [v.e.id, v.e])).values()];
+  const filmMonths = Array(12).fill(0) as number[];
+  for (const v of views) filmMonths[Number(v.day.slice(5, 7)) - 1]++;
+  const filmGenres = new Map<string, number>();
+  for (const e of filmsYear) for (const g of e.genre.split(',').map(x => x.trim()).filter(Boolean)) filmGenres.set(g, (filmGenres.get(g) || 0) + 1);
   const daysPerMonth = activeDays.map(d => d.size);
   const busiest = Math.max(...daysPerMonth) > 0 ? daysPerMonth.indexOf(Math.max(...daysPerMonth)) : -1;
 
@@ -92,6 +103,14 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
       characters: stories.reduce((n, e) => n + e.characters.length, 0),
       transformations: stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0),
     },
+    movies: {
+      films: filmsYear.length,
+      viewings: views.length,
+      hours: Math.round(views.reduce((n, v) => n + (info(v.e).minutes || 0), 0) / 6) / 10,
+      topRated: filmsYear.filter(e => e.rating > 0).sort((a, b) => b.rating - a.rating || a.title.localeCompare(b.title, 'es')).slice(0, 5),
+      genres: [...filmGenres.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es')).slice(0, 5),
+      months: filmMonths,
+    },
     daysPerMonth, busiest,
     totals: {
       games: allGames.length,
@@ -100,6 +119,8 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
       anime: anime ? groups(anime.library).length : 0,
       episodes: (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0),
       stories: stories.length,
+      movies: films.filter(isSeen).length,
+      watchlist: films.filter(e => !isSeen(e)).length,
     },
     since: { gaming: firstGame, anime: firstAnime, achievements: firstLogged !== null ? new Date(firstLogged).toISOString() : null },
   };

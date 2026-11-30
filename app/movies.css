@@ -26,6 +26,18 @@
 .movie-rating svg{fill:currentColor}
 .movie-again{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:var(--w-movie)}
 
+/* Archivo: cifras y «Ahora mismo» con una tarjeta más */
+.pulse-strip.with-movies{grid-template-columns:repeat(7,minmax(0,1fr))}
+.spotlight-grid.with-movie{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}
+.spot-movie{flex-direction:column}
+.spot-movie strong{font-size:26px}
+.spot-movie .spot-body{padding:4px 18px 18px;justify-content:flex-start}
+.spot-movie .spot-kicker svg{color:var(--w-movie)}
+.mission-movie{--w:#8a4ff7}
+.feed-movie .feed-icon{border-color:#3a2f52;color:var(--w-movie);background:#17121f}
+@media(max-width:1150px){.pulse-strip.with-movies{grid-template-columns:repeat(3,minmax(0,1fr))}.pulse-strip.with-movies article:nth-child(7){border-left:0}.spotlight-grid.with-movie{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.pulse-strip.with-movies{grid-template-columns:repeat(2,minmax(0,1fr))}.spotlight-grid.with-movie{grid-template-columns:1fr}}
+
 /* Añadir */
 .movie-add{max-width:820px}
 .movie-add h2{font-size:34px;margin:6px 0 16px}

@@ -1,10 +1,10 @@
 'use client';
-import {Gamepad2,Flame,BookOpen,ArrowUpRight} from 'lucide-react';
+import {Gamepad2,Flame,BookOpen,ArrowUpRight,Clapperboard} from 'lucide-react';
 import type {FeedItem,Target} from './lib/feed';
 import {relativeDay} from './lib/activity';
 
-const icons={game:Gamepad2,anime:Flame,story:BookOpen};
-const worldName={game:'Gaming',anime:'Anime',story:'Historias'};
+const icons={game:Gamepad2,anime:Flame,story:BookOpen,movie:Clapperboard};
+const worldName={game:'Gaming',anime:'Anime',story:'Historias',movie:'Películas'};
 
 export default function ArchiveFeed({items,loading,open}:{items:FeedItem[];loading:boolean;open:(t:Target)=>void}){
  return <section className="archive-feed" aria-labelledby="feed-title">

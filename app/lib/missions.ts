@@ -3,10 +3,11 @@ import type { Entry } from './model';
 import type { Archive } from '../anime/model';
 import type { WritingEvent } from './writing';
 import { bunkerMission, type BunkerData } from './bunker';
+import { info } from './movies';
 
-export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story' | 'words' | 'bunker';
+export type MissionKind = 'hours' | 'days' | 'variety' | 'achievements' | 'backlog' | 'close' | 'perfect' | 'episodes' | 'finish' | 'story' | 'words' | 'bunker' | 'movies';
 export type Mission = {
-  id: string; kind: MissionKind; world: 'game' | 'anime' | 'story' | 'discipline';
+  id: string; kind: MissionKind; world: 'game' | 'anime' | 'story' | 'discipline' | 'movie';
   title: string; detail: string; unit: string; target: number; progress: number; done: boolean; xp: number;
 };
 export const MISSION_XP = 300;
@@ -108,6 +109,9 @@ export function missionFor(kind: MissionKind, now: Date, src: Sources): Mission 
         const target = priorWords >= 50 ? Math.max(300, Math.min(5000, Math.round(priorWords * 1.15 / 50) * 50)) : pick([300, 500, 800], random);
         return { ...base, world: 'story', title: 'Escribe ' + target.toLocaleString('es-ES') + ' palabras', detail: priorWords >= 50 ? 'Tu media: ' + Math.round(priorWords).toLocaleString('es-ES') + ' por semana' : 'En el Taller de cualquier historia', unit: 'palabras', target, progress: writeWeek.reduce((n, e) => n + Math.max(0, e.delta), 0) };
       }
+      case 'movies':
+        // Built by movieMissionCard; never drawn from the weekly pool.
+        return { ...base, world: 'movie', title: 'Ve una película', detail: 'Películas', unit: 'películas', target: 1, progress: 0 };
       case 'bunker':
         // Built by bunkerMissionCard with the Bunker Diario data; never drawn from the weekly pool.
         return { ...base, world: 'discipline', title: 'Completa el búnker', detail: 'Bunker Diario', unit: 'días', target: 1, progress: 0 };
@@ -157,4 +161,30 @@ export function timeLeft(now: Date) {
 export function bunkerMissionCard(now: Date, d: BunkerData): Mission {
   const m = bunkerMission(now, d);
   return { id: m.id, kind: 'bunker', world: 'discipline', title: 'Completa el búnker ' + m.target + ' días', detail: 'Todas las tareas del día, sin comodín ni código', unit: 'días', target: m.target, progress: m.progress, done: m.done, xp: MISSION_XP };
+}
+
+/** Every dated viewing (yyyy-mm-dd) of every film in the archive. */
+function viewingDays(entries: Entry[]) { return entries.filter(e => e.kind === 'movie').flatMap(e => info(e).watched); }
+
+/**
+ * "Ve N películas esta semana": a separate card, like the bunker one, so the three usual missions and
+ * their past XP never change. It only exists in weeks that start after the first dated viewing.
+ */
+export function movieMissionCard(now: Date, entries: Entry[]): Mission | null {
+  const week = weekOf(now), start = localDay(week.start), end = localDay(week.end);
+  const days = viewingDays(entries);
+  if (!days.some(d => d < start)) return null;
+  const target = pick([1, 2, 3], seeded(hash('nexus:' + week.key + ':movies')));
+  const progress = days.filter(d => d >= start && d < end).length;
+  return { id: week.key + ':movies', kind: 'movies', world: 'movie', title: target === 1 ? 'Ve una película esta semana' : 'Ve ' + target + ' películas esta semana', detail: 'Cuentan también las que vuelves a ver', unit: target === 1 ? 'película' : 'películas', target, progress, done: progress >= target, xp: MISSION_XP };
+}
+
+/** Film missions completed since the first viewing (at most two years). */
+export function movieMissionsCompleted(now: Date, entries: Entry[]) {
+  const days = viewingDays(entries).sort();
+  if (!days.length) return 0;
+  const first = new Date(Math.max(new Date(days[0] + 'T00:00:00').getTime(), now.getTime() - 104 * 7 * DAY));
+  let n = 0;
+  for (let week = startOfWeek(first); week.getTime() <= now.getTime(); week = addDays(week, 7)) if (movieMissionCard(week, entries)?.done) n++;
+  return n;
 }

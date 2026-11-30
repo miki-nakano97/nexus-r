@@ -140,8 +140,9 @@ function MovieModal({movie,close,saved,removed}:{movie:Entry;close:()=>void;save
  </section></div>;
 }
 
-export default function Movies({movies,order,signedIn,saved,removed}:{movies:Entry[];order:string[];signedIn:boolean;saved:(e:Entry)=>void;removed:(id:string)=>void}){
- const [filter,setFilter]=useState<MovieFilter>('Todas'),[sort,setSort]=useState<MovieSort>('recent'),[query,setQuery]=useState(''),[adding,setAdding]=useState(false),[open,setOpen]=useState<Entry|null>(null);
+/** `focus` opens one film's card on arrival (from search, Archivo or the galaxy); `unfocus` is called when it closes. */
+export default function Movies({movies,order,signedIn,saved,removed,focus=null,unfocus}:{movies:Entry[];order:string[];signedIn:boolean;saved:(e:Entry)=>void;removed:(id:string)=>void;focus?:string|null;unfocus?:()=>void}){
+ const [filter,setFilter]=useState<MovieFilter>('Todas'),[sort,setSort]=useState<MovieSort>('recent'),[query,setQuery]=useState(''),[adding,setAdding]=useState(false),[open,setOpen]=useState<Entry|null>(()=>movies.find(e=>e.id===focus)||null);
  const stats=movieStats(movies),list=sortMovies(filterMovies(movies,filter,query),sort,order);
  const heading=<div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 03 · CINE</div><h1>Películas<span className="movie-dot">.</span></h1><p>Todo lo que he visto. Todo lo que me queda por ver.</p></div>
   {signedIn?<button className="primary" onClick={()=>setAdding(true)}><Plus size={18}/> AÑADIR PELÍCULA</button>:<a className="primary" href="/signin-with-chatgpt?return_to=/?s=movie">Entrar</a>}</div>;
@@ -162,6 +163,6 @@ export default function Movies({movies,order,signedIn,saved,removed}:{movies:Ent
     <p>{movies.length?'Prueba otro título o cambia el filtro.':'Busca cualquier película real: título, año, director, reparto, sinopsis y póster salen solos del catálogo.'}</p>
     {!movies.length&&signedIn&&<button className="outline" onClick={()=>setAdding(true)}>AÑADIR MI PRIMERA PELÍCULA</button>}</div>}
   {adding&&<AddMovie movies={movies} close={()=>setAdding(false)} saved={saved} manual={()=>{setAdding(false);setOpen(blankMovie());}}/>}
-  {open&&<MovieModal key={open.id} movie={open} close={()=>setOpen(null)} saved={saved} removed={removed}/>}
+  {open&&<MovieModal key={open.id} movie={open} close={()=>{setOpen(null);unfocus?.();}} saved={saved} removed={removed}/>}
  </div>;
 }
