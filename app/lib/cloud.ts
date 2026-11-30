@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 
-/** El usuario del simulador local, el archivo original de Miki. */
+/** El usuario del simulador local: en cada PC, el archivo de quien lo usa. */
 export const LOCAL_OWNER = 'local_seedy';
 
 export const profileSchema = z.object({
@@ -15,13 +15,19 @@ export type Profile = z.infer<typeof profileSchema>;
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Perfil guardado o, si no hay, el de siempre para Miki y el nombre del email para los demás. */
-export function profileFor(user: string, email: string, stored: unknown): Profile {
+export const DEFAULT_NAME = 'Jugador';
+
+/**
+ * Perfil guardado o, si no hay, uno neutro: «Jugador» en este PC y el nombre del email en internet.
+ * `saved` dice si la persona ya eligió su nombre (si no, Archivo le da la bienvenida y se lo pide).
+ * El programa no lleva el nombre de nadie: se puede pasar a otra persona tal cual.
+ */
+export function profileFor(user: string, email: string, stored: unknown): Profile & { saved: boolean } {
   const saved = profileSchema.safeParse(stored);
-  const fallback: Profile = user === LOCAL_OWNER ? { name: 'Miki', psn: 'miki48v' }
-    : { name: capitalize((email.split('@')[0] || 'Jugador').replace(/[._-]+/g, ' ').trim()).slice(0, 40) || 'Jugador', psn: '' };
-  if (!saved.success) return fallback;
-  return { name: saved.data.name || fallback.name, psn: saved.data.psn };
+  const fallback: Profile = user === LOCAL_OWNER ? { name: DEFAULT_NAME, psn: '' }
+    : { name: capitalize((email.split('@')[0] || DEFAULT_NAME).replace(/[._-]+/g, ' ').trim()).slice(0, 40) || DEFAULT_NAME, psn: '' };
+  if (!saved.success) return { ...fallback, saved: false };
+  return { name: saved.data.name || fallback.name, psn: saved.data.psn, saved: true };
 }
 
 export const initial = (name: string) => (name.trim().charAt(0) || 'N').toUpperCase();

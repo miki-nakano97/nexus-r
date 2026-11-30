@@ -67,6 +67,8 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Cada persona que añadas en Access entra con su email, empieza con un NEXUS vacío y vincula su propio Bunker Diario.
   - Si alguna página falla por límite de CPU, el plan gratis de Workers se queda corto: el de pago cuesta 5 $/mes.
 
+- Desde el 30/11/2026, **pasarlo a otra persona**: `npm run empaquetar` crea `Documents\Kit-NEXUS-Bunker.zip` con NEXUS y Bunker Diario sin ningún dato tuyo (ni tu archivo, ni tus claves, ni tu nombre, ni tu código de emergencia). Quien lo recibe sigue su LEEME.txt y guarda sus datos en su propio PC. Haz commit antes: el paquete sale de git.
+
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
 El 25 de noviembre de 2026 se revisó la web en el navegador (escritorio y móvil), se creó un repositorio git local y se corrigieron:

@@ -50,3 +50,12 @@
 
 /* Sin conexión (NEXUS en internet, app/pwa.tsx). */
 .offline-bar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:9px 14px;background:#1d1a10;border:1px solid #6b5a22;color:#f0d98a;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.5px;max-width:calc(100vw - 32px)}
+
+/* Archivo, primera vez: bienvenida y nombre (app/cloud-boxes.tsx, WelcomeCard). */
+.welcome-card{margin:0 0 24px;border:1px solid #4b2a38;border-left:3px solid var(--red);background:linear-gradient(120deg,#1d1218,#121114);padding:24px 26px}
+.welcome-card h2{font-size:34px;margin:10px 0 8px}
+.welcome-card>p{font-size:14px;line-height:1.6;color:#b3a7b3;max-width:620px}
+.welcome-card .account-box{border-top:0;margin-top:6px;padding-top:0;max-width:520px}
+.welcome-card .account-box h3{display:none}
+.welcome-card label{display:flex;flex-direction:column;gap:8px;font:9px 'IBM Plex Mono';color:#a08b9d;letter-spacing:.6px}
+.welcome-card input{background:#0d0b0f;border:1px solid #3b2c3b;color:#eee6ee;padding:12px;font:14px Barlow}

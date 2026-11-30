@@ -45,7 +45,7 @@ import {parseLog,emptyLog,type AchievementLog} from './lib/chronicle';
 import {emptyWriting,type WritingSummary} from './lib/writing';
 import Discipline,{BunkerTeaser} from './discipline';
 import MobilePairing from './mobile-pairing';
-import {AccountBox,BunkerLinkBox} from './cloud-boxes';
+import {AccountBox,BunkerLinkBox,WelcomeCard} from './cloud-boxes';
 import {BUNKER_PROXY,BUNKER_CACHE,parseBunker,readCache,bunkerMissionsCompleted,type BunkerData} from './lib/bunker';
 import {ShieldCheck,Clapperboard} from 'lucide-react';
 import Movies from './movies';
@@ -78,7 +78,7 @@ async function fetchBunker():Promise<BunkerRead|null>{
  try{const r=await fetch('/api/bunker',{signal:AbortSignal.timeout(6000),cache:'no-store'});if(r.ok){const j=await r.json() as {data?:unknown;live?:boolean};const d=parseBunker(j.data);if(d)return {data:d,live:!!j.live,cloud:true};}}catch{/* sin conexión */}
  return null;
 }
-type Profile={name:string;psn:string;email:string;cloud:boolean};
+type Profile={name:string;psn:string;email:string;cloud:boolean;saved?:boolean};
 export default function Nexus({signedIn}:{signedIn:boolean}){
 const [section,setSection]=useState<Section>('home'),[entries,setEntries]=useState<Entry[]>([]),[loading,setLoading]=useState(signedIn),[message,setMessage]=useState(''),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('Todos'),[platform,setPlatform]=useState('Todas'),[editor,setEditor]=useState<Entry|null>(null),[detail,setDetail]=useState<Entry|null>(null),[connections,setConnections]=useState(false),[busy,setBusy]=useState(false),[key,setKey]=useState(''),[steamId,setSteamId]=useState('76561199213316247');
 const [steamConfigured,setSteamConfigured]=useState(false),[steamLoaded,setSteamLoaded]=useState(false),[lastSync,setLastSync]=useState<string|null>(null),[steamSyncing,setSteamSyncing]=useState(false),[steamError,setSteamError]=useState('');
@@ -123,7 +123,7 @@ const [movieFocus,setMovieFocus]=useState<string|null>(null);
 // Bunker Diario (Disciplina): API local de solo lectura; si no responde, la última copia guardada.
 const [bunker,setBunker]=useState<BunkerData|null>(null),[bunkerLive,setBunkerLive]=useState(false),[bunkerCloud,setBunkerCloud]=useState(false);
 // Tu cuenta (nombre y PSN); en NEXUS en internet, cada email es una persona con su propio archivo.
-const [profile,setProfile]=useState<Profile>({name:'Miki',psn:'miki48v',email:'',cloud:false});
+const [profile,setProfile]=useState<Profile>({name:'Jugador',psn:'',email:'',cloud:false,saved:true});
 useEffect(()=>{if(!signedIn)return;void fetch('/api/me',{cache:'no-store'}).then(async r=>{if(r.ok)setProfile(await r.json() as Profile);}).catch(()=>{});},[signedIn]);
 function applyBunker(read:BunkerRead|null){if(read){setBunker(read.data);setBunkerLive(read.live);setBunkerCloud(read.cloud);try{localStorage.setItem(BUNKER_CACHE,JSON.stringify(read.data));}catch{/* private mode */}return;}setBunkerLive(false);setBunker(old=>old||readCache(typeof localStorage==='undefined'?null:localStorage));}
 function loadBunker(){void fetchBunker().then(applyBunker);}
@@ -292,11 +292,11 @@ return <div className="app">
 {error&&<div className="notice error" role="alert">{error}<button onClick={()=>void refresh()}>Reintentar</button><button aria-label="Cerrar aviso" onClick={()=>setError('')}><X size={16}/></button></div>}
 {message&&<div className="notice" role="status">{message}<button aria-label="Cerrar aviso" onClick={()=>setMessage('')}><X size={16}/></button></div>}
 {section==='home'?<>
-<section className="hero" onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5).toFixed(3));e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height-.5).toFixed(3));}} onMouseLeave={e=>{e.currentTarget.style.setProperty('--mx','0');e.currentTarget.style.setProperty('--my','0');}}><div className="hero-copy"><div className="eyebrow"><span/> EL ARCHIVO DE MIKI · VOL. 01</div><h1>TODO LO QUE<br/><em>ME DEFINE.</em></h1><p>Los juegos que vivo. Los mundos que descubro.<br/>Las historias que todavía no existen.</p><div className="hero-actions"><button className="primary" onClick={()=>signedIn&&entries.length?setUniverse(true):navigate('game')}>EXPLORAR MI UNIVERSO <ArrowUpRight size={18}/></button>{signedIn&&entries.length>0&&<button className="outline" onClick={()=>setRecap(true)}><Sparkles size={16}/> MI RECAP {new Date().getFullYear()}</button>}</div><div className="hero-foot"><span>GAMING</span><i/><span>ANIME</span><i/><span>CREACIÓN</span></div></div><div className="hero-symbol"><span className="symbol-label">N / R — SIN LÍMITES</span><Mark/><span className="symbol-bottom">EST. 2026 <span>独自の世界</span></span></div></section>
+<section className="hero" onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--mx',((e.clientX-r.left)/r.width-.5).toFixed(3));e.currentTarget.style.setProperty('--my',((e.clientY-r.top)/r.height-.5).toFixed(3));}} onMouseLeave={e=>{e.currentTarget.style.setProperty('--mx','0');e.currentTarget.style.setProperty('--my','0');}}><div className="hero-copy"><div className="eyebrow"><span/> EL ARCHIVO DE {profile.name.toUpperCase()} · VOL. 01</div><h1>TODO LO QUE<br/><em>ME DEFINE.</em></h1><p>Los juegos que vivo. Los mundos que descubro.<br/>Las historias que todavía no existen.</p><div className="hero-actions"><button className="primary" onClick={()=>signedIn&&entries.length?setUniverse(true):navigate('game')}>EXPLORAR MI UNIVERSO <ArrowUpRight size={18}/></button>{signedIn&&entries.length>0&&<button className="outline" onClick={()=>setRecap(true)}><Sparkles size={16}/> MI RECAP {new Date().getFullYear()}</button>}</div><div className="hero-foot"><span>GAMING</span><i/><span>ANIME</span><i/><span>CREACIÓN</span></div></div><div className="hero-symbol"><span className="symbol-label">N / R — SIN LÍMITES</span><Mark/><span className="symbol-bottom">EST. 2026 <span>独自の世界</span></span></div></section>
 {signedIn&&<PulseStrip data={pulseData}/>}
 {signedIn&&<BadgeTeaser badge={teaser} open={showBadges}/>}
 {signedIn&&<Spotlight data={spot} open={openTarget}/>}
-{signedIn&&<ThisDayTeaser log={log} entries={entries} open={()=>navigate('chronicle')}/>}{signedIn&&<BunkerTeaser data={bunker} open={()=>navigate('discipline')}/>}
+{signedIn&&profile.saved===false&&<WelcomeCard profile={profile} saved={setProfile}/>}{signedIn&&<ThisDayTeaser log={log} entries={entries} open={()=>navigate('chronicle')}/>}{signedIn&&<BunkerTeaser data={bunker} open={()=>navigate('discipline')}/>}
 {signedIn&&<MissionBoard missions={missions} now={new Date()}/>}
 <div className="section-heading"><h2>Tres mundos. <span>Un mismo ADN.</span></h2><span className="mono">ARCHIVO / 001—003</span></div>
 <div className="worlds">{([{kind:'game',title:'GAMING',copy:'Cada partida deja una marca.',tag:'STEAM + PLAYSTATION',Icon:Gamepad2},{kind:'anime',title:'ANIME',copy:'Un universo detrás de cada portada.',tag:'SERIES + TEMPORADAS',Icon:Flame},{kind:'story',title:'HISTORIAS',copy:'Mis reglas. Mis personajes. Mi mundo.',tag:'ORIGINALES + PDF',Icon:BookOpen}] as const).map((w,i)=><button className={'world world-'+w.kind} key={w.kind} onClick={()=>navigate(w.kind)}><div className="world-top"><span>0{i+1} / {w.tag}</span><ArrowUpRight size={20}/></div><w.Icon className="world-icon" strokeWidth={.8}/><div className="world-bottom"><span className="world-count">{String(stats(w.kind)).padStart(2,'0')} <small>{w.kind==='game'?'juegos':w.kind==='anime'?'series':'historias'}</small></span><h3>{w.title}</h3><p>{w.copy}</p>{signedIn&&worldLive(w.kind)&&<small className="world-live"><i/>{worldLive(w.kind)}</small>}</div></button>)}</div>
@@ -316,7 +316,7 @@ return <div className="app">
 {loading?<div className="empty"><LoaderCircle className="spin"/> Cargando…</div>:filtered.length?cards(section==='game'?pageGames:filtered):<div className="empty"><div className="empty-glyph">{section==='game'?<Gamepad2/>:section==='anime'?<Flame/>:<BookOpen/>}</div><h2>{query||filter!=='Todos'||platform!=='Todas'?'No hay coincidencias.':'Tu próximo universo empieza aquí.'}</h2><p>{query||filter!=='Todos'||platform!=='Todas'?'Prueba otro título o cambia los filtros.':section==='game'?'Importa tus juegos de Steam o añade tus juegos de PlayStation.':section==='anime'?'Crea una serie y añade sus temporadas dentro de la misma ficha.':'Sube tu PDF y da vida a la portada, la sinopsis y los personajes.'}</p><button className="outline" onClick={()=>section==='game'?setConnections(true):add(section)}>{section==='game'?'CONECTAR STEAM':section==='anime'?'CREAR MI PRIMER ANIME':'CREAR MI PRIMERA HISTORIA'} <Plus size={16}/></button></div>}
 {section==='game'&&pageCount>1&&<nav className="library-pagination" aria-label="Páginas de juegos"><button className="outline" disabled={currentPage<=1} onClick={()=>changeGamePage(currentPage-1)}>Anterior</button><span>Página {currentPage} de {pageCount}</span><button className="outline" disabled={currentPage>=pageCount} onClick={()=>changeGamePage(currentPage+1)}>Siguiente</button></nav>}
 </>}
-<footer><span>NEXUS<span className="red">-R</span> <small>EL ARCHIVO PERSONAL DE MIKI</small></span><small>JUGAR. DESCUBRIR. CREAR. <span className="red">↗</span></small></footer>
+<footer><span>NEXUS<span className="red">-R</span> <small>EL ARCHIVO PERSONAL DE {profile.name.toUpperCase()}</small></span><small>JUGAR. DESCUBRIR. CREAR. <span className="red">↗</span></small></footer>
 </main></div>
 {roulette&&<BacklogRoulette entries={entries} close={()=>setRoulette(false)} open={e=>{setRoulette(false);setError('');setDetail(e);}}/>}
 {cinema&&<Cinema games={perfect} close={()=>setCinema(false)} open={e=>{setCinema(false);setError('');setDetail(e);}}/>}

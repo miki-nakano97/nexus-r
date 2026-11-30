@@ -27,8 +27,8 @@ for (const table of Object.keys(TABLES)) {
   lines.push(...statements(table, rows, FROM, to));
   console.log('  ' + table + ': ' + rows.length);
 }
-const profile = { name: String(arg('nombre', 'Miki')), psn: String(arg('psn', 'miki48v')) };
-lines.push(`INSERT OR REPLACE INTO profiles (user,data,updated) VALUES (${sqlValue(to)},${sqlValue(JSON.stringify(profile))},${sqlValue(new Date().toISOString())});`);
+const nombre = arg('nombre'), psn = arg('psn');
+if (typeof nombre === 'string') lines.push(`INSERT OR REPLACE INTO profiles (user,data,updated) VALUES (${sqlValue(to)},${sqlValue(JSON.stringify({ name: nombre, psn: typeof psn === 'string' ? psn : '' }))},${sqlValue(new Date().toISOString())});`);
 const files = chunks(lines);
 files.forEach((sql, i) => writeFileSync(resolve(work, String(i).padStart(3, '0') + '.sql'), sql));
 const keys = keysIn(all);

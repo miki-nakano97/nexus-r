@@ -32,6 +32,16 @@ export function AccountBox({profile,saved}:{profile:Profile;saved:(p:Profile)=>v
  </div>;
 }
 
+/** Archivo, la primera vez: NEXUS no trae el nombre de nadie, así que cada persona pone el suyo. */
+export function WelcomeCard({profile,saved}:{profile:Profile;saved:(p:Profile)=>void}){
+ return <section className="welcome-card" aria-labelledby="welcome-title">
+  <div className="eyebrow"><span/> PRIMERA VEZ</div>
+  <h2 id="welcome-title">Bienvenido a tu NEXUS<span className="red">.</span></h2>
+  <p>Todo lo que guardes aquí vive solo en este PC: juegos, anime, películas, historias y tu disciplina. ¿Cómo quieres que te llame?</p>
+  <AccountBox profile={{...profile,name:''}} saved={saved}/>
+ </section>;
+}
+
 type LinkState={cloud:boolean;link:{created:string;lastSync:string|null}|null;updated:string|null;live:boolean};
 
 export function BunkerLinkBox(){

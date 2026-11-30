@@ -14,7 +14,7 @@ for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:out+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve(out+name+'.mjs')).href);
 const A=await mod('auth'),C=await mod('cloud');
-const {AccountBox}=await mod('boxes');
+const {AccountBox,WelcomeCard}=await mod('boxes');
 const B=await mod('bunker');
 const {SidebarLevel}=await mod('level');
 let passed=0;async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
@@ -102,11 +102,16 @@ await test('sign-in, sign-out and the Bunker sync path under Access',async()=>{
  assert.ok(sync instanceof Request);assert.equal(sync.headers.get('oai-authenticated-user-id'),null);assert.equal(sync.headers.get('authorization'),'Bearer x');
 });
 
-await test('profiles: Miki keeps «Miki / miki48v»; everyone else starts with the name of their email',()=>{
- assert.deepEqual(C.profileFor('local_seedy','seedy@sites.test',null),{name:'Miki',psn:'miki48v'});
- assert.deepEqual(C.profileFor('cf_1','ana.garcia@example.com',null),{name:'Ana garcia',psn:''});
- assert.deepEqual(C.profileFor('cf_1','x@y.z',{name:'Ana',psn:'ana_99'}),{name:'Ana',psn:'ana_99'});
- assert.deepEqual(C.profileFor('cf_1','pepe@y.z',{name:'',psn:''}),{name:'Pepe',psn:''});
+await test('profiles: nobody’s name is built in; a new PC starts as «Jugador» and is asked for a name',()=>{
+ assert.deepEqual(C.profileFor('local_seedy','seedy@sites.test',null),{name:'Jugador',psn:'',saved:false});
+ assert.deepEqual(C.profileFor('local_seedy','seedy@sites.test',{name:'Lucía',psn:'lu_ps5'}),{name:'Lucía',psn:'lu_ps5',saved:true});
+ assert.deepEqual(C.profileFor('cf_1','ana.garcia@example.com',null),{name:'Ana garcia',psn:'',saved:false});
+ assert.deepEqual(C.profileFor('cf_1','x@y.z',{name:'Ana',psn:'ana_99'}),{name:'Ana',psn:'ana_99',saved:true});
+ assert.deepEqual(C.profileFor('cf_1','pepe@y.z',{name:'',psn:''}),{name:'Pepe',psn:'',saved:true});
+ const welcome=renderToStaticMarkup(createElement(WelcomeCard,{profile:{name:'Jugador',psn:'',email:'',cloud:false,saved:false},saved(){}}));
+ assert.match(welcome,/Bienvenido a tu NEXUS/);assert.match(welcome,/solo en este PC/);assert.match(welcome,/value=""/,'empty name box, not «Jugador»');
+ for(const f of ['app/nexus.tsx','app/recap.tsx','app/level-view.tsx','app/lib/cloud.ts','app/anime/model.ts','drizzle/0006_cloud.sql'])
+  assert.doesNotMatch(readFileSync(f,'utf8'),/Miki|miki48v/,f+' has no owner name');
  assert.ok(!C.profileSchema.safeParse({name:'A',psn:'x y'}).success);assert.ok(!C.profileSchema.safeParse({name:'A'.repeat(41),psn:''}).success);
  const html=renderToStaticMarkup(createElement(AccountBox,{profile:{name:'Ana',psn:'',email:'ana@example.com',cloud:true},saved(){}}));
  assert.match(html,/ana@example\.com/);assert.match(html,/propio NEXUS/);assert.match(html,/Cerrar sesión/);

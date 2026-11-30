@@ -23,6 +23,8 @@
     "test:movies": "node tests/movies.mjs",
     "test:mobile": "node tests/mobile.mjs",
     "test:cloud": "node tests/cloud.mjs",
+    "empaquetar": "node scripts/empaquetar.mjs",
+    "instalar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/instalar-nexus.ps1",
     "nube:desplegar": "node scripts/nube/desplegar.mjs",
     "nube:subir-datos": "node scripts/nube/subir-datos.mjs",
     "test:stories-local": "node tests/stories-local.mjs"

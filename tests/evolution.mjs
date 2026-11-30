@@ -333,7 +333,7 @@ await test('Recap data, class and the stories markup',()=>{
  assert.equal(d.episodes,77);assert.equal(d.series,2);assert.equal(d.favourite.title,'Shingeki no Kyojin');assert.equal(d.favourite.rating,9);
  assert.equal(d.characters,2);assert.equal(d.badges.total,13);assert.equal(d.archetype.name,'El devoto');
  const html=renderToStaticMarkup(createElement(Recap,{data:d,close(){}}));
- assert.ok(html.includes('NEXUS RECAP · 2026'));assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('1 / 9'));assert.ok(html.includes('Miki, esto es lo que has construido'));
+ assert.ok(html.includes('NEXUS RECAP · 2026'));assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('1 / 9'));assert.ok(html.includes('Jugador, esto es lo que has construido'));
  const noAnime=renderToStaticMarkup(createElement(Recap,{data:{...d,series:0},close(){}}));assert.ok(noAnime.includes('1 / 8'),'no anime, no anime slide');
 });
 await test('missions, level and universe render accessible markup; sound and confetti are safe on the server',()=>{

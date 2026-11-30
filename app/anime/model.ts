@@ -44,7 +44,7 @@ export const shelfSchema=z.object({
 });
 export type Shelf=z.infer<typeof shelfSchema>;
 export const prefsSchema=z.object({
- name:z.string().trim().min(1).max(80).default('Miki'),bio:z.string().max(3000).default(''),
+ name:z.string().trim().min(1).max(80).default('Otaku'),bio:z.string().max(3000).default(''),
  avatar:image.default(''),banner:image.default(''),theme:z.enum(['dark','light']).default('dark'),
  accent:z.enum(['violet','red','blue']).default('violet'),motion:z.boolean().default(true),
  density:z.enum(['comfortable','compact']).default('comfortable'),language:z.enum(['default','english','japanese']).default('default'),

@@ -31,7 +31,7 @@ function loadArt(urls:string[]):Promise<HTMLImageElement|null>{
 }
 
 /** The shareable 1080×1350 card, drawn on a canvas with the page fonts. */
-export async function drawRecapCard(d:RecapData){
+export async function drawRecapCard(d:RecapData,name='Jugador'){
  const c=document.createElement('canvas');c.width=1080;c.height=1350;const g=c.getContext('2d')!;
  try{await Promise.all(["800 96px 'Barlow Condensed'","600 22px 'IBM Plex Mono'","500 30px Barlow"].map(f=>document.fonts?.load(f)));}catch{/* fallback fonts */}
  g.fillStyle='#0c0c0f';g.fillRect(0,0,1080,1350);
@@ -58,14 +58,14 @@ export async function drawRecapCard(d:RecapData){
  if(top){g.font="600 20px 'IBM Plex Mono', monospace";g.fillStyle='#ff304a';g.fillText('TU JUEGO MÁS JUGADO',64,1170);
   g.font="700 46px 'Barlow Condensed', Impact, sans-serif";g.fillStyle='#f0eeeb';g.fillText(top.title+' · '+formatDuration(top.hours),64,1224,952);}
  g.fillStyle='#29292f';g.fillRect(64,1262,952,2);
- g.font="600 20px 'IBM Plex Mono', monospace";g.fillStyle='#929198';g.fillText('EL ARCHIVO DE MIKI',64,1306);g.textAlign='right';g.fillText(d.badges.earned+' / '+d.badges.total+' INSIGNIAS',1016,1306);
+ g.font="600 20px 'IBM Plex Mono', monospace";g.fillStyle='#929198';g.fillText(('EL ARCHIVO DE '+name).toUpperCase().slice(0,34),64,1306);g.textAlign='right';g.fillText(d.badges.earned+' / '+d.badges.total+' INSIGNIAS',1016,1306);
  return c;
 }
 
 type Slide={id:string;node:React.ReactNode;art?:{cover:string;appid?:number}};
 
 /** "NEXUS Recap": the archive told as full-screen stories, ending with a card to download. */
-export default function Recap({data,close,name='Miki'}:{data:RecapData;close:()=>void;name?:string}){
+export default function Recap({data,close,name='Jugador'}:{data:RecapData;close:()=>void;name?:string}){
  const [index,setIndex]=useState(0),[paused,setPaused]=useState(false),[saving,setSaving]=useState(false);
  const closeButton=useRef<HTMLButtonElement>(null);
  const top=data.top[0];
@@ -106,7 +106,7 @@ export default function Recap({data,close,name='Miki'}:{data:RecapData;close:()=
  async function download(){
   setSaving(true);
   try{
-   const canvas=await drawRecapCard(data);
+   const canvas=await drawRecapCard(data,name);
    const blob=await new Promise<Blob|null>(r=>canvas.toBlob(r,'image/png'));
    if(blob){const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='nexus-recap-'+data.year+'.png';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),4000);}
   }finally{setSaving(false);}
