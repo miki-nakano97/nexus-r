@@ -46,7 +46,7 @@ function Heatmap({data,now}:{data:BunkerData;now:Date}){
  </section>;
 }
 
-function BeforeAfter({data}:{data:BunkerData}){
+function BeforeAfter({data,cloud}:{data:BunkerData;cloud:boolean}){
  const photos=data.peso.filter(p=>p.foto);
  const [a,setA]=useState(0),[b,setB]=useState(Math.max(0,photos.length-1));
  if(!photos.length)return <section className="disc-panel" aria-labelledby="disc-ba"><div className="section-heading"><h2 id="disc-ba">Antes y después<span className="disc-dot-title">.</span></h2></div><p className="disc-empty-line"><Camera size={15}/> Aún no hay fotos de progreso. Se guardan en el pesaje semanal del búnker.</p></section>;
@@ -57,7 +57,7 @@ function BeforeAfter({data}:{data:BunkerData}){
   <div className="disc-ba">
    {[[pa,a,setA,'ANTES'],[pb,b,setB,'DESPUÉS']].map(([p,i,set,label])=>{const ph=p as typeof pa;return <figure key={label as string}>
     <label><span className="mono">{label as string}</span><select value={i as number} onChange={e=>(set as (n:number)=>void)(Number(e.target.value))}>{photos.map(option)}</select></label>
-    <div className="disc-photo"><img src={photoUrl(ph.foto!)} alt={'Foto de progreso del '+shortDay(ph.fecha)} loading="lazy"/></div>
+    <div className="disc-photo"><img src={photoUrl(ph.foto!,cloud)} alt={'Foto de progreso del '+shortDay(ph.fecha)} loading="lazy"/></div>
     <figcaption><b>{fmt(ph.kg)} kg</b><span>{shortDay(ph.fecha)}</span></figcaption>
    </figure>;})}
   </div>
@@ -98,14 +98,14 @@ function Training({data}:{data:BunkerData}){
  </section>;
 }
 
-export default function Discipline({data,live,reload,now}:{data:BunkerData|null;live:boolean;reload:()=>void;now:Date}){
+export default function Discipline({data,live,reload,now,cloud=false}:{data:BunkerData|null;live:boolean;reload:()=>void;now:Date;cloud?:boolean}){
  const status=<div className={'disc-status'+(live?' live':'')} role="status">
-  <i/>{live?'BUNKER DIARIO CONECTADO':data?'SIN CONEXIÓN · DATOS DE '+daysAgo(data.generado.slice(0,10),now).toUpperCase():'BUNKER DIARIO NO RESPONDE'}
+  <i/>{live?(cloud?'BUNKER DIARIO SINCRONIZADO':'BUNKER DIARIO CONECTADO'):data?(cloud?'ÚLTIMO ENVÍO DEL BÚNKER · ':'SIN CONEXIÓN · DATOS DE ')+daysAgo(data.generado.slice(0,10),now).toUpperCase():'BUNKER DIARIO NO RESPONDE'}
   {!live&&<button className="outline" onClick={reload}><RefreshCw size={14}/> Reintentar</button>}
  </div>;
  const heading=<div className="collection-heading"><div><div className="eyebrow">ARCHIVO / 04 · BUNKER DIARIO</div><h1>Disciplina<span className="disc-dot-title">.</span></h1><p>Lo que haces cada día cuando nadie te mira.</p></div>{status}</div>;
  if(!data)return <div className="discipline">{heading}<div className="empty"><div className="empty-glyph"><ShieldCheck/></div><h2>Conecta tu búnker.</h2>
-  <p>NEXUS lee tus hábitos de Bunker Diario, el programa que bloquea el PC hasta que cumples tus tareas. El búnker solo escucha dentro de tu PC (127.0.0.1:47913) y NEXUS te trae sus datos, también al móvil: ábrelo en el PC o instala la versión 2.2 o posterior y pulsa Reintentar.</p>
+  <p>{cloud?'NEXUS recibe tus hábitos de Bunker Diario, el programa que bloquea el PC hasta que cumples tus tareas. Instala la versión 2.3 o posterior en tu PC y pega en él tu clave de vínculo (Conexiones → Bunker Diario): desde entonces envía su resumen solo.':'NEXUS lee tus hábitos de Bunker Diario, el programa que bloquea el PC hasta que cumples tus tareas. El búnker solo escucha dentro de tu PC (127.0.0.1:47913) y NEXUS te trae sus datos, también al móvil: ábrelo en el PC o instala la versión 2.2 o posterior y pulsa Reintentar.'}</p>
   <button className="outline" onClick={reload}><RefreshCw size={15}/> REINTENTAR</button></div></div>;
  const counts=dayCounts(data),hoy=data.hoy;
  const stats=[
@@ -128,7 +128,7 @@ export default function Discipline({data,live,reload,now}:{data:BunkerData|null;
   </section>
   <div className="disc-stats">{stats.map(({Icon,value,label})=><article key={label}><Icon size={18}/><strong>{fmt(value)}</strong><span>{label}</span></article>)}</div>
   <Heatmap data={data} now={now}/>
-  <BeforeAfter data={data}/>
+  <BeforeAfter data={data} cloud={cloud}/>
   <Body data={data}/>
   <Training data={data}/>
  </div>;

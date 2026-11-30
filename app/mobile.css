@@ -37,3 +37,16 @@
 
 /* Crónica: «1fr» deja que el nombre más largo de un logro raro ensanche la página; minmax(0,1fr) lo recorta. */
 @media(max-width:600px){.rare-grid{grid-template-columns:minmax(0,1fr)}.rare-grid li{min-width:0}}
+
+/* Conexiones: tu cuenta y vínculo con Bunker Diario (NEXUS en internet). */
+.account-form label{margin:12px 0}
+.account-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:6px}
+.account-actions .outline{min-height:38px;padding:9px 14px;gap:8px}
+.account-actions span{font-size:12px;color:#7fe0a8}
+.link-key{margin-top:14px;padding:14px;border:1px solid #2f6a4a;background:#0f1612;display:flex;flex-direction:column;gap:10px}
+.link-key code{font:12px/1.5 'IBM Plex Mono',monospace;color:#d7f5e3;overflow-wrap:anywhere;user-select:all;background:#0b0f0c;padding:8px;border:1px solid #24412f}
+.link-key .outline{align-self:flex-start;min-height:34px;padding:7px 12px;gap:8px}
+.bunker-link-box .mobile-confirm{margin-top:14px}
+
+/* Sin conexión (NEXUS en internet, app/pwa.tsx). */
+.offline-bar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:9px 14px;background:#1d1a10;border:1px solid #6b5a22;color:#f0d98a;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.5px;max-width:calc(100vw - 32px)}

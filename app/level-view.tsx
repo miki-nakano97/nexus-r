@@ -36,10 +36,10 @@ export function LevelPanel({data}:{data:NexusLevel}){
 }
 
 /** Sidebar: level and rank under the name, with a thin XP bar. */
-export function SidebarLevel({data,open}:{data:NexusLevel;open:()=>void}){
+export function SidebarLevel({data,open,name='Miki'}:{data:NexusLevel;open:()=>void;name?:string}){
  return <button className="owner owner-level" onClick={open} aria-label={'Nivel '+data.level+', '+data.rank+'. Ver tu nivel'}>
-  <div className="avatar" style={{['--lv' as string]:Math.round(data.progress*100)+'%'}}>M<span>{data.level}</span></div>
-  <div><b>Miki</b><small>NIVEL {data.level} · {data.rank.toUpperCase()}</small><i className="owner-xp"><b style={{width:data.progress*100+'%'}}/></i></div>
+  <div className="avatar" style={{['--lv' as string]:Math.round(data.progress*100)+'%'}}>{(name.trim().charAt(0)||'N').toUpperCase()}<span>{data.level}</span></div>
+  <div><b>{name}</b><small>NIVEL {data.level} · {data.rank.toUpperCase()}</small><i className="owner-xp"><b style={{width:data.progress*100+'%'}}/></i></div>
  </button>;
 }
 

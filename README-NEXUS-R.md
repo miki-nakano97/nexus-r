@@ -55,6 +55,18 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Solo funciona con el PC encendido. Añádelo a la pantalla de inicio para abrirlo como una app.
   - Para volver a cerrarlo: `scripts\activar-movil.ps1 -Desactivar`.
 
+- Desde el 30/11/2026, **NEXUS en internet**: funciona siempre, en el PC y en el móvil, aunque el PC esté apagado, y cada persona tiene su propia cuenta (su email) con su propio archivo y su propio búnker.
+  1. Crea una cuenta gratis en Cloudflare y, en la carpeta de NEXUS, ejecuta `npx wrangler login`.
+  2. `npm run nube:desplegar`. Crea la base de datos, el almacén de archivos y la web. R2 pide un método de pago aunque los primeros 10 GB son gratis.
+  3. Cloudflare → Workers y Pages → nexus-r → Ajustes → Dominios y rutas → workers.dev → activa **Cloudflare Access**. En la política, pon los emails de las personas que pueden entrar. Copia el equipo (xxx.cloudflareaccess.com) y la etiqueta AUD.
+  4. `npm run nube:desplegar -- --equipo <equipo> --aud <AUD>`.
+  5. En Zero Trust → Access → Aplicaciones, añade otra aplicación para la misma dirección con la ruta `api/bunker/sync` y la política **Bypass** (Everyone). Es por donde el búnker envía su resumen, con su propia clave.
+  6. `npm run nube:subir-datos -- --email tu@email.com` pasa tu archivo de este PC a tu cuenta.
+  7. Entra con tu email, guarda otra vez tu clave de Steam en Conexiones y, en Conexiones → Bunker Diario, crea la clave de vínculo. Pégala en Bunker Diario 2.3 → Ajustes → NEXUS en internet.
+  - En el móvil: abre la dirección y «Añadir a pantalla de inicio». Sin conexión enseña lo último que viste.
+  - Cada persona que añadas en Access entra con su email, empieza con un NEXUS vacío y vincula su propio Bunker Diario.
+  - Si alguna página falla por límite de CPU, el plan gratis de Workers se queda corto: el de pago cuesta 5 $/mes.
+
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
 El 25 de noviembre de 2026 se revisó la web en el navegador (escritorio y móvil), se creó un repositorio git local y se corrigieron:

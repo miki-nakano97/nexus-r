@@ -65,12 +65,12 @@ export async function drawRecapCard(d:RecapData){
 type Slide={id:string;node:React.ReactNode;art?:{cover:string;appid?:number}};
 
 /** "NEXUS Recap": the archive told as full-screen stories, ending with a card to download. */
-export default function Recap({data,close}:{data:RecapData;close:()=>void}){
+export default function Recap({data,close,name='Miki'}:{data:RecapData;close:()=>void;name?:string}){
  const [index,setIndex]=useState(0),[paused,setPaused]=useState(false),[saving,setSaving]=useState(false);
  const closeButton=useRef<HTMLButtonElement>(null);
  const top=data.top[0];
  const slides:Slide[]=[
-  {id:'intro',node:<><span className="recap-kicker">NEXUS RECAP · {data.year}</span><h2>Miki, esto es lo que has construido<span className="red">.</span></h2><p>Tu archivo entero en unas pocas pantallas. Toca a la derecha para avanzar.</p></>},
+  {id:'intro',node:<><span className="recap-kicker">NEXUS RECAP · {data.year}</span><h2>{name}, esto es lo que has construido<span className="red">.</span></h2><p>Tu archivo entero en unas pocas pantallas. Toca a la derecha para avanzar.</p></>},
   {id:'hours',art:top,node:<><span className="recap-kicker">HORAS DE JUEGO</span><Big value={data.hours} unit="horas"/><p>Eso son {fmt(data.hours/24)} días enteros sin soltar el mando, repartidos en {fmt(data.played)} de tus {fmt(data.games)} juegos.</p>{data.hoursYear>0&&<p className="recap-note">+{formatDuration(data.hoursYear)} registradas este año en tu historial.</p>}</>},
   ...(data.top.length?[{id:'top',art:top,node:<><span className="recap-kicker">TU PODIO</span><h2>Los que más te han atrapado<span className="red">.</span></h2>
    <ol className="recap-podium">{data.top.map((g,i)=><li key={g.id}><span>{i+1}</span><div><b>{g.title}{g.perfect&&<Trophy size={14} aria-label="completado al 100 %"/>}</b><i style={{width:Math.max(4,g.hours/Math.max(1,data.top[0].hours)*100)+'%'}}/></div><small>{formatDuration(g.hours)}</small></li>)}</ol></>}]:[]),

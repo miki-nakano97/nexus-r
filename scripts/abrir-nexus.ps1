@@ -92,6 +92,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar la crónica de logros. Consulta .sites-runtime\achievements-schema.log.' }
     & $nodeExe --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0005_writing.sql *> (Join-Path $stateDir 'writing-schema.log')
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar La Forja. Consulta .sites-runtime\writing-schema.log.' }
+    & $nodeExe --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0006_cloud.sql *> (Join-Path $stateDir 'cloud-schema.log')
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar las cuentas y el Bunker en internet. Consulta .sites-runtime\cloud-schema.log.' }
     # Acceso movil (scripts/activar-movil.ps1): con la marca, escucha tambien fuera de loopback; build/mobile-access.ts
     # solo deja pasar a este PC y a los moviles emparejados por Tailscale.
     $listenHost = '127.0.0.1'

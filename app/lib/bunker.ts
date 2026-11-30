@@ -40,7 +40,8 @@ export function parseBunker(raw: unknown): BunkerData | null {
   return r.success ? r.data : null;
 }
 
-export const photoUrl = (name: string) => BUNKER_PROXY + '/v1/foto/' + encodeURIComponent(name);
+/** Foto de progreso: del búnker de este PC (proxy) o, en NEXUS en internet, de la copia que envió. */
+export const photoUrl = (name: string, cloud = false) => cloud ? '/api/bunker?foto=' + encodeURIComponent(name) : BUNKER_PROXY + '/v1/foto/' + encodeURIComponent(name);
 
 const DAY = 86400000;
 const fromDay = (s: string) => new Date(s + 'T00:00:00');

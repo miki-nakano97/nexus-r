@@ -8,6 +8,7 @@ import './chronicle.css';
 import './discipline.css';
 import './movies.css';
 import './mobile.css';
-export const metadata: Metadata={title:'NEXUS-R · El archivo de Miki',description:'Juegos conquistados. Universos por descubrir. Historias por escribir.',icons:{icon:'/favicon.svg',apple:'/icon-192.png'},manifest:'/manifest.webmanifest',appleWebApp:{capable:true,title:'NEXUS-R',statusBarStyle:'black-translucent'}};
+import Pwa from './pwa';
+export const metadata: Metadata={title:'NEXUS-R · Tu archivo',description:'Juegos conquistados. Universos por descubrir. Historias por escribir.',icons:{icon:'/favicon.svg',apple:'/icon-192.png'},manifest:'/manifest.webmanifest',appleWebApp:{capable:true,title:'NEXUS-R',statusBarStyle:'black-translucent'}};
 export const viewport: Viewport={themeColor:'#0c0c0f',width:'device-width',initialScale:1,viewportFit:'cover'};
-export default function Layout({children}:{children:React.ReactNode}){return <html lang="es"><body>{children}</body></html>;}
+export default function Layout({children}:{children:React.ReactNode}){return <html lang="es"><body>{children}<Pwa/></body></html>;}
