@@ -75,6 +75,8 @@ writeFileSync(join(out, 'LEEME.txt'), [
   '   Tu archivo personal: juegos (Steam y PlayStation), anime, películas, historias y la',
   '   disciplina de Bunker Diario, con niveles, misiones e insignias.',
   '   - Necesita Node.js 22 o superior: https://nodejs.org (versión LTS).',
+  '   - Pon la carpeta NEXUS-R en un sitio corto y fuera de OneDrive, por ejemplo C:\\NEXUS-R',
+  '     (con rutas muy largas Windows no puede abrir la base de datos).',
   '   - Clic derecho en NEXUS-R\\scripts\\instalar-nexus.ps1 > "Ejecutar con PowerShell".',
   '     Instala lo necesario, crea el acceso directo NEXUS-R en el escritorio y lo abre.',
   '   - La primera vez te pregunta tu nombre. Tu clave de Steam se guarda cifrada en tu PC.',

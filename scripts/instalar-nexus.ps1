@@ -14,6 +14,15 @@ function Show-Problem([string]$text) {
   exit 1
 }
 
+# La base de datos local vive en .wrangler\state\v3\d1\...\<64 caracteres>.sqlite: con la carpeta muy
+# metida (p. ej. dentro de Descargas\...\...\), Windows supera los 260 caracteres y no la puede abrir.
+if ($projectRoot.Length -gt 120) {
+  Show-Problem ("La carpeta de NEXUS esta demasiado escondida (" + $projectRoot.Length + " caracteres) y Windows no podria abrir la base de datos. Mueve la carpeta NEXUS-R a un sitio corto, por ejemplo C:\NEXUS-R, y vuelve a ejecutar el instalador.")
+}
+if ($projectRoot -match '\\OneDrive') {
+  Write-Output 'Aviso: NEXUS esta dentro de OneDrive. Funciona, pero OneDrive puede dejar archivos solo en la nube; mejor una carpeta fuera de OneDrive, como C:\NEXUS-R.'
+}
+
 $node = Get-Command node -ErrorAction SilentlyContinue
 if (-not $node) { Show-Problem "Falta Node.js. Instala la version LTS (22 o superior) desde https://nodejs.org y vuelve a ejecutar este instalador." }
 $version = (& $node.Source --version).TrimStart('v').Split('.')
