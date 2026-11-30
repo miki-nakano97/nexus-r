@@ -80,7 +80,7 @@ async function fetchBunker():Promise<BunkerRead|null>{
 }
 type Profile={name:string;psn:string;email:string;cloud:boolean;saved?:boolean};
 export default function Nexus({signedIn}:{signedIn:boolean}){
-const [section,setSection]=useState<Section>('home'),[entries,setEntries]=useState<Entry[]>([]),[loading,setLoading]=useState(signedIn),[message,setMessage]=useState(''),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('Todos'),[platform,setPlatform]=useState('Todas'),[editor,setEditor]=useState<Entry|null>(null),[detail,setDetail]=useState<Entry|null>(null),[connections,setConnections]=useState(false),[busy,setBusy]=useState(false),[key,setKey]=useState(''),[steamId,setSteamId]=useState('76561199213316247');
+const [section,setSection]=useState<Section>('home'),[entries,setEntries]=useState<Entry[]>([]),[loading,setLoading]=useState(signedIn),[message,setMessage]=useState(''),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('Todos'),[platform,setPlatform]=useState('Todas'),[editor,setEditor]=useState<Entry|null>(null),[detail,setDetail]=useState<Entry|null>(null),[connections,setConnections]=useState(false),[busy,setBusy]=useState(false),[key,setKey]=useState(''),[steamId,setSteamId]=useState('');
 const [steamConfigured,setSteamConfigured]=useState(false),[steamLoaded,setSteamLoaded]=useState(false),[lastSync,setLastSync]=useState<string|null>(null),[steamSyncing,setSteamSyncing]=useState(false),[steamError,setSteamError]=useState('');
 const syncActive=useRef(false),startupStarted=useRef(false);
 const [imageProgress,setImageProgress]=useState({done:0,total:0,failed:0});
