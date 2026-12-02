@@ -295,4 +295,40 @@ await test('wishes that do not exist in the format are ignored: support in a 4 v
  assert.ok(view.includes("aria-label={'Posición de '+n}")&&view.includes('wishes:prefs.wishes')&&view.includes("prefs.map==='sr'&&names.length>0"));
 });
 
+await test('only teams: who plays with whom without champions; sizes, bench, positions and wishes like the full draw',()=>{
+ const rng=L.seeded(909),twelve=L.cleanPlayers(Array.from({length:12},(_,i)=>'P'+i).join('\n'),30);
+ const firstBlue=new Set();
+ for(let k=0;k<40;k++){
+  const s=L.randomSplit(twelve,{teams:2,size:5,wishes:{p0:'JUNGLE',p1:'JUNGLE'}},rng);
+  assert.equal(s.map,'sr');assert.equal(s.blue.length,5);assert.equal(s.red.length,5);assert.equal(s.bench.length,2);
+  assert.deepEqual([...s.blue,...s.red].map(x=>x.player).concat(s.bench).sort(),[...twelve].sort(),'everyone once');
+  for(const team of [s.blue,s.red]){assert.equal(new Set(team.map(x=>x.position)).size,5);assert.ok(team.every(x=>!('champion' in x)));}
+  const side=p=>s.blue.some(x=>x.player===p)?'blue':s.red.some(x=>x.player===p)?'red':'bench';
+  if(side('P0')!=='bench'&&side('P1')!=='bench')assert.notEqual(side('P0'),side('P1'));
+  firstBlue.add(s.blue[0].player);
+ }
+ assert.ok(firstBlue.size>5,'really random');
+ const aram=L.randomSplit(['A','B','C','D','E','F','G'],{teams:2,size:3},rng);
+ assert.equal(aram.map,'aram');assert.ok([...aram.blue,...aram.red].every(x=>x.position===null));assert.equal(aram.bench.length,1);
+ const one=L.randomSplit(['A','B','C','D'],{teams:1,size:3},rng);assert.deepEqual([one.blue.length,one.red.length,one.bench.length],[3,0,1]);
+ assert.throws(()=>L.randomSplit([],{teams:2},rng),/al menos un jugador/);
+});
+
+await test('the name wheel alternates teams; the text to paste; champions can be drawn later without moving anyone',()=>{
+ const rng=L.seeded(31),s=L.randomSplit(['A','B','C','D','E','F','G'],{teams:2,size:5,map:'sr',wishes:{a:'TOP'}},rng);
+ const order=L.revealOrder(s);
+ assert.equal(order.length,7);assert.deepEqual(order.slice(0,4),[{side:'blue',index:0},{side:'red',index:0},{side:'blue',index:1},{side:'red',index:1}]);
+ assert.equal(new Set(order.map(o=>o.side+o.index)).size,7,'each seat exactly once');
+ const text=L.splitText(s).split('\n');
+ assert.equal(text[0],'5 VS 5');assert.equal(text[2],'AZUL');assert.ok(text.includes('ROJO'));assert.ok(text.some(l=>l==='A (Top)'));
+ assert.equal(L.splitText(L.randomSplit(['A','B','C','D'],{teams:2,size:3},rng)).split('\n')[0],'3 VS 3 ARAM');
+ assert.match(L.splitText(L.randomSplit(['A','B','C','D'],{teams:1,size:3},rng)),/\n\nFUERA: [A-D]$/);
+ const t=L.assignChampions(cat,s,{mode:'coherente',builds:true},rng);
+ const seat=x=>[x.player,x.position,x.wished];
+ assert.deepEqual(t.blue.map(seat),s.blue.map(seat));assert.deepEqual(t.red.map(seat),s.red.map(seat));assert.deepEqual(t.bench,s.bench);
+ assert.equal(new Set([...t.blue,...t.red].map(x=>x.champion.id)).size,7);assert.ok([...t.blue,...t.red].every(x=>x.champion.positions.includes(x.position)&&x.build.position===x.position));
+ const view=readFileSync('app/lol.tsx','utf8');
+ for(const piece of ['aria-label="Qué se sortea"','Solo equipos','Saltar la ruleta','Sortear campeones para estos equipos','assignChampions(cat,split,'])assert.ok(view.includes(piece),piece);
+});
+
 console.log(passed+' LoL tests passed.');

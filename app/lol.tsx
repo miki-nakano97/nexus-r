@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
 import {POSITIONS,CLASSES,MAPS,positionLabel,classLabel,mapLabel,type GameMap,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
-import {championPool,randomBuild,randomTeams,rerollPlayer,wishWarnings,wishKey,type Wishes,type TeamSide,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
+import {championPool,randomBuild,randomTeams,randomSplit,assignChampions,revealOrder,splitText,type Split,rerollPlayer,wishWarnings,wishKey,type Wishes,type TeamSide,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
 import {confetti} from './lib/confetti';
@@ -14,9 +14,9 @@ import {confetti} from './lib/confetti';
  * Preferencias en localStorage `nexus-lol` (de este aparato).
  */
 type Tab='champ'|'build'|'teams';
-type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean;wishes:Wishes};
+type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean;wishes:Wishes;only:boolean};
 const PREFS='nexus-lol';
-const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false,wishes:{}};
+const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false,wishes:{},only:false};
 const MAX_NAMES=30;
 function loadPrefs():Prefs{try{const saved=JSON.parse(localStorage.getItem(PREFS)||'{}') as Partial<Prefs>,p={...defaults,...saved};return saved.map?p:{...p,map:defaultMap(p.size)};}catch{return defaults;}}
 const reduceMotion=()=>typeof window!=='undefined'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -80,10 +80,12 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
  const [face,setFace]=useState<Champion|null>(null),[spinning,setSpinning]=useState(false),[landed,setLanded]=useState(false);
  const [buildChamp,setBuildChamp]=useState(''),[buildPos,setBuildPos]=useState<Position|''>(''),[build,setBuild]=useState<Build|null>(null);
  const [teams,setTeams]=useState<Teams|null>(null),[teamsError,setTeamsError]=useState(''),[open,setOpen]=useState<string|null>(null),[copiedTeams,setCopiedTeams]=useState(false);
- const timers=useRef<number[]>([]);
+ const timers=useRef<number[]>([]),splitTimers=useRef<number[]>([]);
+ // Solo equipos: el sorteo sin campeones y cuántos nombres ha sacado ya la ruleta.
+ const [split,setSplit]=useState<Split|null>(null),[shown,setShown]=useState(0),[reelName,setReelName]=useState<string|null>(null);
  function load(){void fetch('/api/lol/catalog',{cache:'no-store'}).then(async r=>{const d=await r.json() as Catalog&{error?:string};if(!r.ok)throw new Error(d.error||'No se pudo cargar el catálogo.');setCat(d);}).catch(e=>setError((e as Error).message));}
  useEffect(()=>{if(signedIn)load();},[signedIn]);
- useEffect(()=>{const p=loadPrefs();window.setTimeout(()=>setPrefs(p),0);return()=>timers.current.forEach(clearTimeout);},[]);
+ useEffect(()=>{const p=loadPrefs();window.setTimeout(()=>setPrefs(p),0);return()=>{timers.current.forEach(clearTimeout);splitTimers.current.forEach(clearTimeout);};},[]);
  function update(p:Partial<Prefs>){setPrefs(old=>{const next={...old,...p};try{localStorage.setItem(PREFS,JSON.stringify(next));}catch{/* modo privado */}return next;});}
  const pool=useMemo(()=>cat?championPool(cat,{position,cls,pool:prefs.usePool?prefs.pool:null}):[],[cat,position,cls,prefs.usePool,prefs.pool]);
  const byId=useMemo(()=>new Map(cat?.champions.map(c=>[c.id,c])||[]),[cat]);
@@ -111,8 +113,46 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
  function makeTeams(){
   if(!cat)return;
   setTeamsError('');setOpen(null);
-  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
+  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();bringIntoView('.lol-teams');}
   catch(e){setTeamsError((e as Error).message);setTeams(null);}
+ }
+ /** Baja hasta el resultado: con muchos jugadores el formulario lo deja fuera de la pantalla. */
+ function bringIntoView(selector:string){window.setTimeout(()=>document.querySelector(selector)?.scrollIntoView({behavior:reduceMotion()?'auto':'smooth',block:'nearest'}),60);}
+ function stopSplit(){splitTimers.current.forEach(clearTimeout);splitTimers.current=[];}
+ function makeSplit(){
+  setTeamsError('');stopSplit();
+  let sp:Split;
+  try{sp=randomSplit(cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes},Math.random);}
+  catch(e){setTeamsError((e as Error).message);setSplit(null);return;}
+  const order=revealOrder(sp),total=order.length;
+  setSplit(sp);setReelName(null);bringIntoView('.lol-split-result');
+  if(reduceMotion()){setShown(total);sfx.land();return;}
+  setShown(0);
+  // La ruleta saca un nombre cada vez: gira entre los que quedan, se para en uno y lo manda a su equipo.
+  let t=0;
+  order.forEach((o,k)=>{
+   const left=order.slice(k).map(x=>sp[x.side][x.index].player);
+   for(const face of left.length>1?spinSequence(left,4):[]){t+=65;splitTimers.current.push(window.setTimeout(()=>{setReelName(face);sfx.tick();},t));}
+   t+=180;
+   splitTimers.current.push(window.setTimeout(()=>{
+    setReelName(sp[o.side][o.index].player);setShown(k+1);
+    if(k<total-1){sfx.click();return;}
+    sfx.land();const r=document.querySelector('.lol-name-reel')?.getBoundingClientRect();
+    if(r)confetti({x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight,colors:['#3c7bd6','#d6453c','#c89b3c','#f0e6d2']});
+   },t));
+   t+=200;
+  });
+ }
+ function skipSplit(){if(!split)return;stopSplit();setShown(revealOrder(split).length);sfx.land();}
+ function championsForSplit(){
+  if(!cat||!split)return;
+  stopSplit();setOpen(null);
+  setTeams(assignChampions(cat,split,{mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));
+  setSplit(null);update({only:false});sfx.land();bringIntoView('.lol-teams');
+ }
+ async function copySplit(){
+  if(!split)return;
+  try{await navigator.clipboard.writeText(splitText(split));setCopiedTeams(true);window.setTimeout(()=>setCopiedTeams(false),1800);}catch{/* sin portapapeles */}
  }
  function setWish(player:string,position:Position|''){
   const next={...prefs.wishes};
@@ -136,6 +176,8 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
 
  const champ=build?byId.get(build.champion):null,pooled=prefs.pool.length;
  const names=cleanPlayers(prefs.players,MAX_NAMES),wishable=TEAM_POSITIONS[prefs.size],warnings=wishWarnings(names,prefs.wishes,prefs.teams,prefs.size,prefs.map);
+ const order=split?revealOrder(split):[],splitDone=!!split&&shown>=order.length,revealed=new Set(order.slice(0,shown).map(o=>o.side+o.index));
+ const lastOut=split&&shown>0&&!splitDone?order[shown-1]:null;
  const modeToggle=<div className="lol-toggle" role="radiogroup" aria-label="Tipo de build">{(['coherente','caos'] as Mode[]).map(m=><button key={m} role="radio" aria-checked={prefs.mode===m} className={prefs.mode===m?'selected':''} onClick={()=>update({mode:m})}>{m==='coherente'?'Coherente':'Caos'}</button>)}</div>;
  const mapToggle=(value:GameMap,set:(m:GameMap)=>void)=><div className="lol-toggle" role="radiogroup" aria-label="Mapa">{MAPS.map(m=><button key={m} role="radio" aria-checked={value===m} className={value===m?'selected':''} onClick={()=>set(m)}>{mapLabel[m]}</button>)}</div>;
  const poolToggle=<div className="lol-pool-toggle"><label><input type="checkbox" checked={prefs.usePool&&pooled>0} disabled={!pooled} onChange={e=>update({usePool:e.target.checked})}/> Solo mi lista{pooled?' ('+pooled+')':''}</label><button className="text-link" onClick={()=>setPoolOpen(true)}><ListChecks size={14}/> {pooled?'Editar mi lista':'Crear mi lista'}</button></div>;
@@ -176,14 +218,15 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
    <div className="lol-teams-form">
     <label>JUGADORES (UNO POR LÍNEA)<textarea rows={5} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
     <div className="lol-filters">
+     <div className="lol-toggle" role="radiogroup" aria-label="Qué se sortea">{([false,true] as const).map(o=><button key={String(o)} role="radio" aria-checked={prefs.only===o} className={prefs.only===o?'selected':''} onClick={()=>update({only:o})}>{o?'Solo equipos':'Equipos y campeones'}</button>)}</div>
      <div className="lol-toggle" role="radiogroup" aria-label="Equipos">{([2,1] as const).map(n=><button key={n} role="radio" aria-checked={prefs.teams===n} className={prefs.teams===n?'selected':''} onClick={()=>update({teams:n})}>{n===2?'Dos equipos':'Un equipo'}</button>)}</div>
      <div className="lol-toggle" role="radiogroup" aria-label="Jugadores por equipo">{TEAM_SIZES.map(n=><button key={n} role="radio" aria-checked={prefs.size===n} className={prefs.size===n?'selected':''} onClick={()=>update({size:n,map:defaultMap(n)})}>{prefs.teams===2?n+' vs '+n:n+' jugadores'}</button>)}</div>
      {mapToggle(prefs.map,m=>update({map:m}))}
-     {modeToggle}
-     <label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>
-     {poolToggle}
+     {!prefs.only&&modeToggle}
+     {!prefs.only&&<label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>}
+     {!prefs.only&&poolToggle}
     </div>
-    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)} Si a alguien no le gusta el suyo, el dado de su fila le saca otro solo a él.</p>
+    <p className="hint">{prefs.only?playersHint(prefs.players,prefs.teams,prefs.size,prefs.map).replace(' Nadie repite campeón.','')+' Solo se sortea quién va con quién, sin campeones.':playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)+' Si a alguien no le gusta el suyo, el dado de su fila le saca otro solo a él.'}</p>
     {prefs.map==='sr'&&names.length>0&&<fieldset className="lol-wishes"><legend>¿ALGUIEN QUIERE UNA POSICIÓN? (OPCIONAL)</legend>
      <ul>{names.map(n=>{const w=prefs.wishes[wishKey(n)],value=w&&wishable.includes(w)?w:'';return <li key={n} className={value?'on':''}><span>{n}</span>
       <select aria-label={'Posición de '+n} value={value} onChange={e=>setWish(n,e.target.value as Position|'')}><option value="">Cualquiera</option>{wishable.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></li>;})}</ul>
@@ -191,7 +234,23 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
      {warnings.map(w=><p key={w} className="lol-wish-warning" role="status">{w}</p>)}
     </fieldset>}
    </div>
-   <div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
+   {prefs.only&&<>
+    <div className="roulette-actions"><button className="primary" disabled={!names.length} onClick={makeSplit}><Dices size={18}/> {split?'SORTEAR OTRA VEZ':'SORTEAR EQUIPOS'}</button>
+     {split&&!splitDone&&<button className="outline" onClick={skipSplit}>Saltar la ruleta</button>}
+     {splitDone&&<button className="outline" onClick={()=>void copySplit()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}
+     {splitDone&&<button className="outline" onClick={championsForSplit}><Swords size={16}/> Sortear campeones para estos equipos</button>}</div>
+    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
+    {split&&<div className="lol-split-result">
+     {!splitDone&&<div className={'lol-name-reel'+(lastOut?' '+lastOut.side:'')} aria-live="polite"><Dices size={22}/><b>{reelName||'…'}</b><small>{lastOut&&reelName===split[lastOut.side][lastOut.index].player?(split.red.length?(lastOut.side==='blue'?'al equipo azul':'al equipo rojo'):'juega'):'¿a qué equipo?'}</small></div>}
+     <div className={'lol-teams'+(split.red.length?' two':'')} aria-live="polite">
+      {([['blue','Equipo azul',split.blue],['red','Equipo rojo',split.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{split.red.length?label:'Juegan'}<small> · {split.red.length?teamLabel(2,split.size,split.map):list.length+' jugadores'+(split.map==='aram'?' · ARAM':'')}</small></h3>
+       <ul>{list.map((seat,i)=>revealed.has(side+i)?<li key={side+i} className="lol-seat">{seat.position&&<span className={'lol-pos'+(seat.wished?' wished':'')}>{positionLabel[seat.position]}</span>}<b>{seat.player}</b></li>:<li key={side+i} className="lol-seat empty" aria-hidden="true"><b>?</b></li>)}</ul></div>)}
+     </div>
+     {splitDone&&split.denied.length>0&&<p className="lol-bench"><b>Sin su posición (ya estaba cogida):</b> {split.denied.map(d=>d.player+' quería '+positionLabel[d.position]).join(', ')}</p>}
+     {splitDone&&split.bench.length>0&&<p className="lol-bench"><b>Se quedan fuera:</b> {split.bench.join(', ')}</p>}
+    </div>}
+   </>}
+   {!prefs.only&&<><div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
    {teams&&<div className={'lol-teams'+(teams.red.length?' two':'')}>
     {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size,teams.map):list.length+' jugadores'+(teams.map==='aram'?' · ARAM':'')}</small></h3>
@@ -203,6 +262,7 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
    </div>}
    {teams&&teams.denied.length>0&&<p className="lol-bench"><b>Sin su posición (ya estaba cogida):</b> {teams.denied.map(d=>d.player+' quería '+positionLabel[d.position]).join(', ')}</p>}
    {teams&&teams.bench.length>0&&<p className="lol-bench"><b>Se quedan fuera:</b> {teams.bench.join(', ')}</p>}
+   </>}
   </section>}
 
   {poolOpen&&<PoolEditor cat={cat} pool={prefs.pool} save={p=>update({pool:p,usePool:p.length>0})} close={()=>setPoolOpen(false)}/>}

@@ -206,7 +206,18 @@ export function cleanPlayers(text: string, max = 10) {
  * van a equipos distintos.
  * En ARAM nadie tiene posición (un solo carril): solo campeón y, si se pide, build de ARAM.
  */
-export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; map?: GameMap; mode: Mode; builds: boolean; pool?: string[] | null; wishes?: Wishes | null }, rng: Rng): Teams {
+export function randomTeams(cat: Catalog, players: string[], opts: SplitOptions & { mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
+  return assignChampions(cat, randomSplit(players, opts, rng), opts, rng);
+}
+
+/** Un sitio en un equipo, todavía sin campeón. */
+export type Seat = { player: string; position: Position | null; wished: boolean };
+/** Solo quién va con quién (y en qué posición, en la Grieta): el sorteo de equipos sin campeones. */
+export type Split = { blue: Seat[]; red: Seat[]; bench: string[]; size: TeamSize; map: GameMap; denied: Teams['denied'] };
+export type SplitOptions = { teams: 1 | 2; size?: TeamSize; map?: GameMap; wishes?: Wishes | null };
+
+/** Sortea los equipos sin campeones: quién juega, en qué equipo, quién se queda fuera y las posiciones. */
+export function randomSplit(players: string[], opts: SplitOptions, rng: Rng): Split {
   if (!players.length) throw new Error('Escribe al menos un jugador.');
   const size: TeamSize = opts.size && (TEAM_SIZES as readonly number[]).includes(opts.size) ? opts.size : 5;
   const map: GameMap = opts.map === 'aram' ? 'aram' : opts.map === 'sr' ? 'sr' : defaultMap(size);
@@ -239,20 +250,44 @@ export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 
     blue = shuffle(blue, rng); red = shuffle(red, rng);
   }
 
-  const used = new Set<string>();
-  const assign = (team: string[]): TeamSlot[] => {
+  const seats = (team: string[]): Seat[] => {
     const taken = new Set(team.map(p => granted.get(p)));
     const rest = shuffle(allowed.filter(p => !taken.has(p)), rng);
     let next = 0;
     return team.map(player => {
       const wish = granted.get(player) ?? null;
-      const position = wish ?? (next < rest.length ? rest[next++] : null);
-      const champion = chooseChampion(cat, position, opts.mode, opts.pool, used, null, rng);
-      used.add(champion.id);
-      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null, seen: [champion.id], wished: !!wish };
+      return { player, position: wish ?? (next < rest.length ? rest[next++] : null), wished: !!wish };
     });
   };
-  return { blue: assign(blue), red: assign(red), bench, size, map, mode: opts.mode, builds: opts.builds, pool: opts.pool?.length ? [...opts.pool] : null, denied };
+  return { blue: seats(blue), red: seats(red), bench, size, map, denied };
+}
+
+/** Reparte campeones (y builds) sobre unos equipos ya sorteados, sin mover a nadie de sitio. */
+export function assignChampions(cat: Catalog, split: Split, opts: { mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
+  const used = new Set<string>();
+  const assign = (team: Seat[]): TeamSlot[] => team.map(({ player, position, wished }) => {
+    const champion = chooseChampion(cat, position, opts.mode, opts.pool, used, null, rng);
+    used.add(champion.id);
+    return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map: split.map }, rng) : null, seen: [champion.id], wished };
+  });
+  return { blue: assign(split.blue), red: assign(split.red), bench: split.bench, size: split.size, map: split.map, mode: opts.mode, builds: opts.builds, pool: opts.pool?.length ? [...opts.pool] : null, denied: split.denied };
+}
+
+/** En qué orden saca la ruleta a los jugadores: uno para cada equipo, alternando. */
+export function revealOrder(split: Split): { side: TeamSide; index: number }[] {
+  const out: { side: TeamSide; index: number }[] = [];
+  for (let i = 0; i < Math.max(split.blue.length, split.red.length); i++) {
+    if (i < split.blue.length) out.push({ side: 'blue', index: i });
+    if (i < split.red.length) out.push({ side: 'red', index: i });
+  }
+  return out;
+}
+
+/** Para pegar los equipos en el chat. */
+export function splitText(split: Split) {
+  const line = (s: Seat) => s.player + (s.position ? ' (' + positionLabel[s.position] + ')' : '');
+  return [...(split.red.length ? [teamLabel(2, split.size, split.map).toUpperCase(), '', 'AZUL', ...split.blue.map(line), '', 'ROJO', ...split.red.map(line)] : split.blue.map(line)),
+    ...(split.bench.length ? ['', 'FUERA: ' + split.bench.join(', ')] : [])].join('\n');
 }
 
 /** Avisos antes de repartir: posiciones que piden más jugadores de los que caben (una por equipo). */

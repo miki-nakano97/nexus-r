@@ -138,3 +138,18 @@
 .lol-wishes .hint{margin:0}
 .lol-wish-warning{margin:6px 0 0;font-size:13px;color:#ffcf8a}
 .lol-pos.wished:after{content:' ★';color:var(--w-lol)}
+
+/* Solo equipos: ruleta de nombres */
+.lol-name-reel{display:flex;align-items:center;justify-content:center;gap:14px;min-height:86px;border:1px solid #3b3326;background:radial-gradient(ellipse at 50% 0,#2a211255,transparent 70%),#0f0e12;padding:14px;transition:border-color .2s}
+.lol-name-reel svg{color:var(--w-lol)}
+.lol-name-reel b{font:700 40px/1 'Barlow Condensed',sans-serif;letter-spacing:.5px;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lol-name-reel small{font:600 10px 'IBM Plex Mono',monospace;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.lol-name-reel.blue{border-color:#3c7bd6}.lol-name-reel.red{border-color:#d6453c}
+.lol-seat{display:flex;align-items:center;gap:12px;padding:10px 12px;background:#16151b;border:1px solid transparent;animation:lol-land .35s ease-out}
+.lol-seat b{font:700 20px 'Barlow Condensed',sans-serif}
+.lol-seat.empty{animation:none;border:1px dashed #2c2a33;background:transparent;color:#4a4753}
+.lol-seat.empty b{font-size:16px}
+@media(max-width:600px){.lol-name-reel b{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.lol-seat{animation:none}}
+.lol-split-result{display:flex;flex-direction:column;gap:14px;scroll-margin:90px 0 24px}
+.lol-teams{scroll-margin:90px 0 24px}
