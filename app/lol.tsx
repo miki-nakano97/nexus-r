@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
 import {POSITIONS,CLASSES,positionLabel,classLabel,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
-import {championPool,randomBuild,randomTeams,buildText,cleanPlayers,type Build,type Mode,type Teams} from './lib/lol';
+import {championPool,randomBuild,randomTeams,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
 import {confetti} from './lib/confetti';
@@ -14,17 +14,21 @@ import {confetti} from './lib/confetti';
  * Preferencias en localStorage `nexus-lol` (de este aparato).
  */
 type Tab='champ'|'build'|'teams';
-type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;builds:boolean;usePool:boolean};
+type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;builds:boolean;usePool:boolean};
 const PREFS='nexus-lol';
-const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,builds:true,usePool:false};
+const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,builds:true,usePool:false};
+const MAX_NAMES=30;
 function loadPrefs():Prefs{try{return {...defaults,...JSON.parse(localStorage.getItem(PREFS)||'{}')};}catch{return defaults;}}
 const reduceMotion=()=>typeof window!=='undefined'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Cuántos juegan y, si hay más de 10, quién se queda fuera. */
-export function playersHint(text:string){
- const all=cleanPlayers(text),raw=cleanPlayers(text,Infinity).length;
- const base=all.length===1?'1 jugador.':all.length+' jugadores.';
- return (raw>all.length?base+' Solo caben 10: '+(raw-all.length===1?'1 se queda fuera.':(raw-all.length)+' se quedan fuera.'):base)+' Cada uno recibe una posición distinta en su equipo y un campeón que nadie más tiene.';
+/** Cuántos juegan, cuántos caben en el formato elegido y qué posiciones se reparten. */
+export function playersHint(text:string,teams:1|2=2,size:TeamSize=5){
+ const n=cleanPlayers(text,MAX_NAMES).length,cap=teams*size,label=teamLabel(teams,size);
+ if(!n)return 'Escribe los nombres de los que juegan.';
+ const who=n===1?'1 jugador':n+' jugadores';
+ const fit=n>cap?`${who}: en ${label} caben ${cap}, así que ${n-cap===1?'1 se queda fuera':(n-cap)+' se quedan fuera'}, al azar.`
+  :`${who} para ${label}.`+(teams===2&&n%2===1?' Un equipo tendrá uno menos.':'');
+ return fit+' Posiciones: '+TEAM_POSITIONS[size].map(p=>positionLabel[p]).join(', ')+'. Nadie repite campeón.';
 }
 
 export function ChampFace({cat,c,big}:{cat:Catalog;c:Champion;big?:boolean}){
@@ -107,13 +111,13 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
  function makeTeams(){
   if(!cat)return;
   setTeamsError('');setOpen(null);
-  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players),{teams:prefs.teams,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
+  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
   catch(e){setTeamsError((e as Error).message);setTeams(null);}
  }
  async function copyTeams(){
   if(!teams)return;
   const line=(t:Teams['blue'][number])=>`${t.player}: ${t.champion.name} (${t.position?positionLabel[t.position]:'Libre'})`;
-  const text=(teams.red.length?['AZUL',...teams.blue.map(line),'','ROJO',...teams.red.map(line)]:teams.blue.map(line)).join('\n');
+  const text=[...(teams.red.length?[teamLabel(2,teams.size).toUpperCase(),'','AZUL',...teams.blue.map(line),'','ROJO',...teams.red.map(line)]:teams.blue.map(line)),...(teams.bench.length?['','FUERA: '+teams.bench.join(', ')]:[])].join('\n');
   try{await navigator.clipboard.writeText(text);setCopiedTeams(true);window.setTimeout(()=>setCopiedTeams(false),1800);}catch{/* sin portapapeles */}
  }
 
@@ -158,24 +162,26 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
 
   {tab==='teams'&&<section className="lol-panel" aria-label="Equipos al azar">
    <div className="lol-teams-form">
-    <label>JUGADORES (UNO POR LÍNEA, HASTA 10)<textarea rows={5} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
+    <label>JUGADORES (UNO POR LÍNEA)<textarea rows={5} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
     <div className="lol-filters">
      <div className="lol-toggle" role="radiogroup" aria-label="Equipos">{([2,1] as const).map(n=><button key={n} role="radio" aria-checked={prefs.teams===n} className={prefs.teams===n?'selected':''} onClick={()=>update({teams:n})}>{n===2?'Dos equipos':'Un equipo'}</button>)}</div>
+     <div className="lol-toggle" role="radiogroup" aria-label="Jugadores por equipo">{TEAM_SIZES.map(n=><button key={n} role="radio" aria-checked={prefs.size===n} className={prefs.size===n?'selected':''} onClick={()=>update({size:n})}>{prefs.teams===2?n+' vs '+n:n+' jugadores'}</button>)}</div>
      {modeToggle}
      <label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>
      {poolToggle}
     </div>
-    <p className="hint">{playersHint(prefs.players)}</p>
+    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size)}</p>
    </div>
-   <div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
+   <div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
    {teams&&<div className={'lol-teams'+(teams.red.length?' two':'')}>
-    {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}</h3>
+    {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size):list.length+' jugadores'}</small></h3>
      <ul>{list.map(s=>{const key=side+s.player;return <li key={key}>
       <button className="lol-slot" aria-expanded={s.build?open===key:undefined} onClick={()=>s.build&&setOpen(open===key?null:key)}><span className="lol-pos">{s.position?positionLabel[s.position]:'Libre'}</span><img src={champIcon(cat.version,s.champion.id)} alt="" width={44} height={44}/><span><b>{s.champion.name}</b><small>{s.player}</small></span>{s.build&&<em>{open===key?'Ocultar build':'Ver build'}</em>}</button>
       {s.build&&open===key&&<BuildView cat={cat} build={s.build} champ={s.champion}/>}
      </li>;})}</ul></div>)}
    </div>}
+   {teams&&teams.bench.length>0&&<p className="lol-bench"><b>Se quedan fuera:</b> {teams.bench.join(', ')}</p>}
   </section>}
 
   {poolOpen&&<PoolEditor cat={cat} pool={prefs.pool} save={p=>update({pool:p,usePool:p.length>0})} close={()=>setPoolOpen(false)}/>}

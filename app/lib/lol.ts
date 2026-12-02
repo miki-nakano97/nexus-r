@@ -158,7 +158,14 @@ export function buildText(b: Build, champ: Champion) {
 
 // ---- equipos
 export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null };
-export type Teams = { blue: TeamSlot[]; red: TeamSlot[] };
+export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize };
+export const TEAM_SIZES = [5, 4, 3] as const;
+export type TeamSize = typeof TEAM_SIZES[number];
+/** Con menos de cinco por equipo, fuera primero el support y después el ADC. */
+export const TEAM_POSITIONS: Record<TeamSize, readonly Position[]> = {
+  5: POSITIONS, 4: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'], 3: ['TOP', 'JUNGLE', 'MIDDLE'],
+};
+export const teamLabel = (teams: 1 | 2, size: TeamSize) => teams === 2 ? size + ' vs ' + size : 'un equipo de ' + size;
 
 export function cleanPlayers(text: string, max = 10) {
   const seen = new Set<string>(), out: string[] = [];
@@ -170,17 +177,19 @@ export function cleanPlayers(text: string, max = 10) {
 }
 
 /**
- * Reparte a los jugadores (hasta 10) en uno o dos equipos, con una posición distinta por equipo (del
- * sexto en adelante, «Libre») y un campeón distinto para cada uno en toda la partida.
+ * Reparte a los jugadores en uno o dos equipos de 5, 4 o 3 (5 vs 5, 4 vs 4, 3 vs 3), con una posición
+ * distinta por equipo (las de `TEAM_POSITIONS`) y un campeón distinto para cada uno en toda la partida.
+ * Si hay más jugadores que sitios, los que se quedan fuera (`bench`) salen al azar.
  */
-export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
+export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
   if (!players.length) throw new Error('Escribe al menos un jugador.');
-  const order = shuffle(players, rng);
-  const blue = opts.teams === 2 ? order.filter((_, i) => i % 2 === 0) : order;
-  const red = opts.teams === 2 ? order.filter((_, i) => i % 2 === 1) : [];
+  const size: TeamSize = opts.size && (TEAM_SIZES as readonly number[]).includes(opts.size) ? opts.size : 5;
+  const order = shuffle(players, rng), playing = order.slice(0, size * opts.teams), bench = order.slice(size * opts.teams);
+  const blue = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 0) : playing;
+  const red = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 1) : [];
   const used = new Set<string>();
   const assign = (team: string[]): TeamSlot[] => {
-    const positions = shuffle(POSITIONS, rng);
+    const positions = shuffle(TEAM_POSITIONS[size], rng);
     return team.map((player, i) => {
       const position = i < positions.length ? positions[i] : null;
       const base = championPool(cat, { pool: opts.pool }).filter(c => !used.has(c.id));
@@ -191,5 +200,5 @@ export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 
       return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position }, rng) : null };
     });
   };
-  return { blue: assign(blue), red: assign(red) };
+  return { blue: assign(blue), red: assign(red), bench, size };
 }

@@ -88,11 +88,13 @@ await test('same seed, same build (a spin can be repeated); different seeds diff
  assert.deepEqual(a,b);assert.notDeepEqual(a.items.map(i=>i.id),c.items.map(i=>i.id));
 });
 
-await test('teams: up to 10 players, a different position per team, no champion twice, «Libre» beyond five',()=>{
+await test('teams 5 vs 5: a different position per team, no champion twice, the extra players sit out at random',()=>{
  assert.deepEqual(L.cleanPlayers(' Ana ,ana\nBea;  Carlos  Pérez \n\n'),['Ana','Bea','Carlos Pérez']);
  assert.equal(L.cleanPlayers(Array.from({length:14},(_,i)=>'P'+i).join('\n')).length,10);
- assert.match(V.playersHint(Array.from({length:12},(_,i)=>'P'+i).join('\n')),/^10 jugadores\. Solo caben 10: 2 se quedan fuera\./);
- assert.match(V.playersHint('Ana'),/^1 jugador\./);
+ const twelve=Array.from({length:12},(_,i)=>'P'+i).join('\n');
+ assert.equal(V.playersHint(twelve),'12 jugadores: en 5 vs 5 caben 10, así que 2 se quedan fuera, al azar. Posiciones: Top, Jungla, Mid, ADC, Support. Nadie repite campeón.');
+ assert.match(V.playersHint('Ana'),/^1 jugador para 5 vs 5\. Un equipo tendrá uno menos\./);
+ assert.equal(V.playersHint(''),'Escribe los nombres de los que juegan.');
  const rng=L.seeded(3);
  for(let k=0;k<30;k++){
   const t=L.randomTeams(cat,L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ'),{teams:2,mode:'coherente',builds:true},rng);
@@ -102,10 +104,35 @@ await test('teams: up to 10 players, a different position per team, no champion 
   assert.deepEqual([...t.blue,...t.red].map(s=>s.player).sort(),['A','B','C','D','E','F','G','H','I','J']);
  }
  const solo=L.randomTeams(cat,['A','B','C','D','E','F','G'],{teams:1,mode:'caos',builds:false},rng);
- assert.equal(solo.red.length,0);assert.deepEqual(solo.blue.slice(5).map(s=>s.position),[null,null]);assert.equal(solo.blue[0].build,null);
+ assert.equal(solo.red.length,0);assert.equal(solo.blue.length,5);assert.equal(solo.bench.length,2);assert.equal(solo.blue[0].build,null);
+ assert.deepEqual([...solo.blue.map(s=>s.player),...solo.bench].sort(),['A','B','C','D','E','F','G'],'nobody lost, nobody twice');
+ const benched=new Set();for(let k=0;k<40;k++)for(const p of L.randomTeams(cat,L.cleanPlayers(twelve,30),{teams:2,mode:'caos',builds:false},rng).bench)benched.add(p);
+ assert.ok(benched.size>4,'who sits out is random, not always the last ones written');
  const mine=L.randomTeams(cat,['A','B'],{teams:2,mode:'coherente',builds:false,pool:['Ahri','Jinx','Garen']},rng);
  assert.ok([...mine.blue,...mine.red].every(s=>['Ahri','Jinx','Garen'].includes(s.champion.id)),'«mi lista» is respected');
  assert.throws(()=>L.randomTeams(cat,[],{teams:2,mode:'caos',builds:false},rng),/al menos un jugador/);
+});
+
+await test('4 vs 4 without support, 3 vs 3 with Top, Jungla and Mid; one team of 3; odd numbers; unknown size falls back to 5',()=>{
+ const rng=L.seeded(11);
+ for(const [size,expected] of [[4,['BOTTOM','JUNGLE','MIDDLE','TOP']],[3,['JUNGLE','MIDDLE','TOP']]]){
+  for(let k=0;k<20;k++){
+   const t=L.randomTeams(cat,L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ',30),{teams:2,size,mode:'coherente',builds:true},rng);
+   assert.equal(t.size,size);assert.equal(t.blue.length,size);assert.equal(t.red.length,size);assert.equal(t.bench.length,10-2*size);
+   for(const team of [t.blue,t.red]){assert.deepEqual(team.map(s=>s.position).sort(),expected);for(const s of team){assert.ok(s.champion.positions.includes(s.position));assert.equal(s.build.position,s.position);}}
+   assert.equal(new Set([...t.blue,...t.red].map(s=>s.champion.id)).size,2*size);
+  }
+ }
+ assert.equal(V.playersHint('A\nB\nC\nD\nE\nF\nG\nH',2,4),'8 jugadores para 4 vs 4. Posiciones: Top, Jungla, Mid, ADC. Nadie repite campeón.');
+ assert.equal(V.playersHint('A\nB\nC\nD\nE\nF\nG',2,3),'7 jugadores: en 3 vs 3 caben 6, así que 1 se queda fuera, al azar. Posiciones: Top, Jungla, Mid. Nadie repite campeón.');
+ assert.match(V.playersHint('A\nB\nC\nD\nE',2,3),/^5 jugadores para 3 vs 3\. Un equipo tendrá uno menos\./);
+ assert.match(V.playersHint('A\nB',1,3),/^2 jugadores para un equipo de 3\./);
+ const odd=L.randomTeams(cat,['A','B','C','D','E'],{teams:2,size:3,mode:'coherente',builds:false},rng);
+ assert.deepEqual([odd.blue.length,odd.red.length,odd.bench.length],[3,2,0]);
+ const one=L.randomTeams(cat,['A','B','C','D'],{teams:1,size:3,mode:'coherente',builds:false},rng);
+ assert.deepEqual([one.blue.length,one.red.length,one.bench.length],[3,0,1]);
+ assert.equal(L.randomTeams(cat,['A'],{teams:2,size:7,mode:'caos',builds:false},rng).size,5);
+ assert.equal(L.teamLabel(2,4),'4 vs 4');assert.equal(L.teamLabel(1,3),'un equipo de 3');
 });
 
 await test('build view: items, runes, shards, spells and skills, with Data Dragon images',()=>{

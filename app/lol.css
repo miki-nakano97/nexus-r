@@ -108,3 +108,6 @@
 
 .lol-team .lol-runes{grid-template-columns:1fr 1fr}
 .lol-team .lol-items{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lol-team h3 small{font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)}
+.lol-bench{font-size:13px;color:#c9c4cc;border-left:3px solid #6b5524;padding:8px 12px;background:#16151b}
+.lol-bench b{color:#f0d79a}
