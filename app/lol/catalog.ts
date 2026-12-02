@@ -3,6 +3,8 @@
  * y, si responde, Meraki Analytics (comunidad: posiciones de cada campeón y clase de cada objeto).
  * Lógica pura: provider.ts trae los datos; aquí solo se filtran y se juntan.
  * Sin Meraki, o para campeones que todavía no tiene, la posición se estima por la clase (`estimated`).
+ * Objetos y hechizos llevan en `maps` dónde existen: en ARAM no hay Aplastar ni Teleportar, sí Marca y
+ * Claridad, y unos pocos objetos cambian.
  */
 
 export const POSITIONS = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'SUPPORT'] as const;
@@ -13,12 +15,18 @@ export type ChampClass = typeof CLASSES[number];
 export const classLabel: Record<ChampClass, string> = { Fighter: 'Luchador', Tank: 'Tanque', Mage: 'Mago', Assassin: 'Asesino', Marksman: 'Tirador', Support: 'Apoyo' };
 
 export type Champion = { id: string; key: string; name: string; title: string; tags: ChampClass[]; positions: Position[]; estimated: boolean; damage: 'AP' | 'AD' };
-export type Item = { id: string; name: string; classes: string[]; tags: string[]; gold: number };
+/** Dónde se juega: la Grieta del Invocador (mapa 11 de Data Dragon) o ARAM, el Abismo de los Lamentos (mapa 12). */
+export const MAPS = ['sr', 'aram'] as const;
+export type GameMap = typeof MAPS[number];
+export const mapLabel: Record<GameMap, string> = { sr: 'Grieta', aram: 'ARAM' };
+/** Versión de la forma del catálogo: sube cuando cambian los campos (la caché vieja se rehace). */
+export const CATALOG_FORMAT = 2;
+export type Item = { id: string; name: string; classes: string[]; tags: string[]; gold: number; maps: GameMap[] };
 export type Rune = { id: number; name: string; icon: string };
 export type RuneTree = { id: number; key: string; name: string; icon: string; slots: Rune[][] };
-export type Spell = { id: string; key: string; name: string };
+export type Spell = { id: string; key: string; name: string; maps: GameMap[] };
 export type Catalog = {
-  version: string; built: string; meraki: boolean;
+  format: number; version: string; built: string; meraki: boolean;
   champions: Champion[]; items: Item[]; boots: Item[]; trees: RuneTree[]; shards: Rune[][]; spells: Spell[];
 };
 
@@ -77,24 +85,26 @@ export function buildCatalog(src: Sources, built = new Date()): Catalog {
   const legendary = mItems ? new Set(Object.values(mItems).filter(i => (i.rank || []).includes('LEGENDARY') && !i.removed && i.shop?.purchasable !== false).map(i => String(i.id))) : null;
   const items: Item[] = [], boots: Item[] = [];
   for (const [id, x] of Object.entries(src.items)) {
-    if (!x.maps?.['11'] || !x.gold?.purchasable || x.requiredChampion || x.requiredAlly || x.inStore === false || Number(id) >= 10000) continue;
+    const maps: GameMap[] = [...(x.maps?.['11'] ? ['sr' as const] : []), ...(x.maps?.['12'] ? ['aram' as const] : [])];
+    if (!maps.length || !x.gold?.purchasable || x.requiredChampion || x.requiredAlly || x.inStore === false || Number(id) >= 10000) continue;
     const tags = x.tags || [];
     if (tags.includes('Consumable') || tags.includes('Trinket')) continue;
     if (tags.includes('Boots')) {
-      if (x.from?.includes('1001') && !boots.some(b => b.name === x.name)) boots.push({ id, name: x.name, classes: [], tags, gold: x.gold.total });
+      if (x.from?.includes('1001') && !boots.some(b => b.name === x.name)) boots.push({ id, name: x.name, classes: [], tags, gold: x.gold.total, maps });
       continue;
     }
     if (x.into?.length || x.gold.total < 2200) continue;
     if (legendary && !legendary.has(id)) continue;
     const mTags = mItems?.[id]?.shop?.tags?.filter(t => /^[A-Z]+$/.test(t));
-    items.push({ id, name: x.name, classes: mTags?.length ? mTags : itemClasses(tags), tags, gold: x.gold.total });
+    items.push({ id, name: x.name, classes: mTags?.length ? mTags : itemClasses(tags), tags, gold: x.gold.total, maps });
   }
   items.sort((a, b) => a.name.localeCompare(b.name, 'es'));
   boots.sort((a, b) => a.name.localeCompare(b.name, 'es'));
 
   const trees: RuneTree[] = src.trees.map(t => ({ id: t.id, key: t.key, name: t.name, icon: t.icon, slots: t.slots.map(s => s.runes.map(r => ({ id: r.id, name: r.name, icon: r.icon }))) }));
-  const spells: Spell[] = Object.values(src.spells).filter(s => s.modes.includes('CLASSIC')).map(s => ({ id: s.id, key: s.key, name: s.name })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  return { version: src.version, built: built.toISOString(), meraki: !!mChamps, champions, items, boots, trees, shards: SHARDS, spells };
+  const spells: Spell[] = Object.values(src.spells).filter(s => s.modes.includes('CLASSIC') || s.modes.includes('ARAM'))
+    .map(s => ({ id: s.id, key: s.key, name: s.name, maps: [...(s.modes.includes('CLASSIC') ? ['sr' as const] : []), ...(s.modes.includes('ARAM') ? ['aram' as const] : [])] })).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  return { format: CATALOG_FORMAT, version: src.version, built: built.toISOString(), meraki: !!mChamps, champions, items, boots, trees, shards: SHARDS, spells };
 }
 
 // ---- imágenes (CDN público de Data Dragon)

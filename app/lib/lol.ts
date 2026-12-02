@@ -7,8 +7,12 @@
  * botas que le pegan, Aplastar en la jungla y hechizos típicos de cada posición. Modo «caos»: cualquier
  * objeto, cualquier hechizo. Las runas siempre son válidas (rama principal, rama secundaria distinta,
  * una runa por fila y tres fragmentos).
+ *
+ * Mapa: en la Grieta hay posiciones; en ARAM (el formato normal de 4 vs 4 y 3 vs 3 entre amigos) no hay
+ * posiciones ni jungla, los objetos y hechizos son los del Abismo de los Lamentos (Marca en vez de
+ * Aplastar o Teleportar) y cada uno lleva un segundo hechizo según pegue de cerca o de lejos.
  */
-import { POSITIONS, positionLabel, type Catalog, type ChampClass, type Champion, type Item, type Position, type Rune, type RuneTree, type Spell } from '../lol/catalog';
+import { POSITIONS, positionLabel, mapLabel, type GameMap, type Catalog, type ChampClass, type Champion, type Item, type Position, type Rune, type RuneTree, type Spell } from '../lol/catalog';
 
 export type Rng = () => number;
 export type Mode = 'coherente' | 'caos';
@@ -47,7 +51,7 @@ export const pickChampion = (cat: Catalog, f: ChampFilter, rng: Rng): Champion |
 
 // ---- build
 export type Build = {
-  champion: string; position: Position; mode: Mode;
+  champion: string; position: Position | null; map: GameMap; mode: Mode;
   boots: Item | null; items: Item[];
   primary: { tree: RuneTree; keystone: Rune; runes: Rune[] };
   secondary: { tree: RuneTree; runes: Rune[] };
@@ -74,31 +78,33 @@ const defensive = (i: Item) => !has(i, 'Damage') && !has(i, 'SpellDamage') && !h
  * Objetos que le pegan: los de su clase (según Meraki o, sin Meraki, según las estadísticas), y nunca
  * de otro tipo de daño: un campeón de poder solo lleva poder o defensa; uno de ataque, nunca poder.
  */
-export function itemPool(cat: Catalog, champ: Champion, mode: Mode) {
-  if (mode === 'caos') return cat.items;
+export function itemPool(cat: Catalog, champ: Champion, mode: Mode, map: GameMap = 'sr') {
+  const all = cat.items.filter(i => i.maps.includes(map));
+  if (mode === 'caos') return all;
   const wanted = new Set(champ.tags.flatMap(t => CLASS_ITEMS[t]));
   if (champ.damage === 'AP') wanted.add('MAGE');
   const tanky = champ.tags.includes('Tank') || champ.tags.includes('Support');
-  let list = cat.items.filter(i => i.classes.some(c => wanted.has(c)));
+  let list = all.filter(i => i.classes.some(c => wanted.has(c)));
   list = champ.damage === 'AP'
     ? list.filter(i => has(i, 'SpellDamage') || ((tanky || champ.tags.includes('Fighter')) && defensive(i)) || (champ.tags.includes('Support') && i.classes.includes('SUPPORT') && !has(i, 'Damage')))
     : list.filter(i => !has(i, 'SpellDamage'));
   if (champ.tags.includes('Marksman') && champ.damage === 'AD') list = list.filter(i => !defensive(i) || i.classes.includes('MARKSMAN'));
-  return list.length >= 5 ? list : cat.items.filter(i => champ.damage === 'AP' ? has(i, 'SpellDamage') || defensive(i) : !has(i, 'SpellDamage'));
+  return list.length >= 5 ? list : all.filter(i => champ.damage === 'AP' ? has(i, 'SpellDamage') || defensive(i) : !has(i, 'SpellDamage'));
 }
 
 /** Botas por clase: velocidad de ataque para tiradores y luchadores, penetración mágica solo con poder, robo de vida para quien pega. */
-export function bootsPool(cat: Catalog, champ: Champion, mode: Mode) {
+export function bootsPool(cat: Catalog, champ: Champion, mode: Mode, map: GameMap = 'sr') {
   if (NO_BOOTS.has(champ.id)) return [];
-  if (mode === 'caos') return cat.boots;
+  const all = cat.boots.filter(b => b.maps.includes(map));
+  if (mode === 'caos') return all;
   const t = new Set(champ.tags);
-  const list = cat.boots.filter(b => {
+  const list = all.filter(b => {
     if (has(b, 'AttackSpeed')) return champ.damage === 'AD' && (t.has('Marksman') || t.has('Fighter'));
     if (has(b, 'MagicPenetration')) return champ.damage === 'AP';
     if (has(b, 'LifeSteal') || has(b, 'SpellVamp')) return !t.has('Tank') && !t.has('Support') && (t.has('Fighter') || t.has('Assassin') || t.has('Marksman'));
     return true;
   });
-  return list.length ? list : cat.boots;
+  return list.length ? list : all;
 }
 
 /** Rama principal según el tipo de campeón (modo coherente); la secundaria, cualquier otra. */
@@ -107,12 +113,19 @@ const TREES: Record<ChampClass, string[]> = {
   Fighter: ['Precision', 'Resolve', 'Domination'], Tank: ['Resolve', 'Inspiration'], Support: ['Resolve', 'Sorcery', 'Inspiration'],
 };
 
-function spellsFor(cat: Catalog, position: Position, mode: Mode, rng: Rng): Spell[] {
-  const byId = new Map(cat.spells.map(s => [s.id, s]));
-  if (mode === 'caos') return shuffle(cat.spells, rng).slice(0, 2);
+/** ARAM: quien pelea de cerca quiere Marca para entrar; quien pega de lejos, algo para sobrevivir. */
+const ARAM_MELEE = ['SummonerSnowball', 'SummonerSnowball', 'SummonerHaste', 'SummonerDot', 'SummonerExhaust'];
+const ARAM_RANGED = ['SummonerHeal', 'SummonerBarrier', 'SummonerExhaust', 'SummonerHaste', 'SummonerSnowball'];
+const isMelee = (c: Champion) => ['Fighter', 'Tank', 'Assassin'].includes(c.tags[0]);
+
+function spellsFor(cat: Catalog, champ: Champion, position: Position | null, mode: Mode, map: GameMap, rng: Rng): Spell[] {
+  const here = cat.spells.filter(s => s.maps.includes(map));
+  const byId = new Map(here.map(s => [s.id, s]));
+  if (mode === 'caos') return shuffle(here, rng).slice(0, 2);
   const flash = byId.get('SummonerFlash');
-  const options = SPELLS_BY_POSITION[position].map(id => byId.get(id)).filter((s): s is Spell => !!s);
-  const second = position === 'JUNGLE' ? byId.get('SummonerSmite') : options.length ? pick(options, rng) : undefined;
+  const wanted = map === 'aram' ? (isMelee(champ) ? ARAM_MELEE : ARAM_RANGED) : position ? SPELLS_BY_POSITION[position] : [];
+  const options = wanted.map(id => byId.get(id)).filter((s): s is Spell => !!s);
+  const second = map === 'sr' && position === 'JUNGLE' ? byId.get('SummonerSmite') : options.length ? pick(options, rng) : undefined;
   return [flash, second].filter((s): s is Spell => !!s);
 }
 
@@ -131,15 +144,16 @@ export function randomRunes(cat: Catalog, rng: Rng, champ?: Champion | null) {
   };
 }
 
-export function randomBuild(cat: Catalog, champ: Champion, opts: { mode: Mode; position?: Position | null }, rng: Rng): Build {
-  const position = opts.position || pick(champ.positions, rng);
-  const boots = bootsPool(cat, champ, opts.mode);
+export function randomBuild(cat: Catalog, champ: Champion, opts: { mode: Mode; position?: Position | null; map?: GameMap }, rng: Rng): Build {
+  const map: GameMap = opts.map === 'aram' ? 'aram' : 'sr';
+  const position = map === 'aram' ? null : opts.position || pick(champ.positions, rng);
+  const boots = bootsPool(cat, champ, opts.mode, map);
   const chosenBoots = boots.length ? pick(boots, rng) : null;
-  const items = shuffle(itemPool(cat, champ, opts.mode), rng).slice(0, chosenBoots ? 5 : 6);
+  const items = shuffle(itemPool(cat, champ, opts.mode, map), rng).slice(0, chosenBoots ? 5 : 6);
   return {
-    champion: champ.id, position, mode: opts.mode, boots: chosenBoots, items,
+    champion: champ.id, position, map, mode: opts.mode, boots: chosenBoots, items,
     ...randomRunes(cat, rng, opts.mode === 'coherente' ? champ : null),
-    spells: spellsFor(cat, position, opts.mode, rng),
+    spells: spellsFor(cat, champ, position, opts.mode, map, rng),
     skills: shuffle(['Q', 'W', 'E'] as const, rng),
   };
 }
@@ -147,7 +161,7 @@ export function randomBuild(cat: Catalog, champ: Champion, opts: { mode: Mode; p
 /** Para pegarla en el chat de la partida. */
 export function buildText(b: Build, champ: Champion) {
   return [
-    `${champ.name} (${positionLabel[b.position]}) · ${b.mode === 'caos' ? 'build caos' : 'build coherente'}`,
+    `${champ.name} (${b.position ? positionLabel[b.position] : mapLabel[b.map]}) · ${b.mode === 'caos' ? 'build caos' : 'build coherente'}`,
     'Objetos: ' + [b.boots, ...b.items].filter(Boolean).map(i => i!.name).join(', '),
     `Runas: ${b.primary.tree.name} (${[b.primary.keystone, ...b.primary.runes].map(r => r.name).join(', ')}) + ${b.secondary.tree.name} (${b.secondary.runes.map(r => r.name).join(', ')})`,
     'Fragmentos: ' + b.shards.map(s => s.name).join(', '),
@@ -158,14 +172,16 @@ export function buildText(b: Build, champ: Champion) {
 
 // ---- equipos
 export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null };
-export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize };
+export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize; map: GameMap };
+/** Lo habitual: 5 vs 5 en la Grieta; 4 vs 4 y 3 vs 3, ARAM. */
+export const defaultMap = (size: TeamSize): GameMap => size === 5 ? 'sr' : 'aram';
 export const TEAM_SIZES = [5, 4, 3] as const;
 export type TeamSize = typeof TEAM_SIZES[number];
 /** Con menos de cinco por equipo, fuera primero el support y después el ADC. */
 export const TEAM_POSITIONS: Record<TeamSize, readonly Position[]> = {
   5: POSITIONS, 4: ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM'], 3: ['TOP', 'JUNGLE', 'MIDDLE'],
 };
-export const teamLabel = (teams: 1 | 2, size: TeamSize) => teams === 2 ? size + ' vs ' + size : 'un equipo de ' + size;
+export const teamLabel = (teams: 1 | 2, size: TeamSize, map?: GameMap) => (teams === 2 ? size + ' vs ' + size : 'un equipo de ' + size) + (map === 'aram' ? ' ARAM' : '');
 
 export function cleanPlayers(text: string, max = 10) {
   const seen = new Set<string>(), out: string[] = [];
@@ -180,16 +196,18 @@ export function cleanPlayers(text: string, max = 10) {
  * Reparte a los jugadores en uno o dos equipos de 5, 4 o 3 (5 vs 5, 4 vs 4, 3 vs 3), con una posición
  * distinta por equipo (las de `TEAM_POSITIONS`) y un campeón distinto para cada uno en toda la partida.
  * Si hay más jugadores que sitios, los que se quedan fuera (`bench`) salen al azar.
+ * En ARAM nadie tiene posición (un solo carril): solo campeón y, si se pide, build de ARAM.
  */
-export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
+export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; map?: GameMap; mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
   if (!players.length) throw new Error('Escribe al menos un jugador.');
   const size: TeamSize = opts.size && (TEAM_SIZES as readonly number[]).includes(opts.size) ? opts.size : 5;
+  const map: GameMap = opts.map === 'aram' ? 'aram' : opts.map === 'sr' ? 'sr' : defaultMap(size);
   const order = shuffle(players, rng), playing = order.slice(0, size * opts.teams), bench = order.slice(size * opts.teams);
   const blue = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 0) : playing;
   const red = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 1) : [];
   const used = new Set<string>();
   const assign = (team: string[]): TeamSlot[] => {
-    const positions = shuffle(TEAM_POSITIONS[size], rng);
+    const positions = map === 'aram' ? [] : shuffle(TEAM_POSITIONS[size], rng);
     return team.map((player, i) => {
       const position = i < positions.length ? positions[i] : null;
       const base = championPool(cat, { pool: opts.pool }).filter(c => !used.has(c.id));
@@ -197,8 +215,8 @@ export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 
       const list = fit.length ? fit : base.length ? base : cat.champions.filter(c => !used.has(c.id));
       const champion = pick(list.length ? list : cat.champions, rng);
       used.add(champion.id);
-      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position }, rng) : null };
+      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null };
     });
   };
-  return { blue: assign(blue), red: assign(red), bench, size };
+  return { blue: assign(blue), red: assign(red), bench, size, map };
 }

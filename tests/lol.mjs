@@ -113,12 +113,61 @@ await test('teams 5 vs 5: a different position per team, no champion twice, the 
  assert.throws(()=>L.randomTeams(cat,[],{teams:2,mode:'caos',builds:false},rng),/al menos un jugador/);
 });
 
-await test('4 vs 4 without support, 3 vs 3 with Top, Jungla and Mid; one team of 3; odd numbers; unknown size falls back to 5',()=>{
+await test('ARAM catalog: Marca and Claridad only there, no Smite or Teleport, three items not sold in the Abyss',()=>{
+ assert.equal(cat.format,C.CATALOG_FORMAT);
+ const only=(list,map)=>list.filter(x=>x.maps.length===1&&x.maps[0]===map).map(x=>x.id).sort();
+ assert.deepEqual(only(cat.spells,'aram'),['SummonerMana','SummonerSnowball']);assert.deepEqual(only(cat.spells,'sr'),['SummonerSmite','SummonerTeleport']);
+ assert.deepEqual(cat.items.filter(i=>!i.maps.includes('aram')).map(i=>i.name).sort(),['Quiebrabastiones','Soberbia','Ángel de la guarda']);
+ assert.ok(cat.items.every(i=>i.maps.length)&&cat.boots.every(b=>b.maps.includes('aram')&&b.maps.includes('sr')));
+ assert.equal(L.defaultMap(5),'sr');assert.equal(L.defaultMap(4),'aram');assert.equal(L.defaultMap(3),'aram');
+});
+
+await test('ARAM builds over every champion: no position, only Abyss items and spells, Flash plus an ARAM spell',()=>{
+ const rng=L.seeded(77);const seconds=new Set();
+ for(const c of cat.champions){
+  const b=L.randomBuild(cat,c,{mode:'coherente',map:'aram',position:'JUNGLE'},rng);
+  assert.equal(b.position,null,c.id);assert.equal(b.map,'aram');
+  const all=[b.boots,...b.items].filter(Boolean);assert.equal(all.length,6);assert.ok(all.every(i=>i.maps.includes('aram')),c.id+': '+all.map(i=>i.name));
+  assert.equal(b.spells[0].id,'SummonerFlash');assert.ok(b.spells[1].maps.includes('aram'),c.id);
+  assert.ok(!['SummonerSmite','SummonerTeleport','SummonerMana'].includes(b.spells[1].id),c.id+' '+b.spells[1].id);seconds.add(b.spells[1].id);
+  if(c.damage==='AD')assert.ok(b.items.every(i=>!has(i,'SpellDamage')),c.id);
+  const chaos=L.randomBuild(cat,c,{mode:'caos',map:'aram'},rng);
+  assert.ok(chaos.spells.every(s=>s.maps.includes('aram'))&&chaos.items.every(i=>i.maps.includes('aram')),c.id+' chaos');
+ }
+ assert.ok(seconds.has('SummonerSnowball')&&seconds.has('SummonerHeal'),'Marca for melee, Curar for ranged, among others');
+ const snow=n=>{let k=0;const r=L.seeded(5);for(let i=0;i<200;i++)if(L.randomBuild(cat,champ(n),{mode:'coherente',map:'aram'},r).spells[1].id==='SummonerSnowball')k++;return k;};
+ assert.ok(snow('Garen')>snow('Jinx'),'melee champions take Marca more often');
+ assert.match(L.buildText(L.randomBuild(cat,champ('Garen'),{mode:'coherente',map:'aram'},rng),champ('Garen')),/^Garen \(ARAM\) · build coherente\n/);
+ const sr=L.randomBuild(cat,champ('Garen'),{mode:'coherente'},rng);assert.equal(sr.map,'sr');assert.ok(sr.position);
+});
+
+await test('4 vs 4 and 3 vs 3 are ARAM by default: no positions, ARAM builds; 5 vs 5 stays on the Rift; the map can be forced',()=>{
+ const rng=L.seeded(31),ten=L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ',30);
+ for(const size of [4,3])for(let k=0;k<15;k++){
+  const t=L.randomTeams(cat,ten,{teams:2,size,mode:'coherente',builds:true},rng);
+  assert.equal(t.map,'aram');assert.equal(t.blue.length,size);assert.equal(t.red.length,size);assert.equal(t.bench.length,10-2*size);
+  for(const s of [...t.blue,...t.red]){assert.equal(s.position,null);assert.equal(s.build.map,'aram');assert.equal(s.build.position,null);}
+  assert.equal(new Set([...t.blue,...t.red].map(s=>s.champion.id)).size,2*size);
+ }
+ assert.equal(L.randomTeams(cat,ten,{teams:2,size:5,mode:'coherente',builds:false},rng).map,'sr');
+ const aram5=L.randomTeams(cat,ten,{teams:2,size:5,map:'aram',mode:'coherente',builds:true},rng);
+ assert.equal(aram5.map,'aram');assert.ok([...aram5.blue,...aram5.red].every(s=>s.position===null&&s.build.map==='aram'));assert.equal(new Set([...aram5.blue,...aram5.red].map(s=>s.champion.id)).size,10);
+ assert.equal(V.playersHint('A\nB\nC\nD\nE\nF\nG',2,3,'aram'),'7 jugadores: en 3 vs 3 ARAM caben 6, así que 1 se queda fuera, al azar. ARAM: un solo carril, sin posiciones ni jungla. Nadie repite campeón.');
+ assert.equal(V.playersHint('A\nB\nC\nD\nE\nF\nG\nH',2,4,'aram'),'8 jugadores para 4 vs 4 ARAM. ARAM: un solo carril, sin posiciones ni jungla. Nadie repite campeón.');
+ assert.equal(L.teamLabel(2,3,'aram'),'3 vs 3 ARAM');assert.equal(L.teamLabel(2,5,'sr'),'5 vs 5');
+ const b=L.randomBuild(cat,champ('Lux'),{mode:'coherente',map:'aram'},L.seeded(4));
+ const html=renderToStaticMarkup(createElement(V.BuildView,{cat,build:b,champ:champ('Lux')}));
+ assert.ok(html.includes('lol-chip aram')&&html.includes('>ARAM<'));
+ const view=readFileSync('app/lol.tsx','utf8');
+ assert.ok(view.includes('update({size:n,map:defaultMap(n)})'),'picking 4 vs 4 or 3 vs 3 switches to ARAM');assert.ok(view.includes('aria-label="Mapa"'));
+});
+
+await test('on the Rift by choice: 4 vs 4 without support, 3 vs 3 with Top, Jungla and Mid; one team of 3; odd numbers; unknown size falls back to 5',()=>{
  const rng=L.seeded(11);
  for(const [size,expected] of [[4,['BOTTOM','JUNGLE','MIDDLE','TOP']],[3,['JUNGLE','MIDDLE','TOP']]]){
   for(let k=0;k<20;k++){
-   const t=L.randomTeams(cat,L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ',30),{teams:2,size,mode:'coherente',builds:true},rng);
-   assert.equal(t.size,size);assert.equal(t.blue.length,size);assert.equal(t.red.length,size);assert.equal(t.bench.length,10-2*size);
+   const t=L.randomTeams(cat,L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ',30),{teams:2,size,map:'sr',mode:'coherente',builds:true},rng);
+   assert.equal(t.size,size);assert.equal(t.map,'sr');assert.equal(t.blue.length,size);assert.equal(t.red.length,size);assert.equal(t.bench.length,10-2*size);
    for(const team of [t.blue,t.red]){assert.deepEqual(team.map(s=>s.position).sort(),expected);for(const s of team){assert.ok(s.champion.positions.includes(s.position));assert.equal(s.build.position,s.position);}}
    assert.equal(new Set([...t.blue,...t.red].map(s=>s.champion.id)).size,2*size);
   }

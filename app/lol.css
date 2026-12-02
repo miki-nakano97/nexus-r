@@ -111,3 +111,6 @@
 .lol-team h3 small{font:500 12px 'IBM Plex Mono',monospace;color:var(--muted)}
 .lol-bench{font-size:13px;color:#c9c4cc;border-left:3px solid #6b5524;padding:8px 12px;background:#16151b}
 .lol-bench b{color:#f0d79a}
+.lol-chip.aram{border-color:#1f6f7a;background:#0f262b;color:#8fe6f0}
+.lol-pos.cls{color:#8fe6f0}
+.lol-select select:disabled{opacity:.5}

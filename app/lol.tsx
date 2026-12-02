@@ -1,8 +1,8 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
-import {POSITIONS,CLASSES,positionLabel,classLabel,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
-import {championPool,randomBuild,randomTeams,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
+import {POSITIONS,CLASSES,MAPS,positionLabel,classLabel,mapLabel,type GameMap,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
+import {championPool,randomBuild,randomTeams,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
 import {confetti} from './lib/confetti';
@@ -14,21 +14,21 @@ import {confetti} from './lib/confetti';
  * Preferencias en localStorage `nexus-lol` (de este aparato).
  */
 type Tab='champ'|'build'|'teams';
-type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;builds:boolean;usePool:boolean};
+type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean};
 const PREFS='nexus-lol';
-const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,builds:true,usePool:false};
+const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false};
 const MAX_NAMES=30;
-function loadPrefs():Prefs{try{return {...defaults,...JSON.parse(localStorage.getItem(PREFS)||'{}')};}catch{return defaults;}}
+function loadPrefs():Prefs{try{const saved=JSON.parse(localStorage.getItem(PREFS)||'{}') as Partial<Prefs>,p={...defaults,...saved};return saved.map?p:{...p,map:defaultMap(p.size)};}catch{return defaults;}}
 const reduceMotion=()=>typeof window!=='undefined'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Cuántos juegan, cuántos caben en el formato elegido y qué posiciones se reparten. */
-export function playersHint(text:string,teams:1|2=2,size:TeamSize=5){
- const n=cleanPlayers(text,MAX_NAMES).length,cap=teams*size,label=teamLabel(teams,size);
+/** Cuántos juegan, cuántos caben en el formato elegido y qué se reparte (posiciones en la Grieta; en ARAM, solo campeón). */
+export function playersHint(text:string,teams:1|2=2,size:TeamSize=5,map:GameMap='sr'){
+ const n=cleanPlayers(text,MAX_NAMES).length,cap=teams*size,label=teamLabel(teams,size,map);
  if(!n)return 'Escribe los nombres de los que juegan.';
  const who=n===1?'1 jugador':n+' jugadores';
  const fit=n>cap?`${who}: en ${label} caben ${cap}, así que ${n-cap===1?'1 se queda fuera':(n-cap)+' se quedan fuera'}, al azar.`
   :`${who} para ${label}.`+(teams===2&&n%2===1?' Un equipo tendrá uno menos.':'');
- return fit+' Posiciones: '+TEAM_POSITIONS[size].map(p=>positionLabel[p]).join(', ')+'. Nadie repite campeón.';
+ return fit+(map==='aram'?' ARAM: un solo carril, sin posiciones ni jungla.':' Posiciones: '+TEAM_POSITIONS[size].map(p=>positionLabel[p]).join(', ')+'.')+' Nadie repite campeón.';
 }
 
 export function ChampFace({cat,c,big}:{cat:Catalog;c:Champion;big?:boolean}){
@@ -40,7 +40,7 @@ export function BuildView({cat,build,champ}:{cat:Catalog;build:Build;champ:Champ
  async function copy(){try{await navigator.clipboard.writeText(buildText(build,champ));setCopied(true);window.setTimeout(()=>setCopied(false),1800);}catch{/* sin portapapeles */}}
  const items=[build.boots,...build.items].filter((i):i is NonNullable<typeof i>=>!!i);
  return <div className="lol-build" key={build.champion+build.items.map(i=>i.id).join()}>
-  <div className="lol-build-head"><ChampFace cat={cat} c={champ}/><span className="lol-chip">{positionLabel[build.position]}</span><span className={'lol-chip '+build.mode}>{build.mode==='caos'?'Caos':'Coherente'}</span>
+  <div className="lol-build-head"><ChampFace cat={cat} c={champ}/><span className={'lol-chip'+(build.position?'':' aram')}>{build.position?positionLabel[build.position]:mapLabel[build.map]}</span><span className={'lol-chip '+build.mode}>{build.mode==='caos'?'Caos':'Coherente'}</span>
    <button className="outline" onClick={()=>void copy()}>{copied?<Check size={14}/>:<Copy size={14}/>} {copied?'Copiada':'Copiar'}</button></div>
   <h4>Objetos</h4>
   <ol className="lol-items">{items.map((i,n)=><li key={i.id} style={{['--d' as string]:n*70+'ms'}}><img src={itemIcon(cat.version,i.id)} alt="" width={56} height={56}/><span>{i.name}</span></li>)}</ol>
@@ -106,27 +106,28 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
  function rollBuild(champId=buildChamp,pos=buildPos){
   if(!cat)return;
   const c=byId.get(champId)||cat.champions[Math.floor(Math.random()*cat.champions.length)];
-  setBuildChamp(c.id);setBuild(randomBuild(cat,c,{mode:prefs.mode,position:pos||null},Math.random));sfx.land();
+  setBuildChamp(c.id);setBuild(randomBuild(cat,c,{mode:prefs.mode,position:pos||null,map:prefs.buildMap},Math.random));sfx.land();
  }
  function makeTeams(){
   if(!cat)return;
   setTeamsError('');setOpen(null);
-  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
+  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
   catch(e){setTeamsError((e as Error).message);setTeams(null);}
  }
  async function copyTeams(){
   if(!teams)return;
-  const line=(t:Teams['blue'][number])=>`${t.player}: ${t.champion.name} (${t.position?positionLabel[t.position]:'Libre'})`;
-  const text=[...(teams.red.length?[teamLabel(2,teams.size).toUpperCase(),'','AZUL',...teams.blue.map(line),'','ROJO',...teams.red.map(line)]:teams.blue.map(line)),...(teams.bench.length?['','FUERA: '+teams.bench.join(', ')]:[])].join('\n');
+  const line=(t:Teams['blue'][number])=>`${t.player}: ${t.champion.name}${t.position?' ('+positionLabel[t.position]+')':''}`;
+  const text=[...(teams.red.length?[teamLabel(2,teams.size,teams.map).toUpperCase(),'','AZUL',...teams.blue.map(line),'','ROJO',...teams.red.map(line)]:teams.blue.map(line)),...(teams.bench.length?['','FUERA: '+teams.bench.join(', ')]:[])].join('\n');
   try{await navigator.clipboard.writeText(text);setCopiedTeams(true);window.setTimeout(()=>setCopiedTeams(false),1800);}catch{/* sin portapapeles */}
  }
 
- const heading=<div className="collection-heading"><div><div className="eyebrow">GAMING · LEAGUE OF LEGENDS</div><h1>Ruleta LoL<span className="lol-dot">.</span></h1><p>Campeón, build y equipos al azar. Que decida la grieta.</p></div>{cat&&<span className="lol-version">Parche {cat.version}</span>}</div>;
+ const heading=<div className="collection-heading"><div><div className="eyebrow">GAMING · LEAGUE OF LEGENDS</div><h1>Ruleta LoL<span className="lol-dot">.</span></h1><p>Campeón, build y equipos al azar, en la Grieta o en ARAM. Que decida el azar.</p></div>{cat&&<span className="lol-version">Parche {cat.version}</span>}</div>;
  if(!signedIn)return <div className="lol">{heading}<div className="empty"><h2>Entra para usar la ruleta.</h2><a className="primary" href="/signin-with-chatgpt?return_to=/?s=lol">Entrar</a></div></div>;
  if(!cat)return <div className="lol">{heading}<div className="empty">{error?<><h2>No se pudo cargar League of Legends.</h2><p>{error}</p><button className="outline" onClick={()=>{setError('');load();}}><RefreshCw size={15}/> REINTENTAR</button></>:<><LoaderCircle className="spin" size={28}/><p>Cargando campeones, objetos y runas del parche actual…</p></>}</div></div>;
 
  const champ=build?byId.get(build.champion):null,pooled=prefs.pool.length;
  const modeToggle=<div className="lol-toggle" role="radiogroup" aria-label="Tipo de build">{(['coherente','caos'] as Mode[]).map(m=><button key={m} role="radio" aria-checked={prefs.mode===m} className={prefs.mode===m?'selected':''} onClick={()=>update({mode:m})}>{m==='coherente'?'Coherente':'Caos'}</button>)}</div>;
+ const mapToggle=(value:GameMap,set:(m:GameMap)=>void)=><div className="lol-toggle" role="radiogroup" aria-label="Mapa">{MAPS.map(m=><button key={m} role="radio" aria-checked={value===m} className={value===m?'selected':''} onClick={()=>set(m)}>{mapLabel[m]}</button>)}</div>;
  const poolToggle=<div className="lol-pool-toggle"><label><input type="checkbox" checked={prefs.usePool&&pooled>0} disabled={!pooled} onChange={e=>update({usePool:e.target.checked})}/> Solo mi lista{pooled?' ('+pooled+')':''}</label><button className="text-link" onClick={()=>setPoolOpen(true)}><ListChecks size={14}/> {pooled?'Editar mi lista':'Crear mi lista'}</button></div>;
 
  return <div className="lol">
@@ -152,10 +153,11 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
   {tab==='build'&&<section className="lol-panel" aria-label="Build al azar">
    <div className="lol-filters">
     <label className="lol-select">CAMPEÓN<select value={buildChamp} onChange={e=>{setBuildChamp(e.target.value);setBuild(null);}}><option value="">Al azar</option>{cat.champions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    <label className="lol-select">POSICIÓN<select value={buildPos} onChange={e=>setBuildPos(e.target.value as Position|'')}><option value="">La suya</option>{POSITIONS.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></label>
+    <label className="lol-select">POSICIÓN<select value={prefs.buildMap==='aram'?'':buildPos} disabled={prefs.buildMap==='aram'} onChange={e=>setBuildPos(e.target.value as Position|'')}><option value="">{prefs.buildMap==='aram'?'No hay en ARAM':'La suya'}</option>{POSITIONS.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></label>
+    {mapToggle(prefs.buildMap,m=>{update({buildMap:m});setBuild(null);})}
     {modeToggle}
    </div>
-   <p className="hint">{prefs.mode==='coherente'?'Coherente: objetos de su clase y su tipo de daño, botas que le pegan, Aplastar en la jungla y runas de su estilo.':'Caos: cualquier objeto y cualquier hechizo. Las runas siguen siendo válidas. Suerte.'}</p>
+   <p className="hint">{prefs.mode==='coherente'?(prefs.buildMap==='aram'?'Coherente en ARAM: objetos de su clase que se venden en el Abismo de los Lamentos, Destello y un segundo hechizo de ARAM (Marca para los que pelean de cerca) y runas de su estilo.':'Coherente: objetos de su clase y su tipo de daño, botas que le pegan, Aplastar en la jungla y runas de su estilo.'):'Caos: cualquier objeto y cualquier hechizo'+(prefs.buildMap==='aram'?' de ARAM':'')+'. Las runas siguen siendo válidas. Suerte.'}</p>
    <div className="roulette-actions"><button className="primary" onClick={()=>rollBuild()}><Shuffle size={18}/> {build?'OTRA BUILD':'SACAR UNA BUILD'}</button>{build&&<button className="outline" onClick={()=>rollBuild('',buildPos)}><Dices size={16}/> OTRO CAMPEÓN</button>}</div>
    {build&&champ&&<BuildView cat={cat} build={build} champ={champ}/>}
   </section>}
@@ -165,19 +167,20 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
     <label>JUGADORES (UNO POR LÍNEA)<textarea rows={5} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
     <div className="lol-filters">
      <div className="lol-toggle" role="radiogroup" aria-label="Equipos">{([2,1] as const).map(n=><button key={n} role="radio" aria-checked={prefs.teams===n} className={prefs.teams===n?'selected':''} onClick={()=>update({teams:n})}>{n===2?'Dos equipos':'Un equipo'}</button>)}</div>
-     <div className="lol-toggle" role="radiogroup" aria-label="Jugadores por equipo">{TEAM_SIZES.map(n=><button key={n} role="radio" aria-checked={prefs.size===n} className={prefs.size===n?'selected':''} onClick={()=>update({size:n})}>{prefs.teams===2?n+' vs '+n:n+' jugadores'}</button>)}</div>
+     <div className="lol-toggle" role="radiogroup" aria-label="Jugadores por equipo">{TEAM_SIZES.map(n=><button key={n} role="radio" aria-checked={prefs.size===n} className={prefs.size===n?'selected':''} onClick={()=>update({size:n,map:defaultMap(n)})}>{prefs.teams===2?n+' vs '+n:n+' jugadores'}</button>)}</div>
+     {mapToggle(prefs.map,m=>update({map:m}))}
      {modeToggle}
      <label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>
      {poolToggle}
     </div>
-    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size)}</p>
+    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)}</p>
    </div>
    <div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
    {teams&&<div className={'lol-teams'+(teams.red.length?' two':'')}>
-    {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size):list.length+' jugadores'}</small></h3>
+    {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size,teams.map):list.length+' jugadores'+(teams.map==='aram'?' · ARAM':'')}</small></h3>
      <ul>{list.map(s=>{const key=side+s.player;return <li key={key}>
-      <button className="lol-slot" aria-expanded={s.build?open===key:undefined} onClick={()=>s.build&&setOpen(open===key?null:key)}><span className="lol-pos">{s.position?positionLabel[s.position]:'Libre'}</span><img src={champIcon(cat.version,s.champion.id)} alt="" width={44} height={44}/><span><b>{s.champion.name}</b><small>{s.player}</small></span>{s.build&&<em>{open===key?'Ocultar build':'Ver build'}</em>}</button>
+      <button className="lol-slot" aria-expanded={s.build?open===key:undefined} onClick={()=>s.build&&setOpen(open===key?null:key)}><span className={'lol-pos'+(s.position?'':' cls')}>{s.position?positionLabel[s.position]:s.champion.tags[0]?classLabel[s.champion.tags[0]]:'ARAM'}</span><img src={champIcon(cat.version,s.champion.id)} alt="" width={44} height={44}/><span><b>{s.champion.name}</b><small>{s.player}</small></span>{s.build&&<em>{open===key?'Ocultar build':'Ver build'}</em>}</button>
       {s.build&&open===key&&<BuildView cat={cat} build={s.build} champ={s.champion}/>}
      </li>;})}</ul></div>)}
    </div>}
