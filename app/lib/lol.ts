@@ -171,8 +171,11 @@ export function buildText(b: Build, champ: Champion) {
 }
 
 // ---- equipos
-export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null };
-export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize; map: GameMap };
+/** `seen`: los campeones que ya le han salido a este jugador en este reparto (el actual, el último). */
+export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null; seen: string[] };
+export type TeamSide = 'blue' | 'red';
+/** `mode`, `builds` y `pool` son los ajustes con los que se repartió: un rerol usa los mismos. */
+export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize; map: GameMap; mode: Mode; builds: boolean; pool: string[] | null };
 /** Lo habitual: 5 vs 5 en la Grieta; 4 vs 4 y 3 vs 3, ARAM. */
 export const defaultMap = (size: TeamSize): GameMap => size === 5 ? 'sr' : 'aram';
 export const TEAM_SIZES = [5, 4, 3] as const;
@@ -210,13 +213,41 @@ export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 
     const positions = map === 'aram' ? [] : shuffle(TEAM_POSITIONS[size], rng);
     return team.map((player, i) => {
       const position = i < positions.length ? positions[i] : null;
-      const base = championPool(cat, { pool: opts.pool }).filter(c => !used.has(c.id));
-      const fit = opts.mode === 'coherente' && position ? base.filter(c => c.positions.includes(position)) : base;
-      const list = fit.length ? fit : base.length ? base : cat.champions.filter(c => !used.has(c.id));
-      const champion = pick(list.length ? list : cat.champions, rng);
+      const champion = chooseChampion(cat, position, opts.mode, opts.pool, used, null, rng);
       used.add(champion.id);
-      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null };
+      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null, seen: [champion.id] };
     });
   };
-  return { blue: assign(blue), red: assign(red), bench, size, map };
+  return { blue: assign(blue), red: assign(red), bench, size, map, mode: opts.mode, builds: opts.builds, pool: opts.pool?.length ? [...opts.pool] : null };
+}
+
+/**
+ * Un campeón para un sitio del equipo: de «mi lista» si la hay, que juegue esa posición en el modo
+ * coherente y que nadie tenga ya (`used`). `avoid` son los que ese jugador ya ha rechazado: no vuelven
+ * mientras queden otros.
+ */
+function chooseChampion(cat: Catalog, position: Position | null, mode: Mode, pool: string[] | null | undefined, used: Set<string>, avoid: Set<string> | null, rng: Rng): Champion {
+  const base = championPool(cat, { pool }).filter(c => !used.has(c.id));
+  const fit = mode === 'coherente' && position ? base.filter(c => c.positions.includes(position)) : base;
+  const free = cat.champions.filter(c => !used.has(c.id));
+  const list = fit.length ? fit : base.length ? base : free.length ? free : cat.champions;
+  const fresh = avoid ? list.filter(c => !avoid.has(c.id)) : list;
+  return pick(fresh.length ? fresh : list, rng);
+}
+
+/**
+ * Rerol de un solo jugador: a quien no le gusta su campeón le sale otro (y otra build, si el reparto
+ * las lleva). El resto del equipo, su posición y el mapa no cambian; el campeón nuevo no lo tiene nadie
+ * en la partida y no repite ninguno de los que ese jugador ya ha descartado mientras queden otros.
+ */
+export function rerollPlayer(cat: Catalog, teams: Teams, side: TeamSide, index: number, rng: Rng): Teams {
+  const slot = teams[side][index];
+  if (!slot) return teams;
+  const used = new Set([...teams.blue, ...teams.red].map(s => s.champion.id));
+  const champion = chooseChampion(cat, slot.position, teams.mode, teams.pool, used, new Set(slot.seen), rng);
+  const next: TeamSlot = {
+    ...slot, champion, seen: [...slot.seen.filter(id => id !== champion.id), champion.id],
+    build: teams.builds ? randomBuild(cat, champion, { mode: teams.mode, position: slot.position, map: teams.map }, rng) : null,
+  };
+  return { ...teams, [side]: teams[side].map((s, i) => i === index ? next : s) };
 }

@@ -195,4 +195,43 @@ await test('build view: items, runes, shards, spells and skills, with Data Drago
  assert.match(readFileSync('app/lol.tsx','utf8'),/no está respaldado por Riot Games/,'Riot’s fan-project notice');
 });
 
+await test('reroll one player: only that pick changes, same position, a champion nobody has and none already rejected',()=>{
+ const rng=L.seeded(123),ten=L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ',30);
+ let t=L.randomTeams(cat,ten,{teams:2,size:5,mode:'coherente',builds:true},rng);
+ const snap=x=>JSON.stringify([x.blue,x.red].map(team=>team.map(s=>[s.player,s.position,s.champion.id])));
+ for(let k=0;k<25;k++){
+  const side=k%2?'red':'blue',i=k%5,before=t,old=before[side][i];
+  t=L.rerollPlayer(cat,before,side,i,rng);
+  const now=t[side][i];
+  assert.notEqual(now.champion.id,old.champion.id);assert.equal(now.player,old.player);assert.equal(now.position,old.position);
+  assert.ok(now.champion.positions.includes(now.position),'still fits the position');
+  assert.ok(!old.seen.includes(now.champion.id),'never one this player already rejected');
+  assert.deepEqual(now.seen,[...old.seen,now.champion.id]);
+  assert.equal(now.build.champion,now.champion.id);assert.equal(now.build.position,now.position);
+  assert.equal(new Set([...t.blue,...t.red].map(s=>s.champion.id)).size,10,'still no champion twice in the game');
+  const others=x=>JSON.stringify([...x.blue,...x.red].filter(s=>s.player!==old.player));
+  assert.equal(others(t),others(before),'everyone else untouched, builds included');
+  assert.notEqual(snap(t),snap(before));assert.equal(snap(before),snap(before),'the previous state is not mutated');
+ }
+ assert.equal(L.rerollPlayer(cat,t,'blue',9,rng),t,'no such player: nothing changes');
+});
+
+await test('reroll in ARAM and with «mi lista»: ARAM build without position; the list is respected and cycles when exhausted',()=>{
+ const rng=L.seeded(8);
+ let a=L.randomTeams(cat,['A','B','C','D','E','F'],{teams:2,size:3,mode:'coherente',builds:true},rng);
+ a=L.rerollPlayer(cat,a,'red',1,rng);
+ assert.equal(a.map,'aram');assert.equal(a.red[1].position,null);assert.equal(a.red[1].build.map,'aram');assert.equal(a.red[1].seen.length,2);
+ let m=L.randomTeams(cat,['A'],{teams:1,size:3,map:'aram',mode:'caos',builds:false,pool:['Ahri','Jinx','Garen']},rng);
+ const got=[m.blue[0].champion.id];
+ for(let k=0;k<2;k++){m=L.rerollPlayer(cat,m,'blue',0,rng);got.push(m.blue[0].champion.id);}
+ assert.deepEqual([...got].sort(),['Ahri','Garen','Jinx'],'three rolls, the three champions of the list');assert.equal(m.blue[0].build,null);
+ const last=m.blue[0].champion.id;m=L.rerollPlayer(cat,m,'blue',0,rng);
+ assert.ok(['Ahri','Jinx','Garen'].includes(m.blue[0].champion.id)&&m.blue[0].champion.id!==last,'list exhausted: back to one of the list, never the same one');
+ let two=L.randomTeams(cat,['A','B'],{teams:1,size:3,map:'aram',mode:'caos',builds:false,pool:['Ahri','Jinx']},rng);
+ two=L.rerollPlayer(cat,two,'blue',0,rng);
+ assert.ok(!['Ahri','Jinx'].includes(two.blue[0].champion.id),'the whole list is taken: any free champion, never the teammate’s');
+ const view=readFileSync('app/lol.tsx','utf8');
+ assert.ok(view.includes("aria-label={'Otro campeón para '+s.player}")&&view.includes('rerollPlayer(cat,teams,side,index,Math.random)'));
+});
+
 console.log(passed+' LoL tests passed.');

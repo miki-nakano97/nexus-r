@@ -2,7 +2,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
 import {POSITIONS,CLASSES,MAPS,positionLabel,classLabel,mapLabel,type GameMap,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
-import {championPool,randomBuild,randomTeams,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
+import {championPool,randomBuild,randomTeams,rerollPlayer,type TeamSide,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
 import {confetti} from './lib/confetti';
@@ -114,6 +114,10 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
   try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();}
   catch(e){setTeamsError((e as Error).message);setTeams(null);}
  }
+ function reroll(side:TeamSide,index:number){
+  if(!cat||!teams)return;
+  setTeams(rerollPlayer(cat,teams,side,index,Math.random));sfx.tick();
+ }
  async function copyTeams(){
   if(!teams)return;
   const line=(t:Teams['blue'][number])=>`${t.player}: ${t.champion.name}${t.position?' ('+positionLabel[t.position]+')':''}`;
@@ -173,14 +177,15 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
      <label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>
      {poolToggle}
     </div>
-    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)}</p>
+    <p className="hint">{playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)} Si a alguien no le gusta el suyo, el dado de su fila le saca otro solo a él.</p>
    </div>
    <div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
    {teams&&<div className={'lol-teams'+(teams.red.length?' two':'')}>
     {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size,teams.map):list.length+' jugadores'+(teams.map==='aram'?' · ARAM':'')}</small></h3>
-     <ul>{list.map(s=>{const key=side+s.player;return <li key={key}>
-      <button className="lol-slot" aria-expanded={s.build?open===key:undefined} onClick={()=>s.build&&setOpen(open===key?null:key)}><span className={'lol-pos'+(s.position?'':' cls')}>{s.position?positionLabel[s.position]:s.champion.tags[0]?classLabel[s.champion.tags[0]]:'ARAM'}</span><img src={champIcon(cat.version,s.champion.id)} alt="" width={44} height={44}/><span><b>{s.champion.name}</b><small>{s.player}</small></span>{s.build&&<em>{open===key?'Ocultar build':'Ver build'}</em>}</button>
+     <ul>{list.map((s,i)=>{const key=side+s.player,rerolls=s.seen.length-1;return <li key={key}>
+      <div className="lol-row"><button className="lol-slot" aria-expanded={s.build?open===key:undefined} onClick={()=>s.build&&setOpen(open===key?null:key)}><span className={'lol-pos'+(s.position?'':' cls')}>{s.position?positionLabel[s.position]:s.champion.tags[0]?classLabel[s.champion.tags[0]]:'ARAM'}</span><img key={s.champion.id} src={champIcon(cat.version,s.champion.id)} alt="" width={44} height={44}/><span><b>{s.champion.name}</b><small>{s.player}{rerolls>0&&<i> · {rerolls===1?'1 rerol':rerolls+' reroles'}</i>}</small></span>{s.build&&<em>{open===key?'Ocultar build':'Ver build'}</em>}</button>
+       <button className="lol-reroll" aria-label={'Otro campeón para '+s.player} title={'A '+s.player+' no le gusta: otro campeón solo para '+s.player} onClick={()=>reroll(side,i)}><Dices size={17}/><span>Rerol</span></button></div>
       {s.build&&open===key&&<BuildView cat={cat} build={s.build} champ={s.champion}/>}
      </li>;})}</ul></div>)}
    </div>}

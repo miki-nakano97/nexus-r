@@ -114,3 +114,14 @@
 .lol-chip.aram{border-color:#1f6f7a;background:#0f262b;color:#8fe6f0}
 .lol-pos.cls{color:#8fe6f0}
 .lol-select select:disabled{opacity:.5}
+
+/* Rerol de un solo jugador */
+.lol-row{display:flex;align-items:stretch;gap:6px}
+.lol-row .lol-slot{flex:1;min-width:0}
+.lol-reroll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:58px;flex-shrink:0;border:1px solid #3b3326;background:#16151b;color:var(--w-lol);font:600 9px 'IBM Plex Mono',monospace;letter-spacing:.5px}
+.lol-reroll:hover,.lol-reroll:focus-visible{border-color:var(--w-lol);background:#2a2112}
+.lol-reroll:active svg{transform:rotate(180deg)}
+.lol-reroll svg{transition:transform .25s}
+.lol-slot small i{font-style:normal;color:var(--w-lol)}
+.lol-slot img{animation:lol-land .35s ease-out}
+@media(prefers-reduced-motion:reduce){.lol-slot img{animation:none}.lol-reroll svg{transition:none}}

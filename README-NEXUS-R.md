@@ -69,7 +69,7 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
 
 - Desde el 30/11/2026, **pasarlo a otra persona**: `npm run empaquetar` crea `Documents\Kit-NEXUS-Bunker.zip` con NEXUS y Bunker Diario sin ningún dato tuyo (ni tu archivo, ni tus claves, ni tu nombre, ni tu código de emergencia). Quien lo recibe sigue su LEEME.txt y guarda sus datos en su propio PC. Haz commit antes: el paquete sale de git.
 
-- Desde el 2/12/2026, **Ruleta LoL** (debajo de Gaming): un campeón al azar (por posición, clase o solo los de tu lista), una build al azar (objetos, runas, hechizos y orden de habilidades; coherente o caos) y equipos al azar para jugar con amigos: 5 vs 5 en la Grieta, con una posición y un campeón para cada uno, y 4 vs 4 o 3 vs 3 en ARAM, sin posiciones y con objetos y hechizos de ARAM (el mapa se puede cambiar a mano). Usa los datos oficiales de Riot (Data Dragon) del parche actual.
+- Desde el 2/12/2026, **Ruleta LoL** (debajo de Gaming): un campeón al azar (por posición, clase o solo los de tu lista), una build al azar (objetos, runas, hechizos y orden de habilidades; coherente o caos) y equipos al azar para jugar con amigos: 5 vs 5 en la Grieta, con una posición y un campeón para cada uno, y 4 vs 4 o 3 vs 3 en ARAM, sin posiciones y con objetos y hechizos de ARAM (el mapa se puede cambiar a mano). Si a alguien no le gusta su campeón, el botón «Rerol» de su fila le saca otro solo a él. Usa los datos oficiales de Riot (Data Dragon) del parche actual.
 
 ## Estado de revisión
 Consulta REVISION-NEXUS-R.md para la revisión de octubre.
