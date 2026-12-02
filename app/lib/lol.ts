@@ -172,10 +172,13 @@ export function buildText(b: Build, champ: Champion) {
 
 // ---- equipos
 /** `seen`: los campeones que ya le han salido a este jugador en este reparto (el actual, el último). */
-export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null; seen: string[] };
+export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null; seen: string[]; wished?: boolean };
+/** Posición que cada jugador quiere, por su nombre en minúsculas. */
+export type Wishes = Record<string, Position>;
+export const wishKey = (player: string) => player.trim().toLowerCase();
 export type TeamSide = 'blue' | 'red';
 /** `mode`, `builds` y `pool` son los ajustes con los que se repartió: un rerol usa los mismos. */
-export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize; map: GameMap; mode: Mode; builds: boolean; pool: string[] | null };
+export type Teams = { blue: TeamSlot[]; red: TeamSlot[]; bench: string[]; size: TeamSize; map: GameMap; mode: Mode; builds: boolean; pool: string[] | null; denied: { player: string; position: Position }[] };
 /** Lo habitual: 5 vs 5 en la Grieta; 4 vs 4 y 3 vs 3, ARAM. */
 export const defaultMap = (size: TeamSize): GameMap => size === 5 ? 'sr' : 'aram';
 export const TEAM_SIZES = [5, 4, 3] as const;
@@ -199,26 +202,66 @@ export function cleanPlayers(text: string, max = 10) {
  * Reparte a los jugadores en uno o dos equipos de 5, 4 o 3 (5 vs 5, 4 vs 4, 3 vs 3), con una posición
  * distinta por equipo (las de `TEAM_POSITIONS`) y un campeón distinto para cada uno en toda la partida.
  * Si hay más jugadores que sitios, los que se quedan fuera (`bench`) salen al azar.
+ * Cada jugador puede pedir su posición (`wishes`): se respeta, una por equipo, y dos que piden la misma
+ * van a equipos distintos.
  * En ARAM nadie tiene posición (un solo carril): solo campeón y, si se pide, build de ARAM.
  */
-export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; map?: GameMap; mode: Mode; builds: boolean; pool?: string[] | null }, rng: Rng): Teams {
+export function randomTeams(cat: Catalog, players: string[], opts: { teams: 1 | 2; size?: TeamSize; map?: GameMap; mode: Mode; builds: boolean; pool?: string[] | null; wishes?: Wishes | null }, rng: Rng): Teams {
   if (!players.length) throw new Error('Escribe al menos un jugador.');
   const size: TeamSize = opts.size && (TEAM_SIZES as readonly number[]).includes(opts.size) ? opts.size : 5;
   const map: GameMap = opts.map === 'aram' ? 'aram' : opts.map === 'sr' ? 'sr' : defaultMap(size);
   const order = shuffle(players, rng), playing = order.slice(0, size * opts.teams), bench = order.slice(size * opts.teams);
-  const blue = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 0) : playing;
-  const red = opts.teams === 2 ? playing.filter((_, i) => i % 2 === 1) : [];
+
+  // Posiciones pedidas: una por equipo. Como `playing` ya va barajado, si la piden más de los que
+  // caben, quién se queda sin ella sale al azar (`denied`). En ARAM no hay posiciones que pedir.
+  const allowed: readonly Position[] = map === 'aram' ? [] : TEAM_POSITIONS[size];
+  const granted = new Map<string, Position>(), byPosition = new Map<Position, string[]>();
+  const denied: Teams['denied'] = [];
+  for (const player of playing) {
+    const wish = opts.wishes?.[wishKey(player)];
+    if (!wish || !allowed.includes(wish)) continue;
+    const list = byPosition.get(wish) || [];
+    if (list.length >= opts.teams) { denied.push({ player, position: wish }); continue; }
+    list.push(player); byPosition.set(wish, list); granted.set(player, wish);
+  }
+
+  // Equipos: los dos que comparten posición, uno a cada lado; el resto rellena hasta igualar.
+  let blue = playing, red: string[] = [];
+  if (opts.teams === 2) {
+    const capBlue = Math.ceil(playing.length / 2), capRed = playing.length - capBlue;
+    const placed = new Set<string>();
+    blue = [];
+    const put = (team: string[], player: string) => { team.push(player); placed.add(player); };
+    const roomier = () => { const b = capBlue - blue.length, r = capRed - red.length; return b > r || (b === r && rng() < 0.5) ? blue : red; };
+    for (const list of byPosition.values()) if (list.length === 2) { const swap = rng() < 0.5; put(blue, list[swap ? 1 : 0]); put(red, list[swap ? 0 : 1]); }
+    for (const list of byPosition.values()) if (list.length === 1) put(roomier(), list[0]);
+    for (const player of playing) if (!placed.has(player)) put(capBlue - blue.length >= capRed - red.length && blue.length < capBlue ? blue : red, player);
+    blue = shuffle(blue, rng); red = shuffle(red, rng);
+  }
+
   const used = new Set<string>();
   const assign = (team: string[]): TeamSlot[] => {
-    const positions = map === 'aram' ? [] : shuffle(TEAM_POSITIONS[size], rng);
-    return team.map((player, i) => {
-      const position = i < positions.length ? positions[i] : null;
+    const taken = new Set(team.map(p => granted.get(p)));
+    const rest = shuffle(allowed.filter(p => !taken.has(p)), rng);
+    let next = 0;
+    return team.map(player => {
+      const wish = granted.get(player) ?? null;
+      const position = wish ?? (next < rest.length ? rest[next++] : null);
       const champion = chooseChampion(cat, position, opts.mode, opts.pool, used, null, rng);
       used.add(champion.id);
-      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null, seen: [champion.id] };
+      return { player, position, champion, build: opts.builds ? randomBuild(cat, champion, { mode: opts.mode, position, map }, rng) : null, seen: [champion.id], wished: !!wish };
     });
   };
-  return { blue: assign(blue), red: assign(red), bench, size, map, mode: opts.mode, builds: opts.builds, pool: opts.pool?.length ? [...opts.pool] : null };
+  return { blue: assign(blue), red: assign(red), bench, size, map, mode: opts.mode, builds: opts.builds, pool: opts.pool?.length ? [...opts.pool] : null, denied };
+}
+
+/** Avisos antes de repartir: posiciones que piden más jugadores de los que caben (una por equipo). */
+export function wishWarnings(players: string[], wishes: Wishes | null | undefined, teams: 1 | 2, size: TeamSize, map: GameMap): string[] {
+  if (map === 'aram' || !wishes) return [];
+  return TEAM_POSITIONS[size].flatMap(position => {
+    const n = players.filter(p => wishes[wishKey(p)] === position).length;
+    return n > teams ? [`${n} quieren ${positionLabel[position]} y solo ${teams === 2 ? 'caben 2, uno por equipo' : 'cabe 1'}: ${n - teams === 1 ? 'uno se quedará' : (n - teams) + ' se quedarán'} sin ella, al azar.`] : [];
+  });
 }
 
 /**

@@ -234,4 +234,65 @@ await test('reroll in ARAM and with «mi lista»: ARAM build without position; t
  assert.ok(view.includes("aria-label={'Otro campeón para '+s.player}")&&view.includes('rerollPlayer(cat,teams,side,index,Math.random)'));
 });
 
+await test('preferred positions: granted, one per team; two who want the same go to opposite teams',()=>{
+ const rng=L.seeded(2024),ten=L.cleanPlayers('Ana\nBea\nCarlos\nDani\nEva\nFran\nGus\nHugo\nIris\nJuan',30);
+ const wishes={ana:'JUNGLE',bea:'JUNGLE',carlos:'TOP',dani:'SUPPORT'};
+ const anaSides=new Set();
+ for(let k=0;k<60;k++){
+  const t=L.randomTeams(cat,ten,{teams:2,size:5,mode:'coherente',builds:true,wishes},rng);
+  const find=p=>{for(const side of ['blue','red']){const s=t[side].find(x=>x.player===p);if(s)return {side,s};}};
+  const ana=find('Ana'),bea=find('Bea');
+  assert.equal(ana.s.position,'JUNGLE');assert.equal(bea.s.position,'JUNGLE');assert.notEqual(ana.side,bea.side,'opposite teams');
+  assert.equal(find('Carlos').s.position,'TOP');assert.equal(find('Dani').s.position,'SUPPORT');
+  for(const p of ['Ana','Bea','Carlos','Dani'])assert.equal(find(p).s.wished,true);
+  assert.equal(find('Eva').s.wished,false);assert.deepEqual(t.denied,[]);
+  for(const team of [t.blue,t.red]){assert.equal(team.length,5);assert.equal(new Set(team.map(s=>s.position)).size,5);for(const s of team){assert.ok(s.champion.positions.includes(s.position));assert.equal(s.build.position,s.position);}}
+  assert.equal(new Set([...t.blue,...t.red].map(s=>s.champion.id)).size,10);
+  anaSides.add(ana.side);
+ }
+ assert.equal(anaSides.size,2,'teams are still random');
+ const t=L.randomTeams(cat,ten,{teams:2,size:5,mode:'coherente',builds:true,wishes},rng);
+ const side=t.blue.some(s=>s.player==='Ana')?'blue':'red',i=t[side].findIndex(s=>s.player==='Ana');
+ const r=L.rerollPlayer(cat,t,side,i,rng)[side][i];
+ assert.equal(r.position,'JUNGLE');assert.equal(r.wished,true);assert.ok(r.champion.positions.includes('JUNGLE'),'a reroll keeps the chosen position');
+});
+
+await test('too many for one position: the extra ones are drawn at random and reported; names ignore case; odd teams stay balanced',()=>{
+ const rng=L.seeded(77),ten=L.cleanPlayers('Ana\nBea\nCarlos\nDani\nEva\nFran\nGus\nHugo\nIris\nJuan',30);
+ const wishes={ana:'MIDDLE',bea:'MIDDLE',carlos:'MIDDLE',dani:'MIDDLE'};const losers=new Set();
+ for(let k=0;k<50;k++){
+  const t=L.randomTeams(cat,ten,{teams:2,size:5,mode:'coherente',builds:false,wishes},rng);
+  const all=[...t.blue,...t.red];
+  assert.equal(all.filter(s=>s.position==='MIDDLE').length,2);assert.equal(all.filter(s=>s.wished).length,2);
+  assert.equal(t.denied.length,2);assert.ok(t.denied.every(d=>d.position==='MIDDLE'&&wishes[d.player.toLowerCase()]));
+  for(const d of t.denied){const s=all.find(x=>x.player===d.player);assert.ok(s.position&&s.position!=='MIDDLE'&&!s.wished);losers.add(d.player);}
+  for(const team of [t.blue,t.red])assert.equal(new Set(team.map(s=>s.position)).size,5);
+ }
+ assert.equal(losers.size,4,'who loses the draw is random');
+ const one=L.randomTeams(cat,['Ana','Bea','Carlos'],{teams:1,size:5,mode:'coherente',builds:false,wishes:{ana:'TOP',bea:'TOP'}},rng);
+ assert.equal(one.blue.filter(s=>s.position==='TOP').length,1);assert.equal(one.denied.length,1);
+ const cased=L.randomTeams(cat,['ANA','bea'],{teams:2,size:5,mode:'coherente',builds:false,wishes:{[L.wishKey(' Ana ')]:'SUPPORT'}},rng);
+ assert.equal([...cased.blue,...cased.red].find(s=>s.player==='ANA').position,'SUPPORT');
+ for(let k=0;k<30;k++){
+  const odd=L.randomTeams(cat,['A','B','C','D','E','F','G'],{teams:2,size:5,mode:'coherente',builds:false,wishes:{a:'TOP',b:'TOP',c:'JUNGLE',d:'JUNGLE',e:'MIDDLE'}},rng);
+  assert.deepEqual([odd.blue.length,odd.red.length].sort(),[3,4]);assert.deepEqual(odd.denied,[]);
+  for(const team of [odd.blue,odd.red])assert.equal(new Set(team.map(s=>s.position)).size,team.length);
+ }
+ assert.deepEqual(L.wishWarnings(ten,wishes,2,5,'sr'),['4 quieren Mid y solo caben 2, uno por equipo: 2 se quedarán sin ella, al azar.']);
+ assert.deepEqual(L.wishWarnings(['Ana','Bea'],{ana:'TOP',bea:'TOP'},1,5,'sr'),['2 quieren Top y solo cabe 1: uno se quedará sin ella, al azar.']);
+ assert.deepEqual(L.wishWarnings(ten,{ana:'TOP',bea:'TOP'},2,5,'sr'),[]);
+});
+
+await test('wishes that do not exist in the format are ignored: support in a 4 vs 4 on the Rift, anything in ARAM',()=>{
+ const rng=L.seeded(5),eight=['A','B','C','D','E','F','G','H'];
+ const sr4=L.randomTeams(cat,eight,{teams:2,size:4,map:'sr',mode:'coherente',builds:false,wishes:{a:'SUPPORT',b:'TOP'}},rng);
+ const all=[...sr4.blue,...sr4.red];
+ assert.ok(all.every(s=>s.position!=='SUPPORT'));assert.equal(all.find(s=>s.player==='A').wished,false);assert.equal(all.find(s=>s.player==='B').position,'TOP');assert.deepEqual(sr4.denied,[]);
+ const aram=L.randomTeams(cat,eight,{teams:2,size:4,mode:'coherente',builds:false,wishes:{a:'JUNGLE',b:'TOP'}},rng);
+ assert.equal(aram.map,'aram');assert.ok([...aram.blue,...aram.red].every(s=>s.position===null&&!s.wished));assert.deepEqual(aram.denied,[]);
+ assert.deepEqual(L.wishWarnings(eight,{a:'TOP',b:'TOP',c:'TOP'},2,4,'aram'),[]);
+ const view=readFileSync('app/lol.tsx','utf8');
+ assert.ok(view.includes("aria-label={'Posición de '+n}")&&view.includes('wishes:prefs.wishes')&&view.includes("prefs.map==='sr'&&names.length>0"));
+});
+
 console.log(passed+' LoL tests passed.');

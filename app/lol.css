@@ -125,3 +125,16 @@
 .lol-slot small i{font-style:normal;color:var(--w-lol)}
 .lol-slot img{animation:lol-land .35s ease-out}
 @media(prefers-reduced-motion:reduce){.lol-slot img{animation:none}.lol-reroll svg{transition:none}}
+
+/* Posición preferida de cada jugador */
+.lol-wishes{border:1px solid #3b3326;padding:10px 14px 12px;margin:12px 0 0;max-width:760px}
+.lol-wishes legend{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:var(--w-lol);padding:0 6px}
+.lol-wishes ul{list-style:none;margin:4px 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
+.lol-wishes li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;color:#c9c4cc;min-width:0}
+.lol-wishes li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lol-wishes li.on span{color:#f0d79a}
+.lol-wishes select{background:#0d0b0f;border:1px solid #3b3326;color:var(--text);padding:6px 8px;font:13px Barlow;flex-shrink:0}
+.lol-wishes li.on select{border-color:#6b5524}
+.lol-wishes .hint{margin:0}
+.lol-wish-warning{margin:6px 0 0;font-size:13px;color:#ffcf8a}
+.lol-pos.wished:after{content:' ★';color:var(--w-lol)}
