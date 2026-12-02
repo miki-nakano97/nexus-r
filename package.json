@@ -24,6 +24,7 @@
     "test:mobile": "node tests/mobile.mjs",
     "test:cloud": "node tests/cloud.mjs",
     "test:backups": "node tests/backups.mjs",
+    "test:lol": "node tests/lol.mjs",
     "copia": "node scripts/copias.mjs --ahora",
     "empaquetar": "node scripts/empaquetar.mjs",
     "instalar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/instalar-nexus.ps1",

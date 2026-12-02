@@ -1,0 +1,122 @@
+// Ruleta LoL: catálogo (Data Dragon + Meraki), campeón, build coherente/caos, runas, hechizos y equipos.
+// Sin red: tests/fixtures/lol-catalog.json es el catálogo real del parche 16.23.1 (2/12/2026).
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {createElement} from 'react';
+const out='.sites-runtime/lol-test/';
+for(const [n,f] of [['catalog','app/lol/catalog.ts'],['lol','app/lib/lol.ts'],['view','app/lol.tsx']])
+ await build({entryPoints:[f],outfile:out+n+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
+const mod=n=>import(pathToFileURL(resolve(out+n+'.mjs')).href);
+const C=await mod('catalog'),L=await mod('lol'),V=await mod('view');
+const cat=JSON.parse(readFileSync('tests/fixtures/lol-catalog.json','utf8'));
+let passed=0;async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
+const champ=id=>cat.champions.find(c=>c.id===id);
+const has=(i,t)=>i.tags.includes(t);
+
+await test('catalog: every champion with valid positions and classes; Summoner’s Rift legendaries, boots, runes and shards',()=>{
+ assert.equal(cat.version,'16.23.1');assert.equal(cat.champions.length,173);assert.ok(cat.meraki);
+ for(const c of cat.champions){assert.ok(c.positions.length&&c.positions.every(p=>C.POSITIONS.includes(p)),c.id);assert.ok(c.tags.every(t=>C.CLASSES.includes(t)),c.id);assert.ok(['AP','AD'].includes(c.damage));}
+ assert.deepEqual(cat.champions.filter(c=>c.estimated).map(c=>c.id).sort(),['Locke','Zaahen'],'only the two champions Meraki does not have yet');
+ assert.ok(cat.items.length>80&&cat.items.length<140);assert.ok(cat.items.every(i=>i.gold>=2200));
+ assert.ok(cat.items.some(i=>i.name==='Sombrero mortal de Rabadon'));assert.ok(!cat.items.some(i=>/Poción|Guardián|Elixir/.test(i.name)));
+ assert.equal(cat.boots.length,7);assert.ok(cat.boots.every(b=>has(b,'Boots')));
+ assert.deepEqual(cat.trees.map(t=>t.key).sort(),['Domination','Inspiration','Precision','Resolve','Sorcery']);
+ assert.equal(cat.shards.length,3);assert.ok(cat.spells.some(s=>s.id==='SummonerSmite')&&cat.spells.some(s=>s.id==='SummonerFlash'));
+});
+
+await test('catalog without Meraki: positions estimated by class, item classes from Data Dragon stats',()=>{
+ const src={version:'1',champions:{Jinx:{id:'Jinx',key:'222',name:'Jinx',title:'t',tags:['Marksman'],info:{attack:9,magic:4}},Lux:{id:'Lux',key:'99',name:'Lux',title:'t',tags:['Mage','Support'],info:{attack:2,magic:9}}},
+  items:{'3089':{name:'Rabadon',tags:['SpellDamage'],maps:{11:true},gold:{total:3500,purchasable:true}},'3031':{name:'Filo',tags:['Damage','CriticalStrike'],maps:{11:true},gold:{total:3400,purchasable:true}},
+   '2003':{name:'Poción',tags:['Consumable'],maps:{11:true},gold:{total:50,purchasable:true}},'3020':{name:'Botas',tags:['Boots','MagicPenetration'],from:['1001'],maps:{11:true},gold:{total:1100,purchasable:true}},
+   '3133':{name:'Componente',tags:['Damage'],into:['x'],maps:{11:true},gold:{total:1100,purchasable:true}},'447100':{name:'Arena',tags:['Damage'],maps:{11:true},gold:{total:3000,purchasable:true}}},
+  trees:[],spells:{},meraki:null};
+ const c=C.buildCatalog(src);
+ assert.equal(c.meraki,false);
+ assert.deepEqual(c.champions.map(x=>[x.id,x.positions,x.estimated,x.damage]),[['Jinx',['BOTTOM'],true,'AD'],['Lux',['MIDDLE','SUPPORT'],true,'AP']]);
+ assert.deepEqual(c.items.map(i=>[i.name,i.classes]),[['Filo',['MARKSMAN']],['Rabadon',['MAGE']]]);
+ assert.deepEqual(c.boots.map(b=>b.name),['Botas']);
+ assert.equal(C.champIcon('16.23.1','Ahri'),'https://ddragon.leagueoflegends.com/cdn/16.23.1/img/champion/Ahri.png');
+});
+
+await test('champion: filters by position, class and «mi lista»; the last five do not repeat while others remain',()=>{
+ const mid=L.championPool(cat,{position:'MIDDLE'});assert.ok(mid.length>40&&mid.every(c=>c.positions.includes('MIDDLE')));
+ assert.ok(L.championPool(cat,{position:'BOTTOM',cls:'Marksman'}).every(c=>c.tags.includes('Marksman')));
+ assert.deepEqual(L.championPool(cat,{pool:['Ahri','Jinx']}).map(c=>c.id).sort(),['Ahri','Jinx']);
+ assert.deepEqual(L.championPool(cat,{pool:['Ahri','Jinx'],avoid:['Ahri']}).map(c=>c.id),['Jinx']);
+ assert.equal(L.championPool(cat,{pool:['Ahri'],avoid:['Ahri']}).length,1,'never empty because of the history');
+ assert.equal(L.pickChampion(cat,{pool:['NoExiste']},Math.random),null);
+});
+
+await test('coherent builds over every champion: right damage type, right boots, Smite in the jungle, valid runes',()=>{
+ const rng=L.seeded(42);
+ for(const c of cat.champions)for(const position of c.positions){
+  const b=L.randomBuild(cat,c,{mode:'coherente',position},rng);
+  const all=[b.boots,...b.items].filter(Boolean);
+  assert.equal(all.length,6,c.id);assert.equal(new Set(all.map(i=>i.id)).size,6,c.id+' no duplicates');
+  if(c.damage==='AP')assert.ok(b.items.every(i=>has(i,'SpellDamage')||(!has(i,'Damage')&&!has(i,'CriticalStrike'))),c.id+' AP: '+b.items.map(i=>i.name));
+  else assert.ok(b.items.every(i=>!has(i,'SpellDamage')),c.id+' AD: '+b.items.map(i=>i.name));
+  if(b.boots){
+   if(has(b.boots,'MagicPenetration'))assert.equal(c.damage,'AP',c.id);
+   if(has(b.boots,'AttackSpeed'))assert.ok(c.damage==='AD'&&(c.tags.includes('Marksman')||c.tags.includes('Fighter')),c.id);
+  }
+  assert.equal(b.spells.length,2);assert.equal(b.spells[0].id,'SummonerFlash');
+  assert.equal(b.spells[1].id==='SummonerSmite',position==='JUNGLE',c.id+' '+position);
+  assert.ok(b.primary.tree.slots[0].some(r=>r.id===b.primary.keystone.id));
+  b.primary.runes.forEach((r,i)=>assert.ok(b.primary.tree.slots[i+1].some(x=>x.id===r.id)));
+  assert.notEqual(b.secondary.tree.id,b.primary.tree.id);assert.equal(b.secondary.runes.length,2);
+  const rows=b.secondary.runes.map(r=>b.secondary.tree.slots.findIndex(s=>s.some(x=>x.id===r.id)));
+  assert.ok(rows.every(r=>r>=1)&&rows[0]!==rows[1],c.id+' secondary rows');
+  b.shards.forEach((s,i)=>assert.ok(cat.shards[i].some(x=>x.id===s.id)));
+  assert.deepEqual([...b.skills].sort(),['E','Q','W']);
+ }
+});
+
+await test('Cassiopeia buys no boots: six legendaries; chaos mode mixes anything but stays valid',()=>{
+ const b=L.randomBuild(cat,champ('Cassiopeia'),{mode:'coherente'},L.seeded(1));assert.equal(b.boots,null);assert.equal(b.items.length,6);
+ const rng=L.seeded(9);let offType=0;
+ for(let i=0;i<60;i++){const c=L.randomBuild(cat,champ('Jinx'),{mode:'caos',position:'BOTTOM'},rng);if(c.items.some(x=>has(x,'SpellDamage')))offType++;assert.equal(c.spells.length,2);assert.notEqual(c.spells[0].id,c.spells[1].id);}
+ assert.ok(offType>0,'chaos really is chaos');
+ assert.match(L.buildText(b,champ('Cassiopeia')),/^Cassiopeia \(Mid\) · build coherente\nObjetos: .+\nRunas: .+\nFragmentos: .+\nHechizos: Destello \+ .+\nHabilidades: R cuando se pueda, después [QWE] > [QWE] > [QWE]$/);
+});
+
+await test('same seed, same build (a spin can be repeated); different seeds differ',()=>{
+ const a=L.randomBuild(cat,champ('Ahri'),{mode:'coherente'},L.seeded(5)),b=L.randomBuild(cat,champ('Ahri'),{mode:'coherente'},L.seeded(5)),c=L.randomBuild(cat,champ('Ahri'),{mode:'coherente'},L.seeded(6));
+ assert.deepEqual(a,b);assert.notDeepEqual(a.items.map(i=>i.id),c.items.map(i=>i.id));
+});
+
+await test('teams: up to 10 players, a different position per team, no champion twice, «Libre» beyond five',()=>{
+ assert.deepEqual(L.cleanPlayers(' Ana ,ana\nBea;  Carlos  Pérez \n\n'),['Ana','Bea','Carlos Pérez']);
+ assert.equal(L.cleanPlayers(Array.from({length:14},(_,i)=>'P'+i).join('\n')).length,10);
+ assert.match(V.playersHint(Array.from({length:12},(_,i)=>'P'+i).join('\n')),/^10 jugadores\. Solo caben 10: 2 se quedan fuera\./);
+ assert.match(V.playersHint('Ana'),/^1 jugador\./);
+ const rng=L.seeded(3);
+ for(let k=0;k<30;k++){
+  const t=L.randomTeams(cat,L.cleanPlayers('A\nB\nC\nD\nE\nF\nG\nH\nI\nJ'),{teams:2,mode:'coherente',builds:true},rng);
+  assert.equal(t.blue.length,5);assert.equal(t.red.length,5);
+  for(const team of [t.blue,t.red]){assert.equal(new Set(team.map(s=>s.position)).size,5);for(const s of team){assert.ok(s.champion.positions.includes(s.position),s.champion.id+' '+s.position);assert.equal(s.build.position,s.position);}}
+  const ids=[...t.blue,...t.red].map(s=>s.champion.id);assert.equal(new Set(ids).size,10);
+  assert.deepEqual([...t.blue,...t.red].map(s=>s.player).sort(),['A','B','C','D','E','F','G','H','I','J']);
+ }
+ const solo=L.randomTeams(cat,['A','B','C','D','E','F','G'],{teams:1,mode:'caos',builds:false},rng);
+ assert.equal(solo.red.length,0);assert.deepEqual(solo.blue.slice(5).map(s=>s.position),[null,null]);assert.equal(solo.blue[0].build,null);
+ const mine=L.randomTeams(cat,['A','B'],{teams:2,mode:'coherente',builds:false,pool:['Ahri','Jinx','Garen']},rng);
+ assert.ok([...mine.blue,...mine.red].every(s=>['Ahri','Jinx','Garen'].includes(s.champion.id)),'«mi lista» is respected');
+ assert.throws(()=>L.randomTeams(cat,[],{teams:2,mode:'caos',builds:false},rng),/al menos un jugador/);
+});
+
+await test('build view: items, runes, shards, spells and skills, with Data Dragon images',()=>{
+ const b=L.randomBuild(cat,champ('Ahri'),{mode:'coherente',position:'MIDDLE'},L.seeded(2));
+ const html=renderToStaticMarkup(createElement(V.BuildView,{cat,build:b,champ:champ('Ahri')}));
+ for(const t of ['Objetos','Fragmentos','Hechizos','Habilidades','Destello','Ahri'])assert.ok(html.includes(t),t);
+ assert.equal(html.split('<img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/').length-1,6,'six items (React 19 also adds preload links)');
+ assert.ok(html.includes('https://ddragon.leagueoflegends.com/cdn/img/perk-images/'));
+ const nx=readFileSync('app/nexus.tsx','utf8');
+ for(const t of ["section==='lol'?<LolRoulette","s==='lol'","{id:'lol',label:'Ruleta LoL'","'home','game','lol','anime'"])assert.ok(nx.includes(t),t);
+ assert.match(readFileSync('app/lol.tsx','utf8'),/no está respaldado por Riot Games/,'Riot’s fan-project notice');
+});
+
+console.log(passed+' LoL tests passed.');

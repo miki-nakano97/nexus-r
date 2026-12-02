@@ -1,8 +1,9 @@
-import {Layers,Gamepad2,Flame,BookOpen,CalendarRange,History,ShieldCheck,Clapperboard} from 'lucide-react';
+import {Layers,Gamepad2,Flame,BookOpen,CalendarRange,History,ShieldCheck,Clapperboard,Swords} from 'lucide-react';
 
 const worlds=[
  {id:'home',label:'Archivo',href:'/',Icon:Layers},
  {id:'game',label:'Gaming',href:'/?s=game',Icon:Gamepad2},
+ {id:'lol',label:'Ruleta LoL',href:'/?s=lol',Icon:Swords},
  {id:'anime',label:'Anime',href:'/anime',Icon:Flame},
  {id:'movie',label:'Películas',href:'/?s=movie',Icon:Clapperboard},
  {id:'story',label:'Historias',href:'/stories',Icon:BookOpen},
