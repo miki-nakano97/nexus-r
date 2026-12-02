@@ -97,3 +97,26 @@
 .backup-warning{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .backup-warning span{display:inline-flex;align-items:center;gap:8px}
 .backup-warning .outline{min-height:36px;padding:8px 12px;gap:8px}
+
+/* Barra lateral (2/12/2026): con nueve secciones y tres botones ya no cabe en pantallas bajas y lo de
+   abajo quedaba cortado sin poder bajar. Ahora se desplaza, y antes de eso se compacta por altura. */
+@media(min-width:601px){
+ .sidebar{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a2f36 transparent}
+ .sidebar>*{flex-shrink:0}
+ .sidebar::-webkit-scrollbar{width:6px}
+ .sidebar::-webkit-scrollbar-thumb{background:#3a2f36}
+}
+@media(min-width:601px) and (max-height:1060px){
+ .sidebar{padding-top:20px;padding-bottom:14px}
+ .sidebar .owner{padding:20px 0;margin-bottom:16px}
+ .sidebar nav{gap:3px}
+ .sidebar nav button{padding-top:9px;padding-bottom:9px}
+ .side-quote{padding:16px 10px}
+ .connection-button{padding:13px 0}
+}
+@media(min-width:601px) and (max-height:760px){
+ .side-quote,.nav-caption{display:none}
+ .sidebar .owner{padding:14px 0;margin-bottom:10px}
+ .sidebar nav button{padding-top:7px;padding-bottom:7px}
+ .connection-button{padding:10px 0}
+}
