@@ -4,6 +4,19 @@ Portfolio personal de Miki. Proyecto activo en la carpeta NEXUS del escritorio.
 
 ## Abrir
 Haz doble clic en el acceso directo NEXUS-R del escritorio. Inicia el servidor en http://127.0.0.1:5173 y abre la sesión local. Si ya está ejecutándose, lo reutiliza.
+
+### Si algo falla, se arregla solo
+El acceso directo comprueba NEXUS antes de abrirlo y repara lo que encuentre. Mientras trabaja, se ve una ventanita roja con lo que está haciendo:
+- si OneDrive ha dejado programas o la compilación solo en la nube, los reinstala o recompila (unos 30 segundos o un par de minutos);
+- si hay un NEXUS colgado o un bloqueo viejo, los quita;
+- si aun así no arranca, te ofrece una **reparación a fondo**. Responde «Sí» y espera unos minutos.
+Tus datos nunca se tocan. Si OneDrive los tiene solo en la nube y no responde, NEXUS te lo dice y no arranca: abre OneDrive, espera a que sincronice y vuelve a abrirlo. Tienes copias automáticas en Documentos\NEXUS-copias.
+
+Reparación a fondo a mano, si la necesitas, desde PowerShell en la carpeta NEXUS:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\abrir-nexus.ps1 -Repair
+
+Lo que hace en cada arranque queda en `.sites-runtime\launcher.log`.
 Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa carpeta si quieres conservar tu biblioteca.
 
 ## Funciones

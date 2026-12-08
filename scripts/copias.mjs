@@ -78,9 +78,12 @@ function copyTree(src, dst, stats, skip = () => false) {
   for (const name of readdirSync(src)) {
     const from = join(src, name), to = join(dst, name);
     if (skip(from, name)) continue;
-    const st = statSync(from);
+    // VACUUM INTO ya incluye lo que estuviera ahí. Se descartan antes de mirarlos: SQLite los borra al cerrar la base,
+    // y un servidor recién parado los quitaba entre readdir y stat (ENOENT: copia fallida el 8/12/2026).
+    if (/\.sqlite-(wal|shm|journal)$/.test(name)) continue;
+    let st;
+    try { st = statSync(from); } catch (error) { if (error?.code === 'ENOENT') continue; throw error; } // desapareció mientras se copiaba
     if (st.isDirectory()) { mkdirSync(to, { recursive: true }); copyTree(from, to, stats, skip); continue; }
-    if (/\.sqlite-(wal|shm|journal)$/.test(name)) continue; // VACUUM INTO ya incluye lo que estuviera ahí
     if (name.endsWith('.sqlite')) { vacuumInto(from, to); stats.sqlite++; }
     else copyFileSync(from, to);
     stats.files++; stats.bytes += statSync(to).size;

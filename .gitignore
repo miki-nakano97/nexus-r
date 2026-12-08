@@ -2,6 +2,9 @@
 
 # dependencies
 /node_modules
+# copias rotas que el lanzador aparta al repararse (se borran solas)
+/node_modules.roto-*/
+/dist.roto-*/
 /.pnp
 .pnp.*
 .yarn/*

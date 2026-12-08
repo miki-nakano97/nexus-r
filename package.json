@@ -19,6 +19,7 @@
     "test:anime-local": "node tests/anime-local.mjs",
     "test:stories": "node tests/stories.mjs",
     "test:evolution": "node tests/evolution.mjs",
+    "test:lanzador": "powershell -NoProfile -ExecutionPolicy Bypass -File tests/lanzador.ps1",
     "test:discipline": "node tests/discipline.mjs",
     "test:movies": "node tests/movies.mjs",
     "test:mobile": "node tests/mobile.mjs",

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {pathToFileURL} from 'node:url';
 import {resolve,join} from 'node:path';
-import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,readdirSync,utimesSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,existsSync,readdirSync,utimesSync,rmSync,symlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {DatabaseSync} from 'node:sqlite';
 const C=await import(pathToFileURL(resolve('scripts/copias.mjs')).href);
@@ -108,6 +108,16 @@ await test('server routes: only from this PC, with the header and the same origi
  await call(h,req({url:'/__nexus/copias/abrir',method:'POST',headers:ok}));assert.equal(opened,join(base,'otra'));
 });
 
+await test('a SQLite side file or any file that vanishes mid-copy does not break the copy',()=>{
+ // Dangling junctions fail stat with ENOENT, exactly like a -shm that SQLite deletes as a server stops (8/12/2026).
+ const {root,db,d1}=fakeInstall('carrera');db.close();
+ const ghost=join(base,'no-existe');
+ symlinkSync(ghost,join(d1,'cerrada.sqlite-shm'),'junction');
+ symlinkSync(ghost,join(root,'.wrangler','state','v3','fantasma'),'junction');
+ const b=C.makeBackup({root,folder:join(base,'copias-carrera'),bunkerDir:null,now:new Date(2026,11,8,20,30)});
+ assert.equal(b.sqlite,1);assert.equal(C.readStatus(root).error,null);
+ assert.ok(!existsSync(join(b.path,'state','v3','fantasma')));
+});
 await test('wiring: the launcher copies before migrations, the dev server checks every hour, Tus datos shows it',()=>{
  const l=readFileSync('scripts/abrir-nexus.ps1','utf8');
  const copy=l.indexOf('scripts/copias.mjs'),migr=l.indexOf('0002_anime.sql');assert.ok(copy>0&&copy<migr,'backup before any schema change');
