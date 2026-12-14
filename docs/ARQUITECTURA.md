@@ -13,7 +13,7 @@ Documento vivo: se actualiza al cerrar cada fase.
 ## Mapa del código
 
 ```
-migrations/            SQL numerado (0001_base.sql, 0002_matches.sql…)
+migrations/            SQL numerado (0001_base.sql, 0002_matches.sql, 0003_results.sql…)
 src/
   index.ts             arranque: configuración → app → conexión a Discord
   app.ts               monta el contexto (base de datos, Riot, servicios, comandos)
@@ -30,11 +30,13 @@ src/
     ddragon.ts         imágenes públicas (iconos)
   domain/
     players/           PlayerRepository (SQL) y LinkingService (reglas)
-    matches/           MatchRepository (SQL) y MatchService (ciclo de vida de la partida)
+    matches/           MatchRepository (SQL), MatchService (ciclo de vida) y ResultService (resultado y correcciones)
+    stats/             StatsRepository (consultas) y StatsService (estadísticas, ranking, historial)
     teams/strategy.ts  reparto en equipos: interfaz TeamStrategy + reparto aleatorio
   discord/
     bot.ts             cliente de discord.js (solo el intent Guilds)
     lobby-messenger.ts redibuja el mensaje público de una partida
+    pending-actions.ts confirmaciones de /admin a la espera del «Sí» (en memoria, 5 minutos)
     router.ts          reparte interacciones y atrapa errores
     types.ts           contratos Command, ButtonHandler, AppContext
     ui.ts              colores, formato y textos comunes
@@ -74,11 +76,15 @@ SQLite en un archivo (`data/bot.sqlite`), modo WAL, claves foráneas activas, ta
 | `matches` | Número por servidor, estado, formato pedido (`format_size`) y formato que se juega (`team_size`), creador, mensaje de Discord, estrategia de reparto y fechas de cada paso | `UNIQUE(guild_id, number)`. Los cambios de estado son un `UPDATE … WHERE status IN (…)`: si otro clic llegó antes, no cambia nada. Columnas `season` y `mode` vacías para el futuro |
 | `match_participants` | Jugador, equipo (`blue`/`red`) y puesto | `UNIQUE(match_id, discord_id)`: nadie se apunta dos veces |
 
-### Previsto
+### Fase 4 (migración 0003)
 
-| Fase | Tablas | Notas |
+| Tabla | Contenido | Reglas |
 |---|---|---|
-| 4 | `result_proposals`, `result_votes` | Una propuesta pendiente por partida, un voto por jugador; el ganador se escribe una sola vez |
+| `matches` (columnas nuevas) | `winner` (`blue`/`red`) y `result_source` (`vote`/`admin`) | El ganador solo cuenta si la partida está `finished` |
+| `result_proposals` | Resultado propuesto, quién lo propuso y cómo acabó (`pending`, `accepted`, `rejected`, `superseded`) | Índice único parcial: como mucho una propuesta pendiente por partida |
+| `result_confirmations` | Jugadores que han confirmado una propuesta | Clave (propuesta, jugador): una confirmación por jugador |
+
+No hay tabla de estadísticas: se calculan en cada consulta a partir de las partidas terminadas.
 
 ## Partidas
 
@@ -96,6 +102,23 @@ cualquiera de ellos ──cancelar──▶ cancelled
 - **Equipos:** `TeamStrategy.split(jugadores, tamaño, azar)` en `domain/teams/strategy.ts`. Hoy solo existe `random` (barajado Fisher-Yates). Cada jugador llega con su clasificación guardada, así que un reparto equilibrado será otra estrategia, sin tocar el servicio. El servicio valida el reparto antes de guardarlo y apunta qué estrategia se usó.
 - **Mensaje de la partida:** uno por partida, guardado en `matches.channel_id/message_id`. Se redibuja entero desde la base de datos en cada cambio, así que un reinicio del bot no pierde nada: los botones llevan `partida:<acción>:<id>` y siguen funcionando. `/partida ver` lo vuelve a publicar y deja el antiguo sin botones.
 - **Confirmaciones:** cancelar y cerrar con huecos preguntan antes en un mensaje privado. Cancelar queda en `audit_log`.
+
+## Resultados y estadísticas
+
+```
+in_progress ──un jugador indica el ganador──▶ awaiting_result ──confirma el otro equipo──▶ finished
+     ▲                                              │
+     └──────────── alguien no está de acuerdo ──────┘
+```
+
+- **Por qué a mano:** `match-v5` no devuelve las partidas personalizadas, así que el resultado no se puede leer de Riot.
+- **Cuándo vale:** cuando lo ha confirmado al menos un jugador de cada equipo. Quien lo indica ya cuenta como confirmación de su equipo. Un compañero no basta.
+- **Desacuerdo:** «No es correcto» descarta la propuesta, la partida vuelve a «en juego» y el mensaje dice quién discrepa. Se puede volver a indicar.
+- **Administradores** (permiso «Gestionar servidor»): si no juegan la partida, su confirmación la termina; si juegan, votan como cualquiera. Con `/admin resultado` fijan o corrigen un resultado y con `/admin anular` anulan una partida en cualquier estado. Las dos piden confirmación y motivo, y quedan en `audit_log` con el antes y el después. `/admin registro` lo enseña.
+- **Sin duplicados:** una sola propuesta pendiente por partida (índice único), una confirmación por jugador (clave primaria) y el paso a `finished` es un `UPDATE` condicionado al estado. Un clic tardío recibe «ya no se puede» y el mensaje actualizado.
+- **Estadísticas:** `StatsService` cuenta solo partidas `finished` con ganador, por servidor. Corregir un resultado o anular una partida cambia las cifras al instante, sin recalcular nada. Corregir conserva `finished_at`, así que el historial no cambia de orden.
+- **Ranking:** por victorias (por defecto), por porcentaje (mínimo 3 partidas) o por partidas jugadas. Es un recuento de victorias de las partidas del bot, no una puntuación de habilidad: no usa datos de Riot ni calcula elo.
+- **Separación:** `/perfil` enseña dos bloques que no se mezclan, «League of Legends» (lo que dice Riot) y «Comunidad» (lo del bot).
 
 ## Vinculación de cuentas
 
@@ -139,8 +162,8 @@ Políticas que nos afectan:
 |---|---|---|
 | 1 | Planificación | Hecha |
 | 2 | Base del bot, base de datos, vinculación | Hecha y probada en un servidor real (14/12/2026) |
-| 3 | Crear partida, inscripción con botones, cierre, sorteo de equipos | Hecha (105 pruebas). Falta la prueba en el servidor real |
-| 4 | Propuesta y votación de resultados, estadísticas en `/perfil`, `/historial`, `/ranking`, comandos de administración | Pendiente |
+| 3 | Crear partida, inscripción con botones, cierre, sorteo de equipos | Hecha y probada en un servidor real (14/12/2026) |
+| 4 | Resultado con confirmación, estadísticas en `/perfil`, `/historial`, `/ranking`, `/admin` con registro | Hecha (134 pruebas). Falta la prueba en el servidor real |
 | 5 | Pruebas de carga y estabilidad, guía de despliegue 24/7 | Pendiente |
 
 Preparado para después (sin construir): temporadas, torneos, elo interno, MVP, estadísticas por campeón, equilibrio automático de equipos (la interfaz `TeamStrategy` ya existe).

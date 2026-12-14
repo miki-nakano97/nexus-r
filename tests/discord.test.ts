@@ -19,7 +19,7 @@ const command = (name: string) => COMMANDS.find((c) => c.data.name === name)!;
 
 test('los comandos tienen definiciones válidas para Discord y nombres únicos', () => {
   const names = COMMANDS.map((c) => c.data.toJSON().name);
-  assert.deepEqual(names, ['partida', 'vincular', 'desvincular', 'perfil', 'ayuda']);
+  assert.deepEqual(names, ['partida', 'perfil', 'ranking', 'historial', 'vincular', 'desvincular', 'admin', 'ayuda']);
   assert.equal(new Set(names).size, names.length);
   for (const command of COMMANDS) {
     const json = command.data.toJSON();

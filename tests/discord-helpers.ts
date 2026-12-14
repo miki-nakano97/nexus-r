@@ -1,10 +1,12 @@
 // Discord simulado para las pruebas: una interacción falsa que apunta todo lo que el bot
 // «envía», y una aplicación montada con Riot, esperas y mensajes de partida de mentira.
 
+import assert from 'node:assert/strict';
 import type { Interaction } from 'discord.js';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config/env.ts';
 import type { LobbyMessenger } from '../src/discord/lobby-messenger.ts';
+import { handleInteraction } from '../src/discord/router.ts';
 import type { MatchDetails } from '../src/domain/matches/match-repository.ts';
 import { silentLogger } from '../src/logger.ts';
 import { DataDragon } from '../src/riot/ddragon.ts';
@@ -103,4 +105,51 @@ export function fake(kind: 'command' | 'button', name: string, options: Record<s
     fetchReply: async () => replyMessage,
   };
   return { interaction: state as unknown as Interaction, sent, last: () => sent.at(-1)!, replyMessage };
+}
+
+// ── Atajos para recorrer el bot como lo haría un usuario ──
+
+export type App = ReturnType<typeof setup>;
+
+export const run = async (app: App, kind: 'command' | 'button', name: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => {
+  const i = fake(kind, name, options, who);
+  await handleInteraction(i.interaction, app.ctx, app.registry);
+  return i;
+};
+export const partida = (app: App, sub: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => run(app, 'command', 'partida', { _sub: sub, ...options }, who);
+export const press = (app: App, action: string, matchId: number, who: string | FakeOptions = {}) => run(app, 'button', `partida:${action}:${matchId}`, {}, who);
+
+/** Crea una partida (jugador 1) y apunta con el botón a los jugadores 2..n. Devuelve su id. */
+export async function lobby(app: App, players: number, formato?: number) {
+  const created = await partida(app, 'crear', formato ? { formato } : {});
+  const matchId = Number(created.last().buttons[0]!.split(':')[2]);
+  for (let n = 2; n <= players; n++) await press(app, 'apuntarse', matchId, String(n));
+  return { matchId, created };
+}
+
+export const field = (sent: Sent, name: RegExp) => sent.embeds[0]!.fields!.find((f) => name.test(f.name))!;
+export const mentions = (text: string) => [...text.matchAll(/<@(\d+)>/g)].map((m) => m[1]!);
+
+/**
+ * Partida en juego con los jugadores 1..n (la crea el 1). Devuelve quién ha caído en cada
+ * equipo, leído del propio mensaje de la partida.
+ */
+export async function playing(app: App, players: number, formato = players / 2) {
+  const { matchId } = await lobby(app, players, formato);
+  await press(app, 'cerrar', matchId);
+  await press(app, 'sortear', matchId);
+  const started = await press(app, 'empezar', matchId);
+  const blue = mentions(field(started.last(), /Equipo Azul/).value);
+  const red = mentions(field(started.last(), /Equipo Rojo/).value);
+  assert.equal(blue.length + red.length, players);
+  return { matchId, blue, red };
+}
+
+/** Partida terminada por los jugadores: lo indica uno del azul y lo confirma uno del rojo. */
+export async function played(app: App, players: number, winner: 'blue' | 'red') {
+  const match = await playing(app, players);
+  await run(app, 'button', `partida:gana:${match.matchId}:${winner}`, {}, match.blue[0]!);
+  const done = await press(app, 'confirmar', match.matchId, match.red[0]!);
+  assert.match(done.last().embeds[0]!.description!, /Finalizada/);
+  return match;
 }

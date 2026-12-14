@@ -3,6 +3,8 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
 import type { MatchDetails, MatchStatus, Participant } from '../../domain/matches/match-repository.ts';
 import type { MatchResult } from '../../domain/matches/match-service.ts';
+import { teamsPending } from '../../domain/matches/result-service.ts';
+import type { TeamSide } from '../../domain/teams/strategy.ts';
 import { COLORS, errorEmbed, infoEmbed, successEmbed, view, type View } from '../ui.ts';
 
 export const MATCH_SCOPE = 'partida';
@@ -30,6 +32,9 @@ const STATUS_SHORT: Record<MatchStatus, string> = {
   cancelled: '❌ Cancelada',
 };
 
+export const TEAM_NAME: Record<TeamSide, string> = { blue: 'Equipo Azul', red: 'Equipo Rojo' };
+export const TEAM_ICON: Record<TeamSide, string> = { blue: '🔵', red: '🔴' };
+
 const line = (p: Participant, index: number) => `${index + 1}. <@${p.discordId}>${p.riotId ? ` · ${escapeMarkdown(p.riotId)}` : ''}`;
 const playerList = (list: Participant[]) => (list.length ? list.map(line).join('\n') : 'Nadie todavía.');
 const teamOf = (match: MatchDetails, side: 'blue' | 'red') => match.participants.filter((p) => p.team === side).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
@@ -44,14 +49,27 @@ function statusLine(match: MatchDetails): string {
       return `${STATUS_SHORT.closed} · falta sortear los equipos`;
     case 'teams':
       return `${STATUS_SHORT.teams} · cuando estéis de acuerdo, empezad la partida`;
-    case 'in_progress':
-      return `${STATUS_SHORT.in_progress} · ¡suerte!`;
+    case 'in_progress': {
+      const rejected = match.rejection
+        ? `\n⚠️ ${match.rejection.rejectedBy ? `<@${match.rejection.rejectedBy}>` : 'Alguien'} no está de acuerdo con que ganara el ${TEAM_NAME[match.rejection.winner]}. Poneos de acuerdo y volved a indicarlo; si no, un administrador puede fijarlo con \`/admin resultado\`.`
+        : '';
+      return `${STATUS_SHORT.in_progress} · al terminar, un jugador indica quién ha ganado${rejected}`;
+    }
+    case 'awaiting_result': {
+      const proposal = match.proposal;
+      if (!proposal) return STATUS_SHORT.awaiting_result;
+      const pending = teamsPending(match).map((side) => TEAM_NAME[side]);
+      const confirmed = proposal.confirmedBy.length ? `\nConfirmado por: ${proposal.confirmedBy.map((id) => `<@${id}>`).join(', ')}` : '';
+      return `⏳ <@${proposal.proposedBy}> indica que **ganó el ${TEAM_NAME[proposal.winner]}**.\nFalta que lo confirme un jugador del ${pending.join(' y otro del ')}.${confirmed}`;
+    }
+    case 'finished':
+      return match.winner ? `${STATUS_SHORT.finished} · 🏆 **Ganó el ${TEAM_NAME[match.winner]}**${match.resultSource === 'admin' ? ' · resultado fijado por un administrador' : ''}` : STATUS_SHORT.finished;
     default:
       return STATUS_SHORT[match.status];
   }
 }
 
-const button = (matchId: number, action: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`${MATCH_SCOPE}:${action}:${matchId}`).setLabel(label).setStyle(style);
+const button = (matchId: number, action: string, label: string, style: ButtonStyle, extra = '') => new ButtonBuilder().setCustomId(`${MATCH_SCOPE}:${action}:${matchId}${extra && ':' + extra}`).setLabel(label).setStyle(style);
 
 function lobbyButtons(match: MatchDetails): ActionRowBuilder<ButtonBuilder>[] {
   const b = (action: string, label: string, style: ButtonStyle) => button(match.id, action, label, style);
@@ -67,10 +85,21 @@ function lobbyButtons(match: MatchDetails): ActionRowBuilder<ButtonBuilder>[] {
     case 'teams':
       return [row(b('empezar', 'Empezar partida', ButtonStyle.Success), b('sortear', 'Volver a sortear', ButtonStyle.Secondary), b('reabrir', 'Reabrir inscripciones', ButtonStyle.Secondary), b('cancelar', 'Cancelar partida', ButtonStyle.Danger))];
     case 'in_progress':
-      return [row(b('cancelar', 'Cancelar partida', ButtonStyle.Danger))];
+      return [
+        row(button(match.id, 'gana', '🔵 Ganó el Azul', ButtonStyle.Primary, 'blue'), button(match.id, 'gana', '🔴 Ganó el Rojo', ButtonStyle.Danger, 'red')),
+        row(b('cancelar', 'Cancelar partida', ButtonStyle.Secondary)),
+      ];
+    case 'awaiting_result':
+      return [row(b('confirmar', 'Confirmar resultado', ButtonStyle.Success), b('rechazar', 'No es correcto', ButtonStyle.Danger))];
     default:
       return [];
   }
+}
+
+function footerNote(status: MatchStatus): string {
+  if (status === 'open' || status === 'closed' || status === 'teams') return ' · Solo quien la creó o un administrador puede cerrar, sortear, empezar o cancelar';
+  if (status === 'in_progress' || status === 'awaiting_result') return ' · El resultado vale cuando lo confirma un jugador de cada equipo';
+  return '';
 }
 
 /** El mensaje público de la partida. Se vuelve a dibujar entero en cada cambio. */
@@ -82,14 +111,14 @@ export function lobbyView(match: MatchDetails): View {
 
   const hasTeams = match.participants.some((p) => p.team !== null);
   if (hasTeams) {
-    embed.addFields({ name: '🔵 Equipo Azul', value: playerList(teamOf(match, 'blue')), inline: true }, { name: '🔴 Equipo Rojo', value: playerList(teamOf(match, 'red')), inline: true });
+    const won = (side: TeamSide) => (match.status === 'finished' && match.winner === side ? ' 🏆' : '');
+    embed.addFields(...(['blue', 'red'] as const).map((side) => ({ name: `${TEAM_ICON[side]} ${TEAM_NAME[side]}${won(side)}`, value: playerList(teamOf(match, side)), inline: true })));
   } else {
     const total = match.status === 'open' ? `${match.participants.length}/${match.teamSize * 2}` : String(match.participants.length);
     embed.addFields({ name: `Jugadores (${total})`, value: playerList(match.participants) });
   }
 
-  const manage = match.status === 'cancelled' || match.status === 'finished' ? '' : ' · Solo quien la creó o un administrador puede cerrar, sortear, empezar o cancelar';
-  embed.setFooter({ text: `Creada por ${match.creatorName || 'alguien'}${manage}` });
+  embed.setFooter({ text: `Creada por ${match.creatorName || 'alguien'}${footerNote(match.status)}` });
   return view(embed, ...lobbyButtons(match));
 }
 
@@ -115,6 +144,12 @@ export function matchErrorView(result: Exclude<MatchResult, { ok: true }>): View
       return view(errorEmbed('Faltan jugadores', 'Hacen falta al menos 2 jugadores para cerrar las inscripciones.'));
     case 'odd_count':
       return view(errorEmbed('Número impar de jugadores', `Hay ${result.count} apuntados y no se pueden hacer dos equipos iguales. Hace falta que entre o salga uno.`));
+    case 'not_participant':
+      return view(errorEmbed('No juegas esta partida', 'El resultado solo lo pueden indicar y confirmar los jugadores de la partida, o un administrador.'));
+    case 'already_voted':
+      return view(infoEmbed('Ya lo habías confirmado', 'Tu confirmación ya cuenta. Falta que lo confirme un jugador del otro equipo.'));
+    case 'same_result':
+      return view(infoEmbed('Sin cambios', `La partida ${tag} ya tiene ese resultado.`));
     case 'needs_confirmation':
     case 'wrong_state':
       return view(errorEmbed('Ya no se puede', `La partida ${tag} ha cambiado mientras tanto (${result.match ? STATUS_SHORT[result.match.status].toLowerCase() : 'no disponible'}). Mira su mensaje actualizado.`));

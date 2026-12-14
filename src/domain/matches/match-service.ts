@@ -32,10 +32,17 @@ export type MatchError =
   | 'wrong_state' // la partida no está en el estado que pide la acción
   | 'too_few'
   | 'odd_count' // número impar de jugadores: no se pueden hacer dos equipos
-  | 'needs_confirmation'; // faltan jugadores: hay que confirmar el cierre con un formato menor
+  | 'needs_confirmation' // faltan jugadores: hay que confirmar el cierre con un formato menor
+  | 'not_participant' // el resultado solo lo indican y confirman los jugadores de la partida
+  | 'already_voted' // ya había confirmado ese resultado
+  | 'same_result'; // la corrección no cambia nada
 
 /** `match` trae el estado actual siempre que la partida exista, también en los errores, para refrescar la pantalla. */
 export type MatchResult = { ok: true; match: MatchDetails } | { ok: false; error: MatchError; match: MatchDetails | null; other?: number; count?: number };
+
+/** Resultado correcto con el estado actual de la partida. Lo comparten MatchService y ResultService. */
+export const okResult = (repo: MatchRepository, matchId: number): MatchResult => ({ ok: true, match: repo.getDetails(matchId)! });
+export const failResult = (repo: MatchRepository, error: MatchError, match: { id: number } | null): { ok: false; error: MatchError; match: MatchDetails | null } => ({ ok: false, error, match: match ? repo.getDetails(match.id) : null });
 
 export type MatchServiceOptions = { db: Db; now?: () => Date; rng?: Rng; strategy?: TeamStrategy };
 
@@ -213,11 +220,11 @@ export class MatchService {
   }
 
   private ok(matchId: number): MatchResult {
-    return { ok: true, match: this.repo.getDetails(matchId)! };
+    return okResult(this.repo, matchId);
   }
 
   private fail(error: MatchError, match: Match | null): { ok: false; error: MatchError; match: MatchDetails | null } {
-    return { ok: false, error, match: match ? this.repo.getDetails(match.id) : null };
+    return failResult(this.repo, error, match);
   }
 }
 

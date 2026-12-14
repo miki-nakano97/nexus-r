@@ -5,7 +5,7 @@
 //  - si viene de un comando o de una confirmación privada, con `ctx.lobby.refresh`.
 
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction, type SlashCommandIntegerOption } from 'discord.js';
-import type { MatchDetails } from '../../domain/matches/match-repository.ts';
+import { ACTIVE, type MatchDetails } from '../../domain/matches/match-repository.ts';
 import { DEFAULT_TEAM_SIZE, TEAM_SIZES, type Actor, type MatchResult } from '../../domain/matches/match-service.ts';
 import { displayNameOf } from '../interaction-utils.ts';
 import type { AppContext, ButtonHandler, Command } from '../types.ts';
@@ -38,7 +38,7 @@ export const partida: Command = {
     )
     .addSubcommand((s) => s.setName('apuntarse').setDescription('Apúntate a una partida abierta').addIntegerOption(numberOption('Número de la partida (si solo hay una abierta, no hace falta)')))
     .addSubcommand((s) => s.setName('abandonar').setDescription('Sal de una partida antes de que empiece').addIntegerOption(numberOption('Número de la partida (si solo estás en una, no hace falta)')))
-    .addSubcommand((s) => s.setName('ver').setDescription('Vuelve a mostrar una partida con sus botones').addIntegerOption(numberOption('Número de la partida (si solo hay una en marcha, no hace falta)')))
+    .addSubcommand((s) => s.setName('ver').setDescription('Muestra una partida: en marcha con sus botones, o una ya terminada').addIntegerOption(numberOption('Número de la partida (si solo hay una en marcha, no hace falta)')))
     .addSubcommand((s) => s.setName('lista').setDescription('Partidas en marcha en este servidor')),
 
   async execute(interaction, ctx) {
@@ -127,6 +127,11 @@ async function show(interaction: ChatInputCommandInteraction, ctx: AppContext, g
     await interaction.reply({ ...target.problem, ...ephemeral });
     return;
   }
+  // Una partida terminada o cancelada solo se consulta: no se mueve su mensaje ni se publica de nuevo.
+  if (!ACTIVE.includes(target.status)) {
+    await interaction.reply({ ...lobbyView(target), ...ephemeral });
+    return;
+  }
   const previous = { channelId: target.channelId, messageId: target.messageId };
   await postLobby(interaction, ctx, target);
   // El mensaje anterior se queda sin botones, para que no haya dos copias que se contradigan.
@@ -152,6 +157,20 @@ export const partidaButtons: ButtonHandler = {
         return onLobby(interaction, ctx, ctx.matches.drawTeams(matchId, actor));
       case 'empezar':
         return onLobby(interaction, ctx, ctx.matches.start(matchId, actor));
+
+      // Resultado: lo indica un jugador y lo confirma el otro equipo.
+      case 'gana': {
+        const winner = args[1];
+        if (winner !== 'blue' && winner !== 'red') return onLobby(interaction, ctx, { ok: false, error: 'not_found', match: null });
+        return onLobby(interaction, ctx, ctx.results.propose(matchId, actor, winner));
+      }
+      case 'confirmar': {
+        const result = ctx.results.confirm(matchId, actor);
+        if (result.ok && result.match.status === 'finished') ctx.logger.info('Resultado registrado', { guild: result.match.guildId, number: result.match.number, winner: result.match.winner, source: result.match.resultSource });
+        return onLobby(interaction, ctx, result);
+      }
+      case 'rechazar':
+        return onLobby(interaction, ctx, ctx.results.reject(matchId, actor));
 
       case 'cerrar': {
         const result = ctx.matches.close(matchId, actor);

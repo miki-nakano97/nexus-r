@@ -1,14 +1,17 @@
 // Registro de comandos y botones. Para añadir uno: créalo en su archivo y apúntalo aquí.
 
 import type { ButtonHandler, Command, Registry } from '../types.ts';
+import { admin, adminButtons } from './admin.ts';
 import { ayuda } from './ayuda.ts';
 import { desvincular, desvincularButtons } from './desvincular.ts';
+import { historial } from './historial.ts';
 import { partida, partidaButtons } from './partida.ts';
 import { perfil } from './perfil.ts';
+import { ranking } from './ranking.ts';
 import { vincular, vincularButtons } from './vincular.ts';
 
-export const COMMANDS: readonly Command[] = [partida, vincular, desvincular, perfil, ayuda];
-export const BUTTONS: readonly ButtonHandler[] = [partidaButtons, vincularButtons, desvincularButtons];
+export const COMMANDS: readonly Command[] = [partida, perfil, ranking, historial, vincular, desvincular, admin, ayuda];
+export const BUTTONS: readonly ButtonHandler[] = [partidaButtons, vincularButtons, desvincularButtons, adminButtons];
 
 export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: readonly ButtonHandler[] = BUTTONS): Registry {
   const registry: Registry = { commands: new Map(), buttons: new Map() };

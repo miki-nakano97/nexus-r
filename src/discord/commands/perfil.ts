@@ -1,5 +1,5 @@
-// /perfil: cuenta de Riot y clasificación de un jugador. Las estadísticas de la comunidad
-// se añadirán en este mismo mensaje cuando exista el registro de resultados.
+// /perfil: cuenta de Riot y clasificación de un jugador, y aparte sus estadísticas en las
+// partidas organizadas con el bot en este servidor.
 
 import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 import type { Command } from '../types.ts';
@@ -16,6 +16,7 @@ export const perfil: Command = {
     const target = interaction.options.getUser('usuario') ?? interaction.user;
     await interaction.deferReply();
     const account = await ctx.linking.getAccountWithFreshRanks(target.id);
-    await interaction.editReply(profileView({ displayName: target.displayName, avatarUrl: target.displayAvatarURL(), account, isSelf: target.id === interaction.user.id }));
+    const stats = interaction.guildId ? ctx.stats.player(interaction.guildId, target.id) : null;
+    await interaction.editReply(profileView({ displayName: target.displayName, avatarUrl: target.displayAvatarURL(), account, stats, isSelf: target.id === interaction.user.id }));
   },
 };

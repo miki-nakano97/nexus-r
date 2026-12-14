@@ -28,7 +28,11 @@ export type Match = {
   closedAt: string | null;
   teamsAt: string | null;
   startedAt: string | null;
+  finishedAt: string | null;
   cancelledAt: string | null;
+  /** Equipo ganador; solo cuenta para las estadísticas si la partida está `finished`. */
+  winner: TeamSide | null;
+  resultSource: ResultSource | null;
 };
 
 export type Participant = {
@@ -42,7 +46,16 @@ export type Participant = {
   ranks: RankEntry[];
 };
 
-export type MatchDetails = Match & { participants: Participant[]; creatorName: string };
+export type ResultSource = 'vote' | 'admin';
+
+/** Resultado propuesto y pendiente de confirmar. */
+export type Proposal = { id: number; winner: TeamSide; proposedBy: string; createdAt: string; confirmedBy: string[] };
+/** La última propuesta fue rechazada y la partida sigue en juego. */
+export type Rejection = { winner: TeamSide; rejectedBy: string | null };
+
+export type MatchDetails = Match & { participants: Participant[]; creatorName: string; proposal: Proposal | null; rejection: Rejection | null };
+
+export type TransitionSet = Partial<Record<'team_size' | 'team_strategy' | 'closed_at' | 'teams_at' | 'started_at' | 'finished_at' | 'cancelled_at' | 'winner' | 'result_source', string | number | null>>;
 
 const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
 const ranksSchema = z.array(z.object({ queue: z.string(), tier: z.string(), division: z.string(), lp: z.number(), wins: z.number(), losses: z.number() }));
@@ -72,7 +85,10 @@ const toMatch = (row: Row): Match => ({
   closedAt: text(row.closed_at),
   teamsAt: text(row.teams_at),
   startedAt: text(row.started_at),
+  finishedAt: text(row.finished_at),
   cancelledAt: text(row.cancelled_at),
+  winner: row.winner === null ? null : (row.winner as TeamSide),
+  resultSource: row.result_source === null ? null : (row.result_source as ResultSource),
 });
 
 const placeholders = (list: readonly unknown[]) => list.map(() => '?').join(', ');
@@ -133,7 +149,39 @@ export class MatchRepository {
         }),
       );
     const creator = this.db.prepare('SELECT display_name FROM players WHERE discord_id = ?').get(match.createdBy);
-    return { ...match, participants, creatorName: creator ? String(creator.display_name) : '' };
+    return { ...match, participants, creatorName: creator ? String(creator.display_name) : '', ...this.lastProposal(match) };
+  }
+
+  /** La propuesta de resultado que importa ahora: la pendiente, o la rechazada si la partida sigue en juego. */
+  private lastProposal(match: Match): { proposal: Proposal | null; rejection: Rejection | null } {
+    const row = this.db.prepare('SELECT * FROM result_proposals WHERE match_id = ? ORDER BY id DESC LIMIT 1').get(match.id);
+    if (!row) return { proposal: null, rejection: null };
+    const winner = row.winner as TeamSide;
+    if (row.status === 'pending') {
+      const confirmedBy = this.db
+        .prepare('SELECT discord_id FROM result_confirmations WHERE proposal_id = ? ORDER BY created_at, rowid')
+        .all(Number(row.id))
+        .map((c) => String(c.discord_id));
+      return { proposal: { id: Number(row.id), winner, proposedBy: String(row.proposed_by), createdAt: String(row.created_at), confirmedBy }, rejection: null };
+    }
+    if (row.status === 'rejected' && match.status === 'in_progress') return { proposal: null, rejection: { winner, rejectedBy: text(row.resolved_by) } };
+    return { proposal: null, rejection: null };
+  }
+
+  insertProposal(matchId: number, winner: TeamSide, proposedBy: string, now: Date): number {
+    const result = this.db.prepare("INSERT INTO result_proposals (match_id, winner, proposed_by, status, created_at) VALUES (?, ?, ?, 'pending', ?)").run(matchId, winner, proposedBy, now.toISOString());
+    return Number(result.lastInsertRowid);
+  }
+
+  /** Devuelve false si ese jugador ya había confirmado. */
+  addConfirmation(proposalId: number, discordId: string, now: Date): boolean {
+    return Number(this.db.prepare('INSERT OR IGNORE INTO result_confirmations (proposal_id, discord_id, created_at) VALUES (?, ?, ?)').run(proposalId, discordId, now.toISOString()).changes) === 1;
+  }
+
+  /** Cierra una propuesta pendiente. Devuelve false si ya estaba cerrada. */
+  resolveProposal(proposalId: number, status: 'accepted' | 'rejected' | 'superseded', by: string, now: Date): boolean {
+    const result = this.db.prepare("UPDATE result_proposals SET status = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND status = 'pending'").run(status, by, now.toISOString(), proposalId);
+    return Number(result.changes) === 1;
   }
 
   findByNumber(guildId: string, number: number): Match | null {
@@ -187,7 +235,7 @@ export class MatchRepository {
    * Cambia de estado solo si la partida sigue en uno de los estados esperados. Devuelve false
    * si otro clic se adelantó: así dos acciones simultáneas nunca se pisan.
    */
-  transition(matchId: number, from: readonly MatchStatus[], to: MatchStatus, set: Partial<Record<'team_size' | 'team_strategy' | 'closed_at' | 'teams_at' | 'started_at' | 'cancelled_at', string | number | null>> = {}): boolean {
+  transition(matchId: number, from: readonly MatchStatus[], to: MatchStatus, set: TransitionSet = {}): boolean {
     const columns = Object.keys(set) as (keyof typeof set)[];
     const assignments = ['status = ?', ...columns.map((c) => `${c} = ?`)].join(', ');
     const result = this.db

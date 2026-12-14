@@ -8,6 +8,9 @@ import { buildRegistry, commandList } from './discord/commands/index.ts';
 import { noLobbyMessenger, type LobbyMessenger } from './discord/lobby-messenger.ts';
 import type { AppContext, Registry } from './discord/types.ts';
 import { MatchService } from './domain/matches/match-service.ts';
+import { ResultService } from './domain/matches/result-service.ts';
+import { StatsService } from './domain/stats/stats-service.ts';
+import { PendingActions } from './discord/pending-actions.ts';
 import { LinkingService, type RiotGateway } from './domain/players/linking-service.ts';
 import type { Rng } from './domain/teams/strategy.ts';
 import type { Logger } from './logger.ts';
@@ -40,6 +43,9 @@ export function buildApp(config: Config, logger: Logger, overrides: AppOverrides
     logger,
     linking,
     matches,
+    results: new ResultService({ db }),
+    stats: new StatsService({ db }),
+    pending: new PendingActions(),
     lobby: overrides.lobby ?? noLobbyMessenger,
     ddragon: overrides.ddragon ?? new DataDragon(),
     commandList: commandList(registry),

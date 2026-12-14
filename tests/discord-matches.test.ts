@@ -4,28 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { handleInteraction } from '../src/discord/router.ts';
 import { lobbyView, matchTag } from '../src/discord/views/match-views.ts';
-import { fake, setup, type FakeOptions, type Sent } from './discord-helpers.ts';
+import { fake, field, lobby, mentions, partida, press, run, setup } from './discord-helpers.ts';
 
-type App = ReturnType<typeof setup>;
-
-const run = async (app: App, kind: 'command' | 'button', name: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => {
-  const i = fake(kind, name, options, who);
-  await handleInteraction(i.interaction, app.ctx, app.registry);
-  return i;
-};
-const partida = (app: App, sub: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => run(app, 'command', 'partida', { _sub: sub, ...options }, who);
-const press = (app: App, action: string, matchId: number, who: string | FakeOptions = {}) => run(app, 'button', `partida:${action}:${matchId}`, {}, who);
-
-/** Crea una partida (jugador 1) y apunta con el botón a los jugadores 2..n. Devuelve su id. */
-async function lobby(app: App, players: number, formato?: number) {
-  const created = await partida(app, 'crear', formato ? { formato } : {});
-  const matchId = Number(created.last().buttons[0]!.split(':')[2]);
-  for (let n = 2; n <= players; n++) await press(app, 'apuntarse', matchId, String(n));
-  return { matchId, created };
-}
-
-const field = (sent: Sent, name: RegExp) => sent.embeds[0]!.fields!.find((f) => name.test(f.name))!;
-const mentions = (text: string) => [...text.matchAll(/<@(\d+)>/g)].map((m) => m[1]!);
 
 test('/partida crear publica el mensaje con el creador apuntado y recuerda dónde está', async () => {
   const app = setup();
@@ -85,7 +65,7 @@ test('partida completa de 10: apuntarse, cerrar, sortear, volver a sortear y emp
 
   const started = await press(app, 'empezar', matchId);
   assert.match(started.last().embeds[0]!.description!, /En juego/);
-  assert.deepEqual(started.last().labels, ['Cancelar partida']);
+  assert.deepEqual(started.last().labels, ['🔵 Ganó el Azul', '🔴 Ganó el Rojo', 'Cancelar partida']);
   assert.equal(field(started.last(), /Equipo Azul/).value.split('\n').length, 5);
   assert.equal(app.ctx.matches.get(matchId)!.status, 'in_progress');
 });

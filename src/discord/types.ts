@@ -5,6 +5,9 @@ import type { ButtonInteraction, ChatInputCommandInteraction, RESTPostAPIChatInp
 import type { Config } from '../config/env.ts';
 import type { Db } from '../db/database.ts';
 import type { MatchService } from '../domain/matches/match-service.ts';
+import type { ResultService } from '../domain/matches/result-service.ts';
+import type { StatsService } from '../domain/stats/stats-service.ts';
+import type { PendingActions } from './pending-actions.ts';
 import type { LinkingService } from '../domain/players/linking-service.ts';
 import type { LobbyMessenger } from './lobby-messenger.ts';
 import type { Logger } from '../logger.ts';
@@ -17,6 +20,10 @@ export type AppContext = {
   logger: Logger;
   linking: LinkingService;
   matches: MatchService;
+  results: ResultService;
+  stats: StatsService;
+  /** Acciones de administración a la espera de confirmación. */
+  pending: PendingActions;
   /** Redibuja el mensaje público de una partida. Hasta que el bot se conecta, no hace nada. */
   lobby: LobbyMessenger;
   ddragon: DataDragon;
