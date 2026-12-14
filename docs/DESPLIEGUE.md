@@ -21,7 +21,7 @@ Mientras la clave esté caducada, las partidas, los resultados, el ranking y el 
 
 - **Invitación:** `/invitar`, el botón de `/ayuda` y NEXUS (*Ruleta LoL → Nexus-R en Discord*) dan el mismo enlace. Quien lo use necesita el permiso «Gestionar servidor» en su servidor.
 - **Portal de Discord** (<https://discord.com/developers/applications> → tu aplicación): en *Bot*, «Public Bot» debe estar activado (lo está). En *Installation* conviene que el enlace por defecto instale en servidores con los ámbitos `bot` y `applications.commands` y los permisos *View Channels*, *Send Messages* y *Embed Links*: es el que usa el botón «Añadir aplicación» del perfil del bot. Hoy ese enlace solo pide `applications.commands`: quien lo use tendrá los comandos, pero el bot no entrará en el servidor y no podrá actualizar los mensajes de las partidas.
-- **Comandos:** `npm run comandos` los publica para todos los servidores. `npm run comandos:servidor` los pone solo en el de pruebas.
+- **Comandos:** `npm run comandos` los publica para todos los servidores y, si algo ha cambiado, avisa a cada uno para que recargue la lista. `npm run comandos:servidor` los pone solo en el de pruebas.
 - **Encendido:** un bot público que se apaga con tu PC deja sin servicio a todos los servidores. Cuando haya servidores de otras personas, pásalo a un servidor alquilado (Opción B).
 - **Crecimiento:** Discord pide verificar la aplicación cuando un bot llega a muchos servidores (el límite habitual es 100; compruébalo en el portal, en *App Verification*).
 - **Datos de otras personas:** el bot guarda IDs de Discord, nombres visibles y cuentas de Riot vinculadas de gente de otros servidores. `/desvincular` separa la cuenta de Riot. Si el bot crece, publica una política de privacidad que lo explique.
@@ -140,6 +140,7 @@ Por defecto están en el mismo disco que el original. Para que sobrevivan a un d
 | El vigía dice «Ya hay otro bot en marcha» | Hay otra ventana con el bot abierto | Cierra la otra. Solo puede haber uno |
 | `/vincular` responde que la clave ha caducado | Clave de Riot de desarrollo, que dura 24 horas | Renueva `RIOT_API_KEY` en `.env` y reinicia. A la larga, pide la clave personal |
 | Los comandos no aparecen o salen los antiguos | No se han publicado tras un cambio | `npm run comandos` |
+| Están publicados pero alguien sigue sin ver los nuevos | Su Discord guarda la lista antigua del servidor | `npm run comandos:avisar` (avisa a todos los servidores); si aun así no salen, que reinicie Discord (Ctrl+R en el PC; cerrar del todo la app en el móvil) |
 | El mensaje de una partida no se actualiza | Se borró el mensaje, o el bot ya no ve ese canal | `/partida ver` lo publica de nuevo. Revisa los permisos del bot en el canal |
 | El bot no arranca: «Configuración incompleta» | Falta o sobra algo en `.env` | El mensaje dice qué variable. Compárala con `.env.example` |
 | El bot no arranca: «La migración … ha cambiado» | Se editó una migración ya aplicada | Recupera el archivo original de `migrations/`. Nunca se editan: se crea una nueva |

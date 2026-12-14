@@ -79,7 +79,8 @@ La guía completa (tu PC o un servidor, clave personal de Riot, copias, qué hac
 |---|---|
 | `npm start` | Arranca el bot. |
 | `npm run dev` | Arranca y reinicia al guardar un archivo. |
-| `npm run comandos` | Publica los comandos slash para todos los servidores. |
+| `npm run comandos` | Publica los comandos slash para todos los servidores. Si algo ha cambiado, avisa a cada servidor para que los Discord abiertos recarguen la lista sin reiniciarse. |
+| `npm run comandos:avisar` | Lo mismo, pero avisa a los servidores aunque nada haya cambiado. |
 | `npm run comandos:servidor` | Los publica solo en el servidor de pruebas (`DISCORD_GUILD_ID`), para probar un cambio antes. |
 | `npm run migrar` | Aplica las migraciones sin arrancar el bot. |
 | `npm test` | Pruebas (no necesitan Discord, Riot ni `.env`). |

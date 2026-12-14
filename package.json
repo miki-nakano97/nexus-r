@@ -12,6 +12,7 @@
     "dev": "node --env-file-if-exists=.env --watch src/index.ts",
     "comandos": "node --env-file-if-exists=.env src/discord/register-commands.ts",
     "comandos:servidor": "node --env-file-if-exists=.env src/discord/register-commands.ts --servidor",
+    "comandos:avisar": "node --env-file-if-exists=.env src/discord/register-commands.ts --avisar",
     "migrar": "node --env-file-if-exists=.env src/db/run-migrations.ts",
     "test": "node --test \"tests/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",

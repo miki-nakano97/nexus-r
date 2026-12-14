@@ -10,7 +10,8 @@ import { buildSummary, MAX_SERVERS, type LiveState } from '../src/api/summary.ts
 import { loadConfig } from '../src/config/env.ts';
 import { COMMANDS, commandPayload } from '../src/discord/commands/index.ts';
 import { INVITE_PERMISSIONS, inviteUrl } from '../src/discord/invite.ts';
-import { PublishError, publishCommands } from '../src/discord/publish-commands.ts';
+import { commandsChanged, PublishError, publishCommands } from '../src/discord/publish-commands.ts';
+import { listGuildIds, REFRESH_COMMAND, REFRESH_HOLD_MS, refreshGuild, refreshGuilds } from '../src/discord/refresh-guilds.ts';
 import { readOverview } from '../src/domain/stats/overview.ts';
 import { silentLogger } from '../src/logger.ts';
 import { lobby, partida, played, press, run, setup } from './discord-helpers.ts';
@@ -78,7 +79,7 @@ test('publicar para todos: comandos globales y el servidor de pruebas queda sin 
     { route: `/applications/${CLIENT}/commands`, count: COMMANDS.length },
     { route: `/applications/${CLIENT}/guilds/999999999999999999/commands`, count: 0 },
   ]);
-  assert.deepEqual(result, { mode: 'global', names: COMMANDS.map((c) => c.data.name), clearedGuild: true });
+  assert.deepEqual(result, { mode: 'global', names: COMMANDS.map((c) => c.data.name), clearedGuild: true, changed: true });
 
   const alone = fakeRest();
   assert.equal((await publishCommands(alone, { clientId: CLIENT, guildId: null }, 'global')).clearedGuild, false);
@@ -243,4 +244,108 @@ test('configuración: nombre Nexus-R y puerto de la API', () => {
   assert.equal(loadConfig({ ...base, LOCAL_API_PORT: '5000' }).localApiPort, 5000);
   assert.throws(() => loadConfig({ ...base, LOCAL_API_PORT: 'abc' }), /LOCAL_API_PORT/);
   assert.throws(() => loadConfig({ ...base, LOCAL_API_PORT: '70000' }), /LOCAL_API_PORT/);
+});
+
+// ── Aviso a los servidores para que recarguen la lista de comandos ──
+
+test('¿ha cambiado algo al publicar? Solo si cambia el id o la versión de algún comando', () => {
+  const a = { id: '1', version: '10' };
+  const b = { id: '2', version: '20' };
+  assert.equal(commandsChanged([a, b], [b, a]), false, 'el orden no importa');
+  assert.equal(commandsChanged([a, b], [a, { id: '2', version: '21' }]), true, 'una definición nueva');
+  assert.equal(commandsChanged([a], [a, b]), true, 'un comando nuevo');
+  assert.equal(commandsChanged([a, b], [a]), true, 'un comando retirado');
+  assert.equal(commandsChanged([], []), false);
+  // Si no se sabe lo que había o lo que hay, se da por cambiado: mejor avisar de más.
+  assert.equal(commandsChanged(null, [a]), true);
+  assert.equal(commandsChanged([a], undefined), true);
+  assert.equal(commandsChanged([{ id: '1' }], [a]), true);
+});
+
+test('publicar para todos dice si ha cambiado algo, comparando con lo que había', async () => {
+  const live = [{ id: '1', version: '10' }];
+  const rest = (after: unknown, before: unknown = live, failGet = false) => ({
+    get: async () => {
+      if (failGet) throw new Error('sin red');
+      return before;
+    },
+    put: async (route: string) => (route.includes('/guilds/') ? [] : after),
+  });
+  const ids = { clientId: CLIENT, guildId: null };
+  assert.equal((await publishCommands(rest(live), ids, 'global')).changed, false);
+  assert.equal((await publishCommands(rest([{ id: '1', version: '11' }]), ids, 'global')).changed, true);
+  assert.equal((await publishCommands(rest([...live, { id: '2', version: '20' }]), ids, 'global')).changed, true);
+  assert.equal((await publishCommands(rest(live, live, true), ids, 'global')).changed, true, 'sin poder leer lo anterior, se avisa');
+});
+
+/** Discord de mentira para el aviso: apunta cada llamada y guarda los comandos propios de cada servidor. */
+function fakeGuildRest(guildIds: string[], failGuilds: string[] = []) {
+  const calls: string[] = [];
+  const own = new Map<string, Map<string, string>>(guildIds.map((id) => [id, new Map()]));
+  let counter = 0;
+  const guildOf = (route: string) => route.match(/\/guilds\/(\d+)\//)![1]!;
+  return {
+    calls,
+    own,
+    get: async (route: string, options?: { query?: URLSearchParams }) => {
+      assert.equal(route, '/users/@me/guilds');
+      const after = options?.query?.get('after');
+      calls.push(`get ${after ?? 'inicio'}`);
+      const from = after ? guildIds.indexOf(after) + 1 : 0;
+      return guildIds.slice(from, from + Number(options?.query?.get('limit'))).map((id) => ({ id }));
+    },
+    post: async (route: string, options?: { body?: unknown }) => {
+      const guild = guildOf(route);
+      if (failGuilds.includes(guild)) throw Object.assign(new Error('Missing Access'), { status: 403 });
+      assert.deepEqual(options?.body, REFRESH_COMMAND);
+      const id = String(++counter);
+      own.get(guild)!.set(id, REFRESH_COMMAND.name);
+      calls.push(`post ${guild}`);
+      return { id };
+    },
+    delete: async (route: string) => {
+      const guild = guildOf(route);
+      assert.ok(own.get(guild)!.delete(route.split('/').at(-1)!), 'solo se borra lo que se creó');
+      calls.push(`delete ${guild}`);
+    },
+  };
+}
+const noWait = { sleep: async () => {} };
+
+test('avisar a un servidor: crea su comando temporal, espera y lo borra, sin tocar nada más', async () => {
+  const rest = fakeGuildRest(['100']);
+  rest.own.get('100')!.set('propio', 'de-pruebas');
+  const slept: number[] = [];
+  await refreshGuild(rest, CLIENT, '100', { sleep: async (ms) => void slept.push(ms) });
+  assert.deepEqual(rest.calls, ['post 100', 'delete 100']);
+  assert.deepEqual(slept, [REFRESH_HOLD_MS]);
+  assert.deepEqual([...rest.own.get('100')!.values()], ['de-pruebas'], 'los comandos propios del servidor siguen ahí');
+
+  // Aunque la espera falle, el comando temporal no se queda publicado.
+  const broken = fakeGuildRest(['100']);
+  await assert.rejects(refreshGuild(broken, CLIENT, '100', { sleep: async () => Promise.reject(new Error('interrumpido')) }), /interrumpido/);
+  assert.equal(broken.own.get('100')!.size, 0);
+});
+
+test('avisar a todos: cada servidor una vez, los que fallan se apuntan y no queda ningún comando de más', async () => {
+  const guilds = ['100', '200', '300', '400', '500', '600', '700'];
+  const rest = fakeGuildRest(guilds, ['300']);
+  const seen: string[] = [];
+  const result = await refreshGuilds(rest, CLIENT, { ...noWait, concurrency: 3, onGuild: (id, ok) => void seen.push(`${id}:${ok}`) });
+  assert.deepEqual(result, { total: 7, refreshed: 6, failed: ['300'] });
+  assert.deepEqual(seen.sort(), guilds.map((id) => `${id}:${id !== '300'}`));
+  for (const id of guilds.filter((g) => g !== '300')) assert.equal(rest.calls.filter((c) => c === `post ${id}`).length, 1, id);
+  assert.ok([...rest.own.values()].every((commands) => commands.size === 0));
+
+  assert.deepEqual(await refreshGuilds(fakeGuildRest([]), CLIENT, noWait), { total: 0, refreshed: 0, failed: [] });
+});
+
+test('la lista de servidores se pide de 200 en 200 hasta el final', async () => {
+  const many = Array.from({ length: 450 }, (_, i) => String(1000 + i));
+  const rest = fakeGuildRest(many);
+  assert.deepEqual(await listGuildIds(rest), many);
+  assert.deepEqual(rest.calls, ['get inicio', 'get 1199', 'get 1399']);
+  const exact = fakeGuildRest(many.slice(0, 200));
+  assert.equal((await listGuildIds(exact)).length, 200);
+  assert.deepEqual(exact.calls, ['get inicio', 'get 1199'], 'con una página justa hace falta otra para saber que no hay más');
 });

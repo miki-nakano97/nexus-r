@@ -5,26 +5,46 @@
 //    propios de ese servidor: de lo contrario saldrían allí dos veces.
 //  - 'guild': solo en el servidor de pruebas, al instante, sin tocar los globales. Sirve
 //    para probar un cambio antes de publicarlo para todos.
+//
+// En el modo global se mira si la publicación ha cambiado algo (`changed`): es lo que decide si
+// hay que avisar a los servidores para que recarguen la lista (refresh-guilds.ts).
 
 import { Routes, type REST } from 'discord.js';
 import { commandPayload } from './commands/index.ts';
 
 export type PublishMode = 'global' | 'guild';
-export type PublishResult = { mode: PublishMode; names: string[]; clearedGuild: boolean };
+export type PublishResult = { mode: PublishMode; names: string[]; clearedGuild: boolean; changed: boolean };
+
+type Published = { id?: string; version?: string };
+/** Cada comando publicado tiene un id y una versión que Discord cambia cuando cambia su definición. */
+const fingerprint = (commands: unknown): string | null =>
+  Array.isArray(commands) && commands.every((c: Published) => typeof c?.id === 'string' && typeof c?.version === 'string')
+    ? (commands as Required<Published>[]).map((c) => `${c.id}:${c.version}`).sort().join(',')
+    : null;
+
+/** ¿Ha cambiado algo entre lo que había publicado y lo que hay ahora? Ante la duda, sí. */
+export function commandsChanged(before: unknown, after: unknown): boolean {
+  const was = fingerprint(before);
+  const is = fingerprint(after);
+  return was === null || is === null || was !== is;
+}
 
 export class PublishError extends Error {
   override readonly name = 'PublishError';
 }
 
-export async function publishCommands(rest: Pick<REST, 'put'>, ids: { clientId: string; guildId: string | null }, mode: PublishMode, body = commandPayload()): Promise<PublishResult> {
+export async function publishCommands(rest: Pick<REST, 'put'> & Partial<Pick<REST, 'get'>>, ids: { clientId: string; guildId: string | null }, mode: PublishMode, body = commandPayload()): Promise<PublishResult> {
   const names = body.map((command) => command.name);
   if (mode === 'guild') {
     if (!ids.guildId) throw new PublishError('Para publicar solo en un servidor hace falta DISCORD_GUILD_ID en el archivo .env.');
     await rest.put(Routes.applicationGuildCommands(ids.clientId, ids.guildId), { body });
-    return { mode, names, clearedGuild: false };
+    return { mode, names, clearedGuild: false, changed: true };
   }
 
-  await rest.put(Routes.applicationCommands(ids.clientId), { body });
+  // Lo que había antes, para saber si esta publicación cambia algo. Si no se puede leer, se da por cambiado.
+  const before = await rest.get?.(Routes.applicationCommands(ids.clientId)).catch(() => null);
+  const after = await rest.put(Routes.applicationCommands(ids.clientId), { body });
+  const changed = commandsChanged(before, after);
   let clearedGuild = false;
   if (ids.guildId) {
     try {
@@ -36,5 +56,5 @@ export async function publishCommands(rest: Pick<REST, 'put'>, ids: { clientId: 
       if (status !== 403 && status !== 404) throw error;
     }
   }
-  return { mode, names, clearedGuild };
+  return { mode, names, clearedGuild, changed };
 }
