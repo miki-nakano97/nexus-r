@@ -84,6 +84,8 @@ await test('gate: the program passes with its key, and the key never reaches the
  assert.ok(!page.request.rawHeaders.join(' ').includes(key),'not in the raw headers either');
  const only=run(s.gate,req({url:'/api/entries',method:'POST',headers:withKey(key)}));
  assert.equal(only.next,true);assert.equal(only.request.headers.cookie,undefined);
+ assert.equal(only.request.rawHeaders.length,4,'raw headers keep their count: Node walks them by the original count');
+ assert.deepEqual(only.request.rawHeaders.slice(2),['cookie',''],'the lone cookie header is emptied, never spliced out');
  const bunker=run(s.gate,req({url:'/__nexus/bunker/v1/resumen',headers:withKey(key)}));
  assert.equal(bunker.response.body,'bunker');
  const manage=run(s.gate,req({url:'/__nexus/movil/estado',headers:{...withKey(key),'x-nexus':'1'}}));
@@ -129,7 +131,8 @@ await test('launcher: opens the program instead of the browser, can restart and 
  assert.match(l,/if \(\$Stop\) \{[\s\S]{0,260}Stop-OwnServer[\s\S]{0,80}Stop-Orphans[\s\S]{0,80}exit 0/);
  assert.match(l,/if \(-not \$Repair -and -not \$Restart -and \(Test-Nexus\)\)/);
  assert.match(l,/elseif \(\$Restart\) \{ Stop-OwnServer/);
- assert.match(l,/\$headers\['Cookie'\] = 'nexus_programa=' \+ \$key/);
+ assert.match(l,/System\.Net\.Cookie\('nexus_programa', \$key, '\/', '127\.0\.0\.1'\)/);assert.match(l,/-WebSession \$session/);
+ assert.ok(!/-Headers[^\n]*Cookie|\['Cookie'\]/.test(l),'PowerShell 5.1 drops a Cookie header given with -Headers');
  assert.ok(!/programa\.clave[^\n]*Write-Log|Write-Log[^\n]*\$key/.test(l),'the key is never logged');
  const config=readFileSync('vite.config.ts','utf8');
  assert.ok(config.indexOf('mobile()')<config.indexOf('backups()'),'the lock goes before the backups routes');

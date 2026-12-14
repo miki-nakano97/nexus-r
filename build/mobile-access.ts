@@ -183,8 +183,9 @@ function withoutCookie(request: IncomingMessage, name = COOKIE) {
   else delete request.headers.cookie;
   for (let i = request.rawHeaders.length - 2; i >= 0; i -= 2) {
     if (request.rawHeaders[i]?.toLowerCase() !== "cookie") continue;
-    if (kept.length) request.rawHeaders[i + 1] = kept.join("; ");
-    else request.rawHeaders.splice(i, 2);
+    // Nunca se acorta rawHeaders: Node recorre sus cabeceras con la cuenta original (headersDistinct) y un
+    // hueco rompe a vinext con «reading 'toLowerCase'». Sin cookies que conservar, la cabecera queda vacía.
+    request.rawHeaders[i + 1] = kept.join("; ");
   }
 }
 

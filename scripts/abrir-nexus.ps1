@@ -408,10 +408,11 @@ function Get-FailureKind([string]$text) {
 }
 # La primera página tras reinstalar puede dar «Invalid hook call» (dos copias de React en la caché de Vite).
 function Test-FirstPage {
-  $headers = @{}
+  # La clave va en una sesión: PowerShell 5.1 no envía una cabecera Cookie puesta con -Headers.
+  $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
   $key = Get-ProgramKey
-  if ($key) { $headers['Cookie'] = 'nexus_programa=' + $key }
-  try { [void](Invoke-WebRequest -UseBasicParsing -Uri ($url + '/') -Headers $headers -TimeoutSec 120); return 'ok' }
+  if ($key) { $session.Cookies.Add((New-Object System.Net.Cookie('nexus_programa', $key, '/', '127.0.0.1'))) }
+  try { [void](Invoke-WebRequest -UseBasicParsing -Uri ($url + '/') -WebSession $session -TimeoutSec 120); return 'ok' }
   catch {
     $status = 0
     try { $status = [int]$_.Exception.Response.StatusCode } catch { }
