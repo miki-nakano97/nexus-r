@@ -75,6 +75,9 @@ SQLite en un archivo (`data/bot.sqlite`), modo WAL, claves foráneas activas, ta
 2. El bot detecta la región (`account-v1 region/by-game/lol`), lee el icono actual (`summoner-v4`) y pide otro distinto de entre los básicos (0–28).
 3. El jugador se pone ese icono y pulsa **Ya lo he cambiado**.
 4. El bot vuelve a leer el icono. Si coincide, guarda el vínculo y la clasificación (`league-v4`) en una transacción.
+5. Si Riot todavía enseña el icono anterior, el bot espera y vuelve a mirar él solo (`confirmLinkWaiting`: 10 consultas en 90 segundos, cada vez más espaciadas) y el mensaje cambia a «Comprobando…» sin botones.
+
+Riot tarda en reflejar un cambio de icono: en la prueba real del 14/12/2026 tardó entre medio minuto y minuto y medio, y `revisionDate` no cambió al cambiar el icono, así que no sirve para detectarlo. La respuesta de `summoner-v4` no viene de caché (`no-store`): el retraso es del propio servicio.
 
 Por qué así: el inicio de sesión de Riot (RSO) solo se concede a productos con clave de producción. El reto del icono usa únicamente datos oficiales y solo lo puede superar quien controla la cuenta.
 

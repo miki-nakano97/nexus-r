@@ -21,8 +21,14 @@ type Sent = { method: string; embeds: { title?: string; description?: string; fi
 function setup(withRiot = true) {
   const riot = fakeRiot([{ ...MIKI }]);
   const config = loadConfig({ DISCORD_TOKEN: 't', DISCORD_CLIENT_ID: '123456789012345678', BOT_NAME: 'Bot de prueba' });
-  const app = buildApp(config, silentLogger, { db: testDb(), riot: withRiot ? riot.gateway : null, ddragon: new DataDragon(async () => ['17.1.1']) });
-  return { ...app, riot };
+  // Las esperas del bot no duran nada en las pruebas; `waits.onSleep` permite simular lo que pasa mientras espera.
+  const waits = { slept: [] as number[], onSleep: (_ms: number) => {} };
+  const sleep = async (ms: number) => {
+    waits.slept.push(ms);
+    waits.onSleep(ms);
+  };
+  const app = buildApp(config, silentLogger, { db: testDb(), riot: withRiot ? riot.gateway : null, ddragon: new DataDragon(async () => ['17.1.1']), sleep });
+  return { ...app, riot, waits };
 }
 
 /** Interacción simulada: guarda todo lo que el bot «envía» para poder comprobarlo. */
@@ -94,8 +100,41 @@ test('/ayuda lista todos los comandos y lleva el aviso legal de Riot', async () 
   assert.match(embed.footer!.text, /isn't endorsed by Riot Games/);
 });
 
+test('/vincular: si Riot tarda en ver el icono nuevo, el bot espera y vincula solo, sin más pulsaciones', async () => {
+  const { ctx, registry, riot, waits } = setup();
+  const start = fake('command', 'vincular', { riot_id: 'Miki#EUW' });
+  await handleInteraction(start.interaction, ctx, registry);
+  const iconId = Number(/profileicon\/(\d+)\.png/.exec(start.last().embeds[0]!.thumbnail!.url)![1]);
+
+  // El jugador ya ha cambiado el icono, pero Riot no lo enseña hasta la tercera espera.
+  waits.onSleep = () => {
+    if (waits.slept.length === 3) riot.accounts[0]!.iconId = iconId;
+  };
+  const press = fake('button', 'vincular:confirmar');
+  await handleInteraction(press.interaction, ctx, registry);
+
+  assert.deepEqual(press.sent.map((s) => s.method), ['deferUpdate', 'editReply', 'editReply']);
+  assert.match(press.sent[1]!.embeds[0]!.title!, /Comprobando Miki#EUW/);
+  assert.deepEqual(press.sent[1]!.buttons, [], 'mientras comprueba no hay nada que pulsar');
+  assert.match(press.last().embeds[0]!.title!, /Cuenta vinculada/);
+  assert.deepEqual(waits.slept, [3_000, 5_000, 7_000]);
+  assert.equal(ctx.linking.getAccount('1')?.puuid, 'puuid-miki');
+});
+
+test('/vincular: con el icono ya visible en Riot, vincula al instante sin mensaje de espera', async () => {
+  const { ctx, registry, riot, waits } = setup();
+  const start = fake('command', 'vincular', { riot_id: 'Miki#EUW' });
+  await handleInteraction(start.interaction, ctx, registry);
+  riot.accounts[0]!.iconId = Number(/profileicon\/(\d+)\.png/.exec(start.last().embeds[0]!.thumbnail!.url)![1]);
+  const press = fake('button', 'vincular:confirmar');
+  await handleInteraction(press.interaction, ctx, registry);
+  assert.deepEqual(press.sent.map((s) => s.method), ['deferUpdate', 'editReply']);
+  assert.match(press.last().embeds[0]!.title!, /Cuenta vinculada/);
+  assert.deepEqual(waits.slept, []);
+});
+
 test('/vincular de principio a fin: reto con icono, aviso si no cambia, vinculación al cambiarlo', async () => {
-  const { ctx, registry, riot } = setup();
+  const { ctx, registry, riot, waits } = setup();
 
   const start = fake('command', 'vincular', { riot_id: 'miki#euw' });
   await handleInteraction(start.interaction, ctx, registry);
@@ -108,11 +147,12 @@ test('/vincular de principio a fin: reto con icono, aviso si no cambia, vinculac
   assert.notEqual(iconId, 5);
   assert.match(challengeEmbed.thumbnail!.url, /17\.1\.1/);
 
-  // Pulsa sin haber cambiado el icono: sigue el reto, con aviso y los mismos botones.
+  // Pulsa sin haber cambiado el icono: el bot espera los 90 s y, al no verlo, devuelve el reto con aviso y botones.
   const early = fake('button', 'vincular:confirmar');
   await handleInteraction(early.interaction, ctx, registry);
-  assert.deepEqual(early.sent.map((s) => s.method), ['deferUpdate', 'editReply']);
-  assert.match(early.last().embeds[0]!.description!, /Todavía veo otro icono/);
+  assert.deepEqual(early.sent.map((s) => s.method), ['deferUpdate', 'editReply', 'editReply']);
+  assert.equal(waits.slept.reduce((a, b) => a + b, 0), 90_000);
+  assert.match(early.last().embeds[0]!.description!, /sigue enseñando otro icono/);
   assert.deepEqual(early.last().buttons, ['vincular:confirmar', 'vincular:cancelar']);
   assert.equal(ctx.linking.getAccount('1'), null);
 

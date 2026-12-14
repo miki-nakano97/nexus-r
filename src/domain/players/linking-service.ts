@@ -27,6 +27,13 @@ export const STARTER_ICONS: readonly number[] = Array.from({ length: 29 }, (_, i
 export const CHALLENGE_MINUTES = 10;
 export const RANKS_MAX_AGE_MS = 30 * 60 * 1_000;
 
+/**
+ * Riot tarda en reflejar un cambio de icono (medido el 14/12/2026: entre medio minuto y
+ * minuto y medio). En vez de hacer que el jugador pulse una y otra vez, el bot vuelve a
+ * mirar él solo con estas esperas: 10 consultas en 90 segundos como mucho.
+ */
+export const CONFIRM_WAIT_SCHEDULE_MS: readonly number[] = [3_000, 5_000, 7_000, 10_000, 10_000, 10_000, 15_000, 15_000, 15_000];
+
 type RiotFailure = { ok: false; error: 'riot_error'; kind: RiotErrorKind };
 
 export type StartLinkResult =
@@ -44,7 +51,9 @@ export type ConfirmLinkResult =
   | { ok: false; error: 'icon_mismatch'; challenge: LinkChallenge; currentIconId: number }
   | RiotFailure;
 
-export type UnlinkResult = { ok: true; account: RiotAccount } | { ok: false; error: 'not_linked' };
+export type WaitingConfirmResult = ConfirmLinkResult | { ok: false; error: 'already_checking' };
+
+export type UnlinkResult ={ ok: true; account: RiotAccount } | { ok: false; error: 'not_linked' };
 
 export type LinkingOptions = {
   db: Db;
@@ -52,6 +61,7 @@ export type LinkingOptions = {
   defaultPlatform: Platform;
   now?: () => Date;
   random?: () => number;
+  sleep?: (ms: number) => Promise<void>;
 };
 
 export class LinkingService {
@@ -61,6 +71,9 @@ export class LinkingService {
   private readonly defaultPlatform: Platform;
   private readonly now: () => Date;
   private readonly random: () => number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  /** Jugadores con una comprobación en curso (solo en memoria: si el bot se reinicia, vuelven a pulsar). */
+  private readonly checking = new Set<string>();
 
   constructor(options: LinkingOptions) {
     this.db = options.db;
@@ -69,6 +82,7 @@ export class LinkingService {
     this.defaultPlatform = options.defaultPlatform;
     this.now = options.now ?? (() => new Date());
     this.random = options.random ?? Math.random;
+    this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   get enabled(): boolean {
@@ -170,6 +184,28 @@ export class LinkingService {
       // Otro usuario verificó la misma cuenta de Riot justo antes: el índice único lo impide.
       if (isUniqueViolation(error)) return { ok: false, error: 'account_taken' };
       throw error;
+    }
+  }
+
+  /**
+   * Como `confirmLink`, pero si Riot aún enseña el icono anterior espera y vuelve a mirar
+   * (ver CONFIRM_WAIT_SCHEDULE_MS). `onWaiting` se llama una vez, al empezar a esperar, para
+   * que la interfaz pueda decir «comprobando». Una sola comprobación por jugador a la vez.
+   */
+  async confirmLinkWaiting(discordId: string, onWaiting?: (challenge: LinkChallenge) => Promise<void> | void, schedule: readonly number[] = CONFIRM_WAIT_SCHEDULE_MS): Promise<WaitingConfirmResult> {
+    if (this.checking.has(discordId)) return { ok: false, error: 'already_checking' };
+    this.checking.add(discordId);
+    try {
+      let result = await this.confirmLink(discordId);
+      if (!result.ok && result.error === 'icon_mismatch') await onWaiting?.(result.challenge);
+      for (const ms of schedule) {
+        if (result.ok || result.error !== 'icon_mismatch') break;
+        await this.sleep(ms);
+        result = await this.confirmLink(discordId);
+      }
+      return result;
+    } finally {
+      this.checking.delete(discordId);
     }
   }
 

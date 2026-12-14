@@ -54,6 +54,89 @@ test('sin cambiar el icono no se vincula, y se puede reintentar', async () => {
   assert.ok((await service.confirmLink('1')).ok);
 });
 
+/** Servicio con esperas instantáneas; `onSleep` simula lo que ocurre mientras el bot espera. */
+function waitingSetup(onSleep: (count: number, s: ReturnType<typeof setup>) => void = () => {}) {
+  const base = setup();
+  const slept: number[] = [];
+  const service = new LinkingService({
+    db: base.db,
+    riot: base.riot.gateway,
+    defaultPlatform: 'euw1',
+    random: () => 0,
+    sleep: async (ms) => {
+      slept.push(ms);
+      onSleep(slept.length, base);
+    },
+  });
+  return { ...base, service, slept };
+}
+
+const summonerCalls = (calls: string[]) => calls.filter((c) => c.startsWith('summoner')).length;
+
+test('esperar al icono: vincula en cuanto Riot lo refleja y deja de consultar', async () => {
+  let required = -1;
+  const s = waitingSetup((count, base) => {
+    if (count === 2) base.account('puuid-miki').iconId = required;
+  });
+  const started = await start(s.service);
+  assert.ok(started.ok);
+  required = started.challenge.requiredIconId;
+  const before = summonerCalls(s.riot.calls);
+
+  const waitingFor: string[] = [];
+  const result = await s.service.confirmLinkWaiting('1', (challenge) => void waitingFor.push(challenge.gameName));
+  assert.ok(result.ok);
+  assert.deepEqual(s.slept, [3_000, 5_000]);
+  assert.equal(summonerCalls(s.riot.calls) - before, 3, 'una consulta inicial y una tras cada espera');
+  assert.deepEqual(waitingFor, ['Miki'], 'avisa una sola vez de que está esperando');
+});
+
+test('esperar al icono: si nunca cambia, se rinde a los 90 s con 10 consultas y el reto sigue vivo', async () => {
+  const s = waitingSetup();
+  assert.ok((await start(s.service)).ok);
+  const before = summonerCalls(s.riot.calls);
+  const result = await s.service.confirmLinkWaiting('1');
+  assert.ok(!result.ok && result.error === 'icon_mismatch');
+  assert.equal(s.slept.reduce((a, b) => a + b, 0), 90_000);
+  assert.equal(summonerCalls(s.riot.calls) - before, 10);
+  assert.equal(s.service.getAccount('1'), null);
+  const again = await s.service.confirmLink('1');
+  assert.ok(!again.ok && again.error === 'icon_mismatch', 'puede volver a intentarlo');
+});
+
+test('esperar al icono: una sola comprobación por jugador a la vez', async () => {
+  let second: Awaited<ReturnType<LinkingService['confirmLinkWaiting']>> | null = null;
+  let pending: Promise<void> | null = null;
+  const s = waitingSetup((count) => {
+    if (count === 1) pending = s.service.confirmLinkWaiting('1').then((r) => void (second = r));
+  });
+  assert.ok((await start(s.service)).ok);
+  await s.service.confirmLinkWaiting('1');
+  await pending;
+  assert.deepEqual(second, { ok: false, error: 'already_checking' });
+  // Al terminar, se puede volver a comprobar.
+  const later = await s.service.confirmLinkWaiting('1', undefined, []);
+  assert.ok(!later.ok && later.error === 'icon_mismatch');
+});
+
+test('esperar al icono: cancelar o un fallo de Riot a mitad corta la espera', async () => {
+  const cancelled = waitingSetup((count, base) => {
+    if (count === 1) new LinkingService({ db: base.db, riot: base.riot.gateway, defaultPlatform: 'euw1' }).cancelLink('1');
+  });
+  assert.ok((await start(cancelled.service)).ok);
+  const a = await cancelled.service.confirmLinkWaiting('1');
+  assert.ok(!a.ok && a.error === 'no_challenge');
+  assert.deepEqual(cancelled.slept, [3_000]);
+
+  const failing = waitingSetup((count, base) => {
+    if (count === 2) base.riot.state.failWith = new RiotApiError('unauthorized', 'clave caducada', 403);
+  });
+  assert.ok((await start(failing.service)).ok);
+  const b = await failing.service.confirmLinkWaiting('1');
+  assert.ok(!b.ok && b.error === 'riot_error' && b.kind === 'unauthorized');
+  assert.deepEqual(failing.slept, [3_000, 5_000]);
+});
+
 test('Riot ID mal escrito o inexistente', async () => {
   const { service, riot } = setup();
   const bad = await start(service, '1', 'sin almohadilla');

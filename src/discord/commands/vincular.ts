@@ -4,7 +4,7 @@ import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'disco
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from '../../riot/routing.ts';
 import { displayNameOf } from '../interaction-utils.ts';
 import type { ButtonHandler, Command } from '../types.ts';
-import { cancelledView, challengeView, confirmErrorView, ICON_MISMATCH_NOTE, LINK_SCOPE, linkedView, startErrorView } from '../views/link-views.ts';
+import { alreadyCheckingView, cancelledView, challengeView, checkingView, confirmErrorView, ICON_MISMATCH_NOTE, LINK_SCOPE, linkedView, startErrorView } from '../views/link-views.ts';
 
 export const vincular: Command = {
   data: new SlashCommandBuilder()
@@ -47,13 +47,20 @@ export const vincularButtons: ButtonHandler = {
       await interaction.editReply(cancelledView());
       return;
     }
-    const result = await ctx.linking.confirmLink(interaction.user.id);
+    // Riot tarda en reflejar el cambio de icono: el bot espera y vuelve a mirar él solo.
+    // El token de la interacción vale 15 minutos, de sobra para los 90 segundos de espera.
+    const iconUrl = (challenge: { requiredIconId: number }) => ctx.ddragon.profileIconUrl(challenge.requiredIconId);
+    const result = await ctx.linking.confirmLinkWaiting(interaction.user.id, async (challenge) => {
+      await interaction.editReply(checkingView(challenge, await iconUrl(challenge)));
+    });
     if (result.ok) {
       ctx.logger.info('Cuenta vinculada', { discordId: interaction.user.id, platform: result.account.platform });
       await interaction.editReply(linkedView(result.account));
     } else if (result.error === 'icon_mismatch') {
       // El reto sigue vivo: se vuelve a enseñar con el aviso y los mismos botones.
-      await interaction.editReply(challengeView(result.challenge, await ctx.ddragon.profileIconUrl(result.challenge.requiredIconId), ICON_MISMATCH_NOTE));
+      await interaction.editReply(challengeView(result.challenge, await iconUrl(result.challenge), ICON_MISMATCH_NOTE));
+    } else if (result.error === 'already_checking') {
+      await interaction.followUp({ ...alreadyCheckingView(), flags: MessageFlags.Ephemeral });
     } else if (result.error === 'riot_error') {
       await interaction.followUp({ ...confirmErrorView(result), flags: MessageFlags.Ephemeral });
     } else {

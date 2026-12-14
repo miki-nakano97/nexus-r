@@ -13,14 +13,14 @@ import { DataDragon } from './riot/ddragon.ts';
 
 export type App = { ctx: AppContext; registry: Registry; db: Db; migrationsApplied: string[] };
 
-export type AppOverrides = { db?: Db; riot?: RiotGateway | null; ddragon?: DataDragon };
+export type AppOverrides = { db?: Db; riot?: RiotGateway | null; ddragon?: DataDragon; sleep?: (ms: number) => Promise<void> };
 
 export function buildApp(config: Config, logger: Logger, overrides: AppOverrides = {}): App {
   const db = overrides.db ?? openDatabase(config.databasePath);
   const { applied } = migrate(db);
 
   const riot = overrides.riot !== undefined ? overrides.riot : config.riot.apiKey ? new RiotClient({ apiKey: config.riot.apiKey }) : null;
-  const linking = new LinkingService({ db, riot, defaultPlatform: config.riot.defaultPlatform });
+  const linking = new LinkingService({ db, riot, defaultPlatform: config.riot.defaultPlatform, sleep: overrides.sleep });
 
   const registry = buildRegistry();
   const ctx: AppContext = { config, db, logger, linking, ddragon: overrides.ddragon ?? new DataDragon(), commandList: commandList(registry) };

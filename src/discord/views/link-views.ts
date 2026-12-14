@@ -26,7 +26,7 @@ export function challengeView(challenge: LinkChallenge, iconUrl: string, note?: 
         note ? `⚠️ ${note}\n` : 'Para comprobar que la cuenta es tuya:\n',
         '**1.** Abre League of Legends y pulsa en tu icono de perfil.',
         '**2.** Ponte el icono que ves a la derecha (es de los básicos, lo tienes seguro).',
-        '**3.** Vuelve aquí y pulsa **Ya lo he cambiado**.',
+        '**3.** Vuelve aquí y pulsa **Ya lo he cambiado**. Riot tarda hasta un minuto en enterarse: yo me quedo mirando hasta que lo vea, no hace falta pulsar más veces.',
         '',
         `El reto caduca ${relativeTime(challenge.expiresAt)}. Después puedes volver a ponerte tu icono de siempre.`,
       ].join('\n'),
@@ -86,7 +86,20 @@ export function confirmErrorView(result: Exclude<ConfirmLinkResult, { ok: true }
   }
 }
 
-export const ICON_MISMATCH_NOTE = 'Todavía veo otro icono en tu perfil. Riot puede tardar un minuto en actualizarlo: comprueba que has guardado el icono y vuelve a pulsar.';
+export const ICON_MISMATCH_NOTE = 'He esperado minuto y medio y Riot sigue enseñando otro icono en tu perfil. Comprueba en el cliente de LoL que el icono de la derecha ha quedado puesto y vuelve a pulsar.';
+
+/** Mientras el bot espera a que Riot refleje el cambio. Sin botones: no hay nada que pulsar. */
+export function checkingView(challenge: LinkChallenge, iconUrl: string): View {
+  return view(
+    new EmbedBuilder()
+      .setColor(COLORS.neutral)
+      .setTitle(`⏳ Comprobando ${riotIdOf(challenge)}…`)
+      .setDescription('Riot todavía enseña tu icono anterior. Suele tardar entre medio minuto y un minuto en actualizarlo.\n\nSigo mirando yo: **no hace falta que pulses nada**. Este mensaje cambiará solo en cuanto lo vea.')
+      .setThumbnail(iconUrl),
+  );
+}
+
+export const alreadyCheckingView = (): View => view(infoEmbed('Ya lo estoy comprobando', 'Sigo esperando a que Riot actualice tu icono. El mensaje del reto cambiará solo.'));
 
 export const cancelledView = (): View => view(infoEmbed('Vinculación cancelada', 'No se ha vinculado ninguna cuenta.'));
 
