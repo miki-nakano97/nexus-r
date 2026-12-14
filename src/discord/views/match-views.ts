@@ -182,13 +182,18 @@ export const unchangedView = (): View => view(infoEmbed('Sin cambios', 'La parti
 /** Enlace al mensaje de la partida, si se conoce. */
 const jumpLink = (match: MatchDetails) => (match.channelId && match.messageId ? ` · [ir al mensaje](https://discord.com/channels/${match.guildId}/${match.channelId}/${match.messageId})` : '');
 
+export const LIST_LIMIT = 15;
+
 export function matchListView(matches: MatchDetails[]): View {
   if (!matches.length) return view(infoEmbed('No hay partidas en marcha', 'Crea una con `/partida crear`.'));
-  const lines = matches.map((m) => {
+  // Un embed admite 4096 caracteres y cada línea lleva un enlace largo: se enseñan las primeras.
+  const lines = matches.slice(0, LIST_LIMIT).map((m) => {
     const players = m.status === 'open' ? `${m.participants.length}/${m.teamSize * 2} jugadores` : `${m.participants.length} jugadores`;
     return `**${matchTag(m.number)}** · ${formatLabel(m.teamSize)} · ${STATUS_SHORT[m.status]} · ${players}${jumpLink(m)}`;
   });
-  return view(new EmbedBuilder().setColor(COLORS.brand).setTitle('Partidas en marcha').setDescription(lines.join('\n')));
+  const embed = new EmbedBuilder().setColor(COLORS.brand).setTitle('Partidas en marcha').setDescription(lines.join('\n'));
+  if (matches.length > LIST_LIMIT) embed.setFooter({ text: `Se muestran ${LIST_LIMIT} de ${matches.length}. Para ver otra: /partida ver numero` });
+  return view(embed);
 }
 
 /** Lo que queda en un mensaje antiguo cuando la partida se vuelve a mostrar más abajo con /partida ver. */

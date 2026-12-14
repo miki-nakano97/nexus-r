@@ -2,7 +2,7 @@
 
 Bot de Discord para organizar partidas de League of Legends dentro de una comunidad: vincula cuentas de Riot, monta partidas y equipos y lleva el historial de victorias y derrotas de las partidas organizadas con el bot.
 
-**Estado: Fase 4 terminada** (vinculación de cuentas, partidas con equipos, resultados, estadísticas y ranking). Queda la Fase 5: pruebas de estabilidad y guía para tenerlo encendido siempre. El diseño completo está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+**Estado: las cinco fases están terminadas** (vinculación de cuentas, partidas con equipos, resultados, estadísticas, ranking y estabilidad). Para dejarlo encendido de continuo: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). El diseño completo está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Qué hace hoy
 
@@ -60,6 +60,14 @@ npm start
 
 `npm run comandos` solo hay que repetirlo cuando cambie la definición de algún comando. La base de datos se crea sola en `data/bot.sqlite` y sus migraciones se aplican en cada arranque.
 
+`npm start` sirve para probar. Para dejarlo encendido y que se reinicie solo si se cae, usa el vigía:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\mantener-encendido.ps1
+```
+
+La guía completa (tu PC o un servidor, clave personal de Riot, copias, qué hacer si algo falla) está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
+
 ## Comandos de desarrollo
 
 | Comando | Para qué |
@@ -73,7 +81,9 @@ npm start
 
 ## Datos y copias
 
-Todo lo que el bot recuerda está en un único archivo: `data/bot.sqlite` (más sus auxiliares `-wal` y `-shm` mientras está abierto). Para hacer una copia, para el bot y copia la carpeta `data/`.
+Todo lo que el bot recuerda está en un único archivo: `data/bot.sqlite` (más sus auxiliares `-wal` y `-shm` mientras está abierto).
+
+El bot hace una copia de seguridad cada día y antes de cada cambio de esquema, en `data/copias/` (se conservan las 14 últimas; `BACKUP_DIR` y `BACKUP_KEEP` en `.env` lo cambian). Cómo restaurar una: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md#copias-de-seguridad).
 
 `.env` y `data/` no se suben a git.
 

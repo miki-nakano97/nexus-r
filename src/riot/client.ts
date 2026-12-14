@@ -53,6 +53,8 @@ export type RiotClientOptions = {
   timeoutMs?: number;
   /** Espera máxima que se acepta de un Retry-After antes de rendirse. */
   maxRetryAfterMs?: number;
+  /** Aviso de cada fallo que no sea un simple «no existe»: clave caducada, límites, Riot caído. */
+  onFailure?: (error: RiotApiError, endpoint: string) => void;
 };
 
 const MAX_ATTEMPTS = 3;
@@ -64,6 +66,7 @@ export class RiotClient {
   private readonly windows: readonly RateWindow[] | undefined;
   private readonly timeoutMs: number;
   private readonly maxRetryAfterMs: number;
+  private readonly onFailure: RiotClientOptions['onFailure'];
   private readonly limiters = new Map<string, RateLimiter>();
 
   constructor(options: RiotClientOptions) {
@@ -73,6 +76,7 @@ export class RiotClient {
     this.windows = options.windows;
     this.timeoutMs = options.timeoutMs ?? 8_000;
     this.maxRetryAfterMs = options.maxRetryAfterMs ?? 10_000;
+    this.onFailure = options.onFailure;
   }
 
   /** Riot ID → cuenta (PUUID). Lanza `not_found` si ese Riot ID no existe. */
@@ -114,9 +118,19 @@ export class RiotClient {
   }
 
   private async request<T>(host: string, path: string, schema: z.ZodType<T>): Promise<T> {
+    // Solo el nombre del servicio: nunca se apunta la ruta completa, que lleva Riot ID o PUUID.
+    const endpoint = path.split('/').slice(1, 4).join('/');
+    try {
+      return await this.send(host, path, endpoint, schema);
+    } catch (error) {
+      if (isRiotError(error) && error.kind !== 'not_found') this.onFailure?.(error, endpoint);
+      throw error;
+    }
+  }
+
+  private async send<T>(host: string, path: string, endpoint: string, schema: z.ZodType<T>): Promise<T> {
     const limiter = this.limiterFor(host);
     const url = `https://${host}.api.riotgames.com${path}`;
-    const endpoint = path.split('/').slice(1, 4).join('/');
 
     for (let attempt = 1; ; attempt++) {
       await limiter.acquire();

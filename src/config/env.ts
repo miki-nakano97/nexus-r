@@ -19,6 +19,8 @@ const schema = databaseSchema.extend({
   RIOT_DEFAULT_PLATFORM: z.enum(PLATFORMS).default('euw1'),
   BOT_NAME: z.string().min(1).max(60).default('Bot LoL'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  BACKUP_DIR: z.string().min(1).optional(),
+  BACKUP_KEEP: z.coerce.number({ error: 'debe ser un número' }).int().min(1, 'como mínimo 1').max(365).default(14),
 });
 
 export type Config = {
@@ -27,6 +29,8 @@ export type Config = {
   botName: string;
   databasePath: string;
   logLevel: (typeof LOG_LEVELS)[number];
+  /** `dir` null = carpeta `copias` junto a la base de datos. */
+  backup: { dir: string | null; keep: number };
 };
 
 export class ConfigError extends Error {
@@ -60,6 +64,7 @@ export function loadConfig(env: Env = process.env): Config {
     botName: v.BOT_NAME,
     databasePath: v.DATABASE_PATH,
     logLevel: v.LOG_LEVEL,
+    backup: { dir: v.BACKUP_DIR ?? null, keep: v.BACKUP_KEEP },
   };
 }
 

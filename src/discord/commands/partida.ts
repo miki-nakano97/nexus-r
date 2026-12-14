@@ -7,6 +7,7 @@
 import { InteractionContextType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder, type ButtonInteraction, type ChatInputCommandInteraction, type SlashCommandIntegerOption } from 'discord.js';
 import { ACTIVE, type MatchDetails } from '../../domain/matches/match-repository.ts';
 import { DEFAULT_TEAM_SIZE, TEAM_SIZES, type Actor, type MatchResult } from '../../domain/matches/match-service.ts';
+import { describeError } from '../../logger.ts';
 import { displayNameOf } from '../interaction-utils.ts';
 import type { AppContext, ButtonHandler, Command } from '../types.ts';
 import { cancelConfirmView, closeConfirmView, doneView, formatLabel, lobbyView, MATCH_SCOPE, matchErrorView, matchListView, matchTag, noMatchView, unchangedView } from '../views/match-views.ts';
@@ -90,7 +91,7 @@ function pick(interaction: ChatInputCommandInteraction, ctx: AppContext, guildId
   const list = candidates();
   if (list.length === 1) return ctx.matches.get(list[0]!.id)!;
   if (!list.length) return { problem: noMatchView('No hay ninguna partida', none) };
-  return { problem: noMatchView('Hay varias partidas', `Indica cuál con la opción \`numero\`: ${list.map((m) => matchTag(m.number)).join(', ')}.`) };
+  return { problem: noMatchView('Hay varias partidas', `Indica cuál con la opción \`numero\`: ${list.slice(0, 20).map((m) => matchTag(m.number)).join(', ')}${list.length > 20 ? '…' : ''}.`) };
 }
 
 async function joinByCommand(interaction: ChatInputCommandInteraction, ctx: AppContext, guildId: string): Promise<void> {
@@ -210,7 +211,15 @@ async function onLobby(interaction: ButtonInteraction, ctx: AppContext, result: 
     await interaction.reply({ ...matchErrorView(result as Exclude<MatchResult, { ok: true }>), ...ephemeral });
     return;
   }
-  await interaction.update(lobbyView(result.match));
+  try {
+    await interaction.update(lobbyView(result.match));
+  } catch (error) {
+    // El cambio ya está guardado. Si Discord no aceptó la respuesta (interacción caducada, corte de
+    // red), el mensaje de la partida se redibuja por la otra vía para que no enseñe un estado viejo.
+    ctx.logger.warn('No se pudo responder al botón de la partida; se actualiza su mensaje aparte', { ...describeError(error), stack: undefined });
+    await ctx.lobby.refresh(result.match);
+    return;
+  }
   if (!result.ok) await interaction.followUp({ ...matchErrorView(result), ...ephemeral });
   else if (result.match.messageId && interaction.message.id !== result.match.messageId) await ctx.lobby.refresh(result.match);
 }

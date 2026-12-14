@@ -110,17 +110,19 @@ export function fake(kind: 'command' | 'button', name: string, options: Record<s
 // ── Atajos para recorrer el bot como lo haría un usuario ──
 
 export type App = ReturnType<typeof setup>;
+/** Lo mínimo para recorrer el bot: sirve también una aplicación montada sobre un archivo real. */
+export type Bot = Pick<App, 'ctx' | 'registry'>;
 
-export const run = async (app: App, kind: 'command' | 'button', name: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => {
+export const run = async (app: Bot, kind: 'command' | 'button', name: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => {
   const i = fake(kind, name, options, who);
   await handleInteraction(i.interaction, app.ctx, app.registry);
   return i;
 };
-export const partida = (app: App, sub: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => run(app, 'command', 'partida', { _sub: sub, ...options }, who);
-export const press = (app: App, action: string, matchId: number, who: string | FakeOptions = {}) => run(app, 'button', `partida:${action}:${matchId}`, {}, who);
+export const partida = (app: Bot, sub: string, options: Record<string, unknown> = {}, who: string | FakeOptions = {}) => run(app, 'command', 'partida', { _sub: sub, ...options }, who);
+export const press = (app: Bot, action: string, matchId: number, who: string | FakeOptions = {}) => run(app, 'button', `partida:${action}:${matchId}`, {}, who);
 
 /** Crea una partida (jugador 1) y apunta con el botón a los jugadores 2..n. Devuelve su id. */
-export async function lobby(app: App, players: number, formato?: number) {
+export async function lobby(app: Bot, players: number, formato?: number) {
   const created = await partida(app, 'crear', formato ? { formato } : {});
   const matchId = Number(created.last().buttons[0]!.split(':')[2]);
   for (let n = 2; n <= players; n++) await press(app, 'apuntarse', matchId, String(n));
@@ -134,7 +136,7 @@ export const mentions = (text: string) => [...text.matchAll(/<@(\d+)>/g)].map((m
  * Partida en juego con los jugadores 1..n (la crea el 1). Devuelve quién ha caído en cada
  * equipo, leído del propio mensaje de la partida.
  */
-export async function playing(app: App, players: number, formato = players / 2) {
+export async function playing(app: Bot, players: number, formato = players / 2) {
   const { matchId } = await lobby(app, players, formato);
   await press(app, 'cerrar', matchId);
   await press(app, 'sortear', matchId);
@@ -146,7 +148,7 @@ export async function playing(app: App, players: number, formato = players / 2) 
 }
 
 /** Partida terminada por los jugadores: lo indica uno del azul y lo confirma uno del rojo. */
-export async function played(app: App, players: number, winner: 'blue' | 'red') {
+export async function played(app: Bot, players: number, winner: 'blue' | 'red') {
   const match = await playing(app, players);
   await run(app, 'button', `partida:gana:${match.matchId}:${winner}`, {}, match.blue[0]!);
   const done = await press(app, 'confirmar', match.matchId, match.red[0]!);

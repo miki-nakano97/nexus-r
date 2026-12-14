@@ -34,6 +34,13 @@ export function readMigrations(dir: string = MIGRATIONS_DIR): Migration[] {
   return list;
 }
 
+/** Cuántas migraciones ya tiene aplicadas la base de datos y cuáles le faltan. Solo mira: no cambia nada. */
+export function migrationStatus(db: Db, migrations: Migration[] = readMigrations()): { applied: number; pending: string[] } {
+  const table = db.prepare("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").get();
+  const done = new Set(table ? db.prepare('SELECT version FROM schema_migrations').all().map((row) => Number(row.version)) : []);
+  return { applied: done.size, pending: migrations.filter((m) => !done.has(m.version)).map((m) => `${String(m.version).padStart(4, '0')}_${m.name}`) };
+}
+
 export function migrate(db: Db, migrations: Migration[] = readMigrations()): { applied: string[] } {
   db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version INTEGER PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL

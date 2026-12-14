@@ -22,6 +22,8 @@ src/
   db/
     database.ts        conexión SQLite (node:sqlite), transaction()
     migrate.ts         aplica y verifica migraciones
+    backup.ts          copias de seguridad (VACUUM INTO): diaria y antes de migrar
+    instance-lock.ts   un solo bot por base de datos
   audit/audit-log.ts   historial de modificaciones
   riot/
     routing.ts         plataformas, regiones y lectura del Riot ID
@@ -43,6 +45,9 @@ src/
     commands/          un archivo por comando + index.ts (registro)
     views/             datos → embeds y botones (funciones puras)
     register-commands.ts
+scripts/
+  mantener-encendido.ps1   arranca el bot y lo reinicia si se cae (Windows)
+  arranque-automatico.ps1  lo pone en el inicio de sesión de Windows
 tests/                 node:test; base de datos en memoria, Riot y Discord simulados
 ```
 
@@ -120,6 +125,19 @@ in_progress ──un jugador indica el ganador──▶ awaiting_result ──co
 - **Ranking:** por victorias (por defecto), por porcentaje (mínimo 3 partidas) o por partidas jugadas. Es un recuento de victorias de las partidas del bot, no una puntuación de habilidad: no usa datos de Riot ni calcula elo.
 - **Separación:** `/perfil` enseña dos bloques que no se mezclan, «League of Legends» (lo que dice Riot) y «Comunidad» (lo del bot).
 
+## Estabilidad
+
+- **Estado en la base de datos, no en memoria.** Tras un reinicio los botones de los mensajes antiguos siguen valiendo. Lo único que vive en memoria son las confirmaciones de `/admin` (5 minutos) y la marca de «ya estoy comprobando tu icono»: perderlas solo obliga a repetir el comando.
+- **Códigos de salida:** 0 parada pedida, 1 fallo inesperado (quien lo vigila lo reinicia), 2 hay que arreglar algo antes (`.env`, token, migraciones, otro bot en marcha: no se reinicia).
+- **Un solo bot por base de datos** (`db/instance-lock.ts`): una transacción exclusiva sobre `bot.sqlite.lock` que el sistema operativo suelta si el proceso muere. El módulo guarda la conexión en una lista propia: sin eso, Node la recogía como basura a los pocos segundos y el bloqueo se soltaba solo (visto al probarlo con dos procesos reales; con las dos conexiones en el mismo proceso no se notaba).
+- **Copias** (`db/backup.ts`): `VACUUM INTO` a un archivo `.parcial`, `PRAGMA quick_check` sobre la copia y renombrado. Diaria (se mira cada hora) y antes de migrar una base de datos con datos; si esa copia falla, no se migra.
+- **Errores:** el router atrapa cualquier error de un comando o botón y responde «Algo ha fallado». Si Discord no acepta la respuesta a un botón de partida (interacción caducada), el cambio ya está guardado y el mensaje se redibuja por `LobbyMessenger`. Una excepción sin capturar cierra el bot con orden para que se reinicie limpio.
+- **Riot:** los fallos se apuntan con el nombre del servicio, nunca con el Riot ID ni el PUUID. La clave caducada se avisa una vez cada diez minutos.
+- **Límites de Discord:** las listas largas se cortan antes de los 4096 caracteres de un embed (15 partidas en `/partida lista`, 10 por página en ranking e historial).
+- **Pruebas de la Fase 5** (`tests/stability.test.ts`, `tests/backup.test.ts`): tres paseos al azar de unas 1200 interacciones con varios usuarios a la vez, comprobando tras cada tanda las invariantes directamente en las tablas (nadie apuntado dos veces, equipos iguales, una sola propuesta pendiente, numeración sin huecos, estadísticas que cuadran con un recuento a mano); 400 partidas de 5 vs 5 con ranking, historial y perfil en pocos milisegundos; caída y rearranque sobre un archivo real a mitad de una partida.
+
+Guía de despliegue: [DESPLIEGUE.md](DESPLIEGUE.md).
+
 ## Vinculación de cuentas
 
 1. `/vincular riot_id:Nombre#TAG` → `account-v1` devuelve el PUUID.
@@ -163,7 +181,7 @@ Políticas que nos afectan:
 | 1 | Planificación | Hecha |
 | 2 | Base del bot, base de datos, vinculación | Hecha y probada en un servidor real (14/12/2026) |
 | 3 | Crear partida, inscripción con botones, cierre, sorteo de equipos | Hecha y probada en un servidor real (14/12/2026) |
-| 4 | Resultado con confirmación, estadísticas en `/perfil`, `/historial`, `/ranking`, `/admin` con registro | Hecha (134 pruebas). Falta la prueba en el servidor real |
-| 5 | Pruebas de carga y estabilidad, guía de despliegue 24/7 | Pendiente |
+| 4 | Resultado con confirmación, estadísticas en `/perfil`, `/historial`, `/ranking`, `/admin` con registro | Hecha y probada en un servidor real (14/12/2026) |
+| 5 | Pruebas de carga y estabilidad, copias automáticas, vigía y guía de despliegue | Hecha. El vigía está probado en Windows; los pasos de Linux y el arranque automático, no |
 
 Preparado para después (sin construir): temporadas, torneos, elo interno, MVP, estadísticas por campeón, equilibrio automático de equipos (la interfaz `TeamStrategy` ya existe).

@@ -15,6 +15,10 @@ export function createBot(ctx: AppContext, registry: Registry): Client {
   client.on(Events.InteractionCreate, (interaction) => void handleInteraction(interaction, ctx, registry));
   client.on(Events.Error, (error) => ctx.logger.error('Error del cliente de Discord', describeError(error)));
   client.on(Events.Warn, (message) => ctx.logger.warn('Aviso de Discord', { message }));
+  // discord.js se reconecta solo; esto solo deja constancia de los cortes para poder diagnosticarlos.
+  client.on(Events.ShardDisconnect, (event) => ctx.logger.warn('Desconectado de Discord', { code: event.code }));
+  client.on(Events.ShardReconnecting, () => ctx.logger.info('Reconectando con Discord'));
+  client.on(Events.ShardResume, () => ctx.logger.info('Conexión con Discord recuperada'));
 
   return client;
 }
