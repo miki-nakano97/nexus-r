@@ -30,7 +30,7 @@ Mientras la clave esté caducada, las partidas, los resultados, el ranking y el 
 
 | Opción | Coste | Encendido | Dificultad |
 |---|---|---|---|
-| **Tu PC con Windows** | Nada | Solo con el PC encendido y tu sesión iniciada | La más fácil: dos scripts ya hechos |
+| **Tu PC con Windows** | Nada | Solo con el PC encendido y tu sesión iniciada | La más fácil: un script ya hecho |
 | **Servidor alquilado (VPS con Linux)** | Unos euros al mes | Siempre | Hay que manejarse con una terminal |
 | **Mini PC o Raspberry Pi en casa** | Pago único | Siempre, mientras tengas luz e internet | Como el servidor alquilado |
 
@@ -42,25 +42,33 @@ Recomendación: empezar en tu PC. Cuando la comunidad lo use a diario y moleste 
 
 Probado en este proyecto (Windows 11, Node 26).
 
-**Mantenerlo encendido.** En vez de `npm start`, usa el vigía:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\mantener-encendido.ps1
-```
-
-Arranca el bot y, si se cae, lo reinicia solo: espera 5 segundos, luego 10, 20, 40… hasta 5 minutos. Para pararlo, pulsa Ctrl+C en su ventana. No reinicia cuando el fallo necesita que arregles algo (archivo `.env`, token, otro bot ya en marcha): lo explica y se detiene.
-
-Todo lo que escribe el bot queda también en `data\logs\bot-AAAA-MM-DD.log` (se conservan 14 días).
-
-**Que arranque al iniciar sesión.** Opcional:
+**Dejarlo siempre encendido.** Un solo comando, sin permisos de administrador:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\arranque-automatico.ps1
 ```
 
-Crea un acceso directo en tu carpeta de Inicio de Windows que abre el vigía en una ventana minimizada. No necesita permisos de administrador. Para deshacerlo, el mismo comando con `-Quitar`. Este script solo tiene comprobada la sintaxis: no se ha ejecutado en este proyecto, porque cambia el arranque de tu Windows y eso lo decides tú.
+Crea una tarea programada de tu usuario («Nexus-R bot de Discord») que lanza el vigía sin ventana:
 
-**El PC no puede suspenderse.** En *Configuración → Sistema → Energía*, pon la suspensión en «Nunca» mientras esté enchufado. Con el PC suspendido el bot no responde; al despertar se reconecta solo.
+- al iniciar sesión en Windows;
+- y cada 5 minutos, por si ha muerto. Si sigue vivo, Windows no lanza otro.
+
+Desde ese momento el bot no depende de ninguna ventana ni de ningún programa abierto. El vigía (`scripts\mantener-encendido.ps1`) arranca el bot y, si se cae, lo reinicia solo: espera 5 segundos, luego 10, 20, 40… hasta 5 minutos. Mientras vive, pide a Windows que no suspenda el PC por inactividad (como hace un reproductor de vídeo: no cambia ningún ajuste, y la pantalla sí puede apagarse). Solo puede haber un vigía a la vez.
+
+| Para | Comando (mismo script) |
+|---|---|
+| Ver cómo está | `-Estado` |
+| Reiniciarlo tras actualizar el código | `-Reiniciar` |
+| Pararlo hasta nuevo aviso | `-Parar` (se vuelve a activar ejecutándolo sin parámetros) |
+| Deshacerlo todo | `-Quitar` |
+
+Todo lo que escribe el bot queda en `data\logs\bot-AAAA-MM-DD.log` (se conservan 14 días).
+
+Comprobado el 14/12/2026 en este proyecto: se mató el proceso del bot (volvió a los 7 segundos), se mataron el vigía y el bot a la vez (Windows los levantó en la siguiente comprobación, antes de 5 minutos) y se lanzó un segundo vigía a mano (salió sin hacer nada). No se ha probado un reinicio completo de Windows.
+
+**Lo que esto no cubre.** El bot sigue apagándose si apagas el PC, lo suspendes a mano, cierras tu sesión de Windows o se va la luz o internet (al volver se reconecta solo). Tras un reinicio de Windows, el bot no arranca hasta que inicias sesión. Si eso no basta, hace falta un servidor (Opción B).
+
+**Solo el vigía, en una ventana.** Para pruebas: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\mantener-encendido.ps1`. Se para con Ctrl+C. Con `-PermitirSuspension` no impide que el PC se suspenda.
 
 ## Opción B: servidor con Linux
 

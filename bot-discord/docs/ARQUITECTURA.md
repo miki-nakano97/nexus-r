@@ -53,8 +53,9 @@ src/
     local-api.ts       API local de solo lectura para NEXUS (127.0.0.1)
     summary.ts         el resumen que sirve: estado, recuentos y servidores
 scripts/
-  mantener-encendido.ps1   arranca el bot y lo reinicia si se cae (Windows)
-  arranque-automatico.ps1  lo pone en el inicio de sesión de Windows
+  mantener-encendido.ps1   el vigía: arranca el bot, lo reinicia si se cae y no deja suspender el PC (Windows)
+  arranque-automatico.ps1  deja el bot siempre encendido: tarea programada que lanza el vigía al iniciar
+                           sesión y cada 5 minutos (-Estado, -Reiniciar, -Parar, -Quitar)
 tests/                 node:test; base de datos en memoria, Riot y Discord simulados
 ```
 
