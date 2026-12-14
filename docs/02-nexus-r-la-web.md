@@ -67,6 +67,8 @@ Dónde está cada cosa, en corto:
 
 Desde el 14/12/2026 NEXUS-R es un **programa de escritorio**: el icono NEXUS-R abre `NEXUS-R.exe`, una ventana propia sin navegador (`nexus-r/programa/NexusR.cs`, C# con WebView2, compilado en el propio PC con `scripts/instalar-programa.ps1`). Por dentro es la misma web servida en local. Al cerrar la ventana se queda en la bandeja (para el móvil y las copias) y «Salir» lo apaga. Con el bloqueo «solo el programa», ningún navegador ni otra aplicación del PC puede abrir NEXUS: el servidor solo atiende a quien trae una clave que cambia en cada arranque y que solo pone esa ventana. Los móviles emparejados entran como siempre.
 
+Además está **siempre encendido**: una tarea de Windows del propio usuario («NEXUS-R siempre encendido», `scripts/instalar-programa.ps1 -SiempreEncendido`) lo arranca en la bandeja al iniciar sesión y comprueba cada 5 minutos que sigue ahí. «Salir» lo apaga hasta que se abra a mano o se inicie sesión de nuevo; `-SinSiempreEncendido` quita la tarea.
+
 El programa arranca NEXUS con el lanzador de siempre. Detrás hay un lanzador (`scripts/abrir-nexus.ps1`) que:
 
 1. evita arrancar dos veces;
