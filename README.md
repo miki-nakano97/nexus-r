@@ -65,11 +65,13 @@ npm start
 
 `npm run comandos` solo hay que repetirlo cuando cambie la definición de algún comando. La base de datos se crea sola en `data/bot.sqlite` y sus migraciones se aplican en cada arranque.
 
-`npm start` sirve para probar. Para dejarlo encendido y que se reinicie solo si se cae, usa el vigía:
+`npm start` sirve para probar. Para dejarlo siempre encendido en un PC con Windows (arranca al iniciar sesión, se reinicia solo si se cae y no depende de ninguna ventana):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\mantener-encendido.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\arranque-automatico.ps1
 ```
+
+El mismo script con `-Estado`, `-Reiniciar` (tras actualizar el código), `-Parar` o `-Quitar`.
 
 La guía completa (tu PC o un servidor, clave personal de Riot, copias, qué hacer si algo falla) está en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
