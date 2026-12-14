@@ -59,7 +59,7 @@ Los mensajes llevan arte de LoL: emblema y color del rango, ilustración del cam
 - Copia de seguridad diaria y otra antes de cada cambio de esquema (`data/copias/`, las 14 últimas).
 - Respeta los límites de la API de Riot y reintenta con calma.
 - Impide que arranquen dos bots sobre la misma base de datos.
-- Con el vigía (`scripts/mantener-encendido.ps1`) se reinicia solo si se cae.
+- Queda siempre encendido con `scripts/arranque-automatico.ps1`: una tarea programada de Windows lanza el vigía al iniciar sesión y comprueba cada 5 minutos que sigue vivo; el vigía reinicia el bot si se cae y no deja que el PC se suspenda.
 - Apunta en su registro cada comando atendido y cada error.
 
 ### Publicar comandos

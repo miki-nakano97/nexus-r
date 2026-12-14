@@ -87,7 +87,7 @@ NEXUS-R sigue viviendo en el PC. El móvil entra por **Tailscale** (una red priv
 
 ## En internet
 
-Está escrita una versión para Cloudflare Workers, con Cloudflare Access delante (entras con tu email y un código; NEXUS no guarda contraseñas) y un archivo separado por cada email. Se despliega con `npm run nube:desplegar` y los datos se suben con `npm run nube:subir-datos`. Está probada en local y **no se ha desplegado nunca**. Ver [Abrir al público](08-abrir-al-publico.md).
+Está escrita una versión para Cloudflare Workers en la que cada persona entra con su cuenta de Google y tiene su propio NEXUS, separado de los demás (NEXUS no guarda contraseñas; la alternativa cerrada es Cloudflare Access, con una lista de emails). Se despliega con `npm run nube:desplegar` y los datos se suben con `npm run nube:subir-datos`. Está probada en local y **no se ha desplegado nunca**. Ver [Abrir al público](08-abrir-al-publico.md).
 
 ## Compartirla con otra persona
 

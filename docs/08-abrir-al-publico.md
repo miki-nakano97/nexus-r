@@ -12,7 +12,7 @@ Lo que falta para que lo sea con todas las de la ley:
 |---|---|---|
 | **Clave de producción de Riot** | Riot no permite ofrecer un producto al público con la clave personal ni con la de desarrollo. Hay que registrar el producto y esperar su aprobación | El dueño, en el portal de desarrolladores de Riot |
 | **Enlace de instalación del portal de Discord** | El enlace por defecto de la pestaña *Installation* solo pedía `applications.commands`; debe pedir también `bot` y los tres permisos, como el de `/invitar` | El dueño, en el portal de Discord |
-| **Dónde corre** | Hoy corre en un PC de casa: si se apaga, el bot se apaga para todos | Decidir: PC siempre encendido o un servidor. Las dos opciones están en [DESPLIEGUE](../bot-discord/docs/DESPLIEGUE.md) |
+| **Dónde corre** | Hoy corre en un PC de casa, en una tarea programada que lo arranca al iniciar sesión, lo revive si se cae y no deja suspender el PC. Si el PC se apaga, el bot se apaga para todos | Decidir: seguir con el PC o un servidor. Las dos opciones están en [DESPLIEGUE](../bot-discord/docs/DESPLIEGUE.md) |
 | **Copias fuera de esa máquina** | Con datos de comunidades ajenas, perderlos ya no es solo problema tuyo | Poner `BACKUP_DIR` en otra unidad |
 | **Términos y privacidad** | El bot guarda identificadores de Discord y la cuenta de Riot vinculada de cada persona. Un bot público debe decir qué guarda, para qué y cómo pedir que se borre | Escribirlos y enlazarlos en el portal de Discord |
 | **Verificación de Discord** | Discord exige verificar la aplicación para pasar de 100 servidores | Cuando se acerque a esa cifra |
@@ -33,15 +33,15 @@ Es lo que ya funciona. `npm run empaquetar` saca un zip limpio con instalador y 
 
 ### Opción 2: una web en internet con una cuenta por persona
 
-Está escrita y probada en local: Cloudflare Workers con D1 y R2, y Cloudflare Access delante. Cada email es un archivo aparte.
+Está escrita y probada en local: Cloudflare Workers con D1 y R2. Desde el 14/12/2026 se entra con **«Continuar con Google»**: la primera vez se crea la cuenta de esa persona, vacía y separada de las demás, y el archivo del dueño pasa a ser su «cuenta original» (no se puede borrar desde la web). Hay portada pública, páginas de privacidad y condiciones (borrador), límite de espacio por cuenta, y cada persona puede descargar su copia y borrar su cuenta entera. Los pasos están en `nexus-r/README-NEXUS-R.md`. La alternativa cerrada (Cloudflare Access, solo una lista de emails) sigue en el código.
 
 - **A favor:** funciona en cualquier dispositivo, sin instalar nada.
 - **En contra y pendiente:**
-  - **No se ha desplegado nunca.** Hace falta una cuenta de Cloudflare.
-  - **Quién puede entrar.** Access se pensó para una lista corta de emails. Abrirlo a cualquiera es una decisión: registro libre, por invitación o lista de espera.
+  - **No se ha desplegado nunca ni se ha probado contra Google de verdad.** Hacen falta una cuenta de Cloudflare y un cliente OAuth de Google (gratis los dos); el secreto de Google lo pega el dueño, ningún script lo guarda.
+  - **Quién puede entrar.** Con Google, cualquiera con una cuenta de Google (se puede poner un tope de cuentas). Mientras la pantalla de consentimiento de Google esté «en pruebas», solo los emails que el dueño añada.
   - **Coste.** El plan gratuito de Workers da 10 ms de CPU por petición y NEXUS puede pasarse en algunas páginas; el de pago son unos 5 $ al mes. R2 pide método de pago aunque los primeros 10 GB sean gratis.
   - **Steam.** Cada persona tendría que confiar su clave de Steam a tu servidor. Va cifrada, pero la custodia pasa a ser tuya.
-  - **Datos de terceros.** Con usuarios reales hacen falta política de privacidad, forma de exportar y de borrar la cuenta, y copias del servidor.
+  - **Datos de terceros.** La política de privacidad y las condiciones son un borrador que hay que revisar antes de abrir; exportar y borrar la cuenta ya están. Faltan copias de seguridad del servidor.
   - **Bunker Diario** seguiría instalándose en el PC de cada uno y enviando su resumen con una clave de vínculo.
 
 ### Opción 3: solo un escaparate

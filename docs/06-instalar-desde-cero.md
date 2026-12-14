@@ -66,7 +66,7 @@ npm run comandos
 ```
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\mantener-encendido.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\arranque-automatico.ps1
 ```
 
 Cómo crear la aplicación de Discord y pedir la clave de Riot, paso a paso: [README del bot](../bot-discord/README.md). Para dejarlo encendido siempre: [DESPLIEGUE](../bot-discord/docs/DESPLIEGUE.md).
