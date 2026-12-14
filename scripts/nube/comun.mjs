@@ -27,7 +27,7 @@ export function jsonOut(text) {
 }
 
 export function readConfig() {
-  if (!existsSync(configFile)) throw new Error('Primero despliega NEXUS: npm run nube:desplegar -- --equipo <equipo> --aud <AUD>');
+  if (!existsSync(configFile)) throw new Error('Primero despliega NEXUS: npm run nube:desplegar -- --google-id <ID de cliente de Google> --propietario <tu email>');
   return JSON.parse(readFileSync(configFile, 'utf8'));
 }
 export function writeConfig(data) {

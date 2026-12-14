@@ -1,4 +1,6 @@
-// Pasa el archivo de este PC (usuario local_seedy) a la cuenta de NEXUS en internet de un email.
+// Pasa el archivo de este PC (usuario local_seedy) a la cuenta de NEXUS en internet de un email:
+// la cuenta original. El archivo de este PC no se toca; el resto de cuentas no se ven afectadas.
+// Vale igual con «Entrar con Google» y con Cloudflare Access (la cuenta sale del email en los dos).
 //   npm run nube:subir-datos -- --email tu@email.com [--simular]
 // Solo LEE la base de datos y los archivos locales (.wrangler/state); escribe en la de internet con
 // INSERT OR REPLACE, así que repetirlo no duplica nada. No sube la clave de Steam (va cifrada con
@@ -50,3 +52,4 @@ for (const key of keys) {
 }
 console.log('\nListo: ' + all.length + ' filas y ' + done + ' archivos subidos' + (missing ? ' (' + missing + ' ya no estaban en este PC)' : '') + '.');
 console.log('Entra en ' + (cfg.url || 'NEXUS en internet') + ' con ' + email + ', guarda tu clave de Steam en Conexiones y vincula tu Bunker Diario.');
+if (cfg.mode === 'google' && cfg.owner !== to) console.log('Aviso: esa cuenta no es la marcada como original. Para marcarla:  npm run nube:desplegar -- --propietario ' + email);

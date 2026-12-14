@@ -1,7 +1,20 @@
 import { env } from 'cloudflare:workers';
 import { authorize, failure, HttpError, readBody } from '../../lib/server';
 import { byteRange, sniffFile } from '../../lib/assets';
-import { ownKey, referencedKeys } from '../../lib/references';
+import { ownKey, referencedKeys, userPrefix } from '../../lib/references';
+import { isCloud, quotaBytes, quotaProblem } from '../../lib/cloud';
+
+/** Lo que ocupa ya una cuenta (solo se mira en NEXUS en internet, antes de aceptar otra subida). */
+async function usage(user: string) {
+  let bytes = 0, files = 0, cursor: string | undefined;
+  for (let i = 0; i < 5; i++) {
+    const page = await env.BUCKET!.list({ prefix: userPrefix(user), cursor });
+    for (const o of page.objects) { bytes += o.size; files++; }
+    if (!page.truncated) break;
+    cursor = page.cursor;
+  }
+  return { bytes, files };
+}
 
 export async function POST(req: Request) {
   try {
@@ -22,6 +35,10 @@ export async function POST(req: Request) {
     const purpose = form.get('purpose');
     if ((purpose === 'pdf' && type !== 'application/pdf') || (purpose === 'image' && !type.startsWith('image/')))
       throw new HttpError(400, purpose === 'pdf' ? 'El manuscrito debe ser un PDF.' : 'Selecciona una imagen para esta ficha.');
+    if (isCloud(env.NEXUS_AUTH)) {
+      const problem = quotaProblem(await usage(user), bytes.length, quotaBytes(env.NEXUS_QUOTA_MB));
+      if (problem) throw new HttpError(413, problem);
+    }
     const key = encodeURIComponent(user) + '/' + crypto.randomUUID();
     await env.BUCKET!.put(key, bytes, { httpMetadata: { contentType: type } });
     return Response.json({ url: '/api/files?key=' + encodeURIComponent(key) },

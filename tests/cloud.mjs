@@ -9,7 +9,7 @@ import {generateKeyPairSync,createSign} from 'node:crypto';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 const out='.sites-runtime/cloud-test/';
-const files={auth:'build/cloud-auth.ts',cloud:'app/lib/cloud.ts',boxes:'app/cloud-boxes.tsx',bunker:'app/lib/bunker.ts',level:'app/level-view.tsx',guide:'app/tutorial.tsx'};
+const files={google:'build/google-auth.ts',landing:'app/landing.tsx',auth:'build/cloud-auth.ts',cloud:'app/lib/cloud.ts',boxes:'app/cloud-boxes.tsx',bunker:'app/lib/bunker.ts',level:'app/level-view.tsx',guide:'app/tutorial.tsx'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:out+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve(out+name+'.mjs')).href);
@@ -18,6 +18,8 @@ const {AccountBox,WelcomeCard}=await mod('boxes');
 const B=await mod('bunker');
 const {SidebarLevel}=await mod('level');
 const G=await mod('guide');
+const GA=await mod('google'),L=await mod('landing');
+import {createHash} from 'node:crypto';
 let passed=0;async function test(name,fn){await fn();passed++;console.log('PASS '+name);}
 
 const TEAM='miki',ISS='https://miki.cloudflareaccess.com',AUD='a'.repeat(64);
@@ -138,7 +140,10 @@ await test('Bunker link key: NEXUS1.<origin>.<token>, https only; tokens, photos
  assert.equal(B.photoUrl('a b.jpg',true),'/api/bunker?foto=a%20b.jpg');assert.equal(B.photoUrl('a b.jpg'),'/__nexus/bunker/v1/foto/a%20b.jpg');
 });
 
-await test('wiring: worker entry, migration 0006, routes and launcher',()=>{
+await test('wiring: worker entry, migrations 0006 and 0007, routes and launcher',()=>{
+ const acc=readFileSync('drizzle/0007_accounts.sql','utf8');assert.match(acc,/CREATE TABLE IF NOT EXISTS accounts \(user TEXT PRIMARY KEY, created TEXT NOT NULL, last_seen TEXT NOT NULL\)/);
+ assert.doesNotMatch(acc.replace(/^--.*$/gm,''),/DROP|DELETE|ALTER|email|name/i,'additive, and no email or name stored');
+ assert.match(readFileSync('scripts/abrir-nexus.ps1','utf8'),/0007_accounts\.sql/);assert.match(readFileSync('scripts/nube/desplegar.mjs','utf8'),/0007_accounts\.sql/);
  const worker=readFileSync('build/sites-worker.ts','utf8');assert.match(worker,/await authenticate\(incoming, env/);assert.match(worker,/if \(request instanceof Response\) return request;/);
  const sql=readFileSync('drizzle/0006_cloud.sql','utf8');for(const t of ['profiles','bunker_links','bunker_snapshots'])assert.match(sql,new RegExp('CREATE TABLE IF NOT EXISTS '+t));
  assert.doesNotMatch(sql,/DROP|DELETE|ALTER/i,'additive only');
@@ -176,6 +181,207 @@ await test('guide: ten steps, each says where your data goes, and it can be open
  assert.ok(html.includes('role="dialog"'));assert.ok(html.includes('GUÍA · 1 / 10'));assert.ok(html.includes('DÓNDE PONER TUS DATOS'));assert.equal(html.split('aria-label="Paso ').length-1,10);
  const nx=readFileSync('app/nexus.tsx','utf8');
  for(const t of ["id:'guide',label:'Abrir la guía'",'aria-label="Abrir la guía"','<CircleHelp size={17}/> Guía','p.saved&&!guideSeen())setGuide(true)'])assert.ok(nx.includes(t),t);
+});
+
+// ── «Entrar con Google» (14/12/2026) ─────────────────────────────────────────────────────────────
+const CLIENT='1234567890-abcdef.apps.googleusercontent.com',SECRET='s'.repeat(48);
+const genv={NEXUS_AUTH:'google',GOOGLE_CLIENT_ID:CLIENT,GOOGLE_CLIENT_SECRET:'client-secret-de-prueba',SESSION_SECRET:SECRET};
+const SITE='https://nexus-r.example.workers.dev';
+const at=(path,headers={},init={})=>new Request(SITE+path,{headers,...init});
+const cookiesOf=res=>res.headers.getSetCookie();
+const cookieValue=(res,name)=>{const c=cookiesOf(res).find(x=>x.startsWith(name+'='));return c?c.slice(name.length+1).split(';')[0]:null;};
+const gclaims=(nonce,over={})=>({iss:'https://accounts.google.com',aud:CLIENT,azp:CLIENT,sub:'1098765',email:'Ana.Lopez@Gmail.com',email_verified:true,name:'Ana López',given_name:'Ana',nonce,iat:sec,exp:sec+3600,...over});
+/** Un Google de mentira: el punto de canje devuelve el id_token que diga la prueba y publica la clave de la prueba. */
+function fakeGoogle(idTokenFor,{tokenStatus=200}={}){
+ const calls=[];
+ const f=async(url,init={})=>{
+  calls.push({url:String(url),init});
+  if(String(url)===GA.GOOGLE_CERTS)return new Response(JSON.stringify({keys:[jwk]}),{headers:{'content-type':'application/json'}});
+  if(String(url)===GA.GOOGLE_TOKEN){const body=new URLSearchParams(init.body);return new Response(JSON.stringify({id_token:idTokenFor(body)}),{status:tokenStatus,headers:{'content-type':'application/json'}});}
+  throw new Error('petición inesperada: '+url);
+ };
+ f.calls=calls;return f;
+}
+/** Hace la ida (hasta Google) y devuelve lo que el navegador llevaría de vuelta. */
+async function begin(path='/signin-with-chatgpt?return_to=/?s=movie'){
+ const res=await A.authenticate(at(path),genv,{now});
+ const to=new URL(res.headers.get('location'));
+ return {res,to,state:to.searchParams.get('state'),nonce:to.searchParams.get('nonce'),entry:GA.STATE_COOKIE+'='+cookieValue(res,GA.STATE_COOKIE)};
+}
+
+await test('Google sign-in: the way out carries state, nonce and PKCE, and a signed 10-minute cookie',async()=>{
+ const {res,to,state,nonce}=await begin();
+ assert.equal(res.status,302);assert.equal(to.origin+to.pathname,GA.GOOGLE_AUTH);
+ assert.equal(to.searchParams.get('client_id'),CLIENT);assert.equal(to.searchParams.get('redirect_uri'),SITE+'/auth/google/callback');
+ assert.equal(to.searchParams.get('response_type'),'code');assert.equal(to.searchParams.get('scope'),'openid email profile','only identity: no Gmail, Drive or contacts');
+ assert.equal(to.searchParams.get('code_challenge_method'),'S256');assert.ok(to.searchParams.get('code_challenge').length>=43);
+ assert.ok(state.length>=32&&nonce.length>=32&&state!==nonce);
+ assert.doesNotMatch(res.headers.get('location'),/client-secret-de-prueba/,'the client secret never goes to the browser');
+ const set=cookiesOf(res);assert.equal(set.length,1);
+ for(const flag of ['__Host-nexus_entrada=','Path=/','HttpOnly','Secure','SameSite=Lax','Max-Age=600'])assert.ok(set[0].includes(flag),flag);
+ const other=await begin();assert.notEqual(other.state,state,'fresh state every time');
+});
+
+await test('Google sign-in: a verified Google account becomes its own account, with a signed session and nothing else',async()=>{
+ A.resetKeyCache();
+ const {state,nonce,entry,to}=await begin();
+ const google=fakeGoogle(()=>jwt(gclaims(nonce)));
+ const back=await A.authenticate(at('/auth/google/callback?state='+state+'&code=el-codigo',{cookie:entry}),genv,{now,fetcher:google});
+ assert.equal(back.status,302);assert.equal(back.headers.get('location'),'/?s=movie','back to where the person was going');
+ const token=google.calls.find(c=>c.url===GA.GOOGLE_TOKEN);const sent=new URLSearchParams(token.init.body);
+ assert.equal(token.init.method,'POST');assert.equal(sent.get('code'),'el-codigo');assert.equal(sent.get('grant_type'),'authorization_code');assert.equal(sent.get('redirect_uri'),SITE+'/auth/google/callback');
+ assert.equal(createHash('sha256').update(sent.get('code_verifier')).digest('base64url'),to.searchParams.get('code_challenge'),'PKCE: the verifier matches the challenge sent to Google');
+ const set=cookiesOf(back);const sessionSet=set.find(c=>c.startsWith(GA.SESSION_COOKIE+'='));
+ for(const flag of ['Path=/','HttpOnly','Secure','SameSite=Lax','Max-Age='+30*24*3600])assert.ok(sessionSet.includes(flag),flag);
+ assert.ok(set.some(c=>c.startsWith(GA.STATE_COOKIE+'=;')&&c.includes('Max-Age=0')),'the one-time cookie is cleared');
+ const session=GA.SESSION_COOKIE+'='+cookieValue(back,GA.SESSION_COOKIE);
+ // Con esa cookie, la aplicación recibe la identidad; las cabeceras falsas y la propia cookie no pasan.
+ const req=await A.authenticate(at('/api/entries',{cookie:'otra=1; '+session,'oai-authenticated-user-id':'local_seedy','oai-authenticated-user-email':'seedy@sites.test'}),genv,{now:now+3600_000});
+ assert.ok(req instanceof Request);
+ assert.equal(req.headers.get('oai-authenticated-user-id'),await A.cloudUserId('ana.lopez@gmail.com'));
+ assert.equal(req.headers.get('oai-authenticated-user-email'),'ana.lopez@gmail.com');
+ assert.equal(decodeURIComponent(req.headers.get('oai-authenticated-user-full-name')),'Ana López');assert.equal(req.headers.get('oai-authenticated-user-full-name-encoding'),'percent-encoded-utf-8');
+ assert.equal(req.headers.get('cookie'),'otra=1','the session cookie stops at the door');
+ // La misma persona es la misma cuenta que le daría Access o el script de subida: una cuenta por email.
+ const {cloudUserId}=await import(pathToFileURL(resolve('scripts/nube/migrar.mjs')).href);
+ assert.equal(req.headers.get('oai-authenticated-user-id'),cloudUserId('Ana.Lopez@gmail.com'));
+ // Otra persona, otra cuenta.
+ const b=await begin();const back2=await A.authenticate(at('/auth/google/callback?state='+b.state+'&code=c',{cookie:b.entry}),genv,{now,fetcher:fakeGoogle(()=>jwt(gclaims(b.nonce,{email:'otra@persona.com',sub:'22',name:'Otra'})))});
+ const req2=await A.authenticate(at('/',{cookie:GA.SESSION_COOKIE+'='+cookieValue(back2,GA.SESSION_COOKIE)}),genv,{now});
+ assert.notEqual(req2.headers.get('oai-authenticated-user-id'),req.headers.get('oai-authenticated-user-id'));
+ // Ya con sesión, «entrar» no vuelve a Google; y caducada a los 30 días, deja de valer.
+ const again=await A.authenticate(at('/signin-with-chatgpt?return_to=/anime',{cookie:session}),genv,{now});assert.equal(again.headers.get('location'),'/anime');
+ const late=await A.authenticate(at('/',{cookie:session}),genv,{now:now+31*24*3600_000});assert.equal(late.headers.get('oai-authenticated-user-id'),null);
+});
+
+await test('Google sign-in: anything odd on the way back ends on the front page without a session',async()=>{
+ A.resetKeyCache();
+ const fails=async(label,reason,make)=>{
+  const s=await begin();const {path,headers,google}=await make(s);
+  const res=await A.authenticate(at(path,headers),genv,{now,fetcher:google??fakeGoogle(()=>jwt(gclaims(s.nonce)))});
+  assert.equal(res.status,302,label);assert.equal(res.headers.get('location'),'/?entrada='+reason,label);
+  assert.equal(cookieValue(res,GA.SESSION_COOKIE),null,label+': no session');
+ };
+ const cb=(s,q='')=>'/auth/google/callback?state='+s.state+'&code=c'+q;
+ await fails('no cookie (link opened in another browser)','caducada',s=>({path:cb(s),headers:{}}));
+ await fails('state from another attempt','caducada',async s=>({path:'/auth/google/callback?state='+(await begin()).state+'&code=c',headers:{cookie:s.entry}}));
+ await fails('no code','caducada',s=>({path:'/auth/google/callback?state='+s.state,headers:{cookie:s.entry}}));
+ await fails('cancelled at Google','cancelada',s=>({path:'/auth/google/callback?error=access_denied&state='+s.state,headers:{cookie:s.entry}}));
+ await fails('tampered entry cookie','caducada',s=>({path:cb(s),headers:{cookie:s.entry.slice(0,-3)+'AAA'}}));
+ await fails('Google refuses the code','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>'x',{tokenStatus:400})}));
+ await fails('token for another nonce (replayed)','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims('otro-nonce')))}));
+ await fails('token for another app','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce,{aud:'999-x.apps.googleusercontent.com'})))}));
+ await fails('not issued by Google','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce,{iss:'https://accounts.evil.com'})))}));
+ await fails('expired token','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce,{exp:sec-5})))}));
+ await fails('signed with another key','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce),{key:other.privateKey}))}));
+ await fails('alg none','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>b64({alg:'none',kid:'k1'})+'.'+b64(gclaims(s.nonce))+'.')}));
+ await fails('no email','error',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce,{email:undefined})))}));
+ await fails('email not verified','verificar',s=>({path:cb(s),headers:{cookie:s.entry},google:fakeGoogle(()=>jwt(gclaims(s.nonce,{email_verified:false})))}));
+ // La cookie de entrada caduca a los 10 minutos.
+ const slow=await begin();const res=await A.authenticate(at(cb(slow),{cookie:slow.entry}),genv,{now:now+11*60_000,fetcher:fakeGoogle(()=>jwt(gclaims(slow.nonce)))});
+ assert.equal(res.headers.get('location'),'/?entrada=caducada');
+ const post=await A.authenticate(at('/auth/google/callback',{},{method:'POST'}),genv,{now});assert.equal(post.status,405);
+});
+
+await test('Google sessions cannot be forged, reused across kinds or signed with another key',async()=>{
+ const who={email:'ana.lopez@gmail.com',name:'Ana'};
+ const good=(await GA.sessionCookie(who,SECRET,now)).split(';')[0];
+ const idOf=async(cookie,env=genv)=>(await A.authenticate(at('/',{cookie}),env,{now})).headers.get('oai-authenticated-user-id');
+ assert.equal(await idOf(good),await A.cloudUserId(who.email));
+ const [name,value]=[good.slice(0,good.indexOf('=')),good.slice(good.indexOf('=')+1)];const [body,sig]=value.split('.');
+ const forgedBody=Buffer.from(JSON.stringify({t:'s',u:await A.cloudUserId('victima@gmail.com'),e:'victima@gmail.com',n:'',exp:sec+9999})).toString('base64url');
+ assert.equal(await idOf(name+'='+forgedBody+'.'+sig),null,'another person’s id with my signature');
+ assert.equal(await idOf(name+'='+body+'.'),null,'no signature');assert.equal(await idOf(name+'='+body),null);assert.equal(await idOf(name+'=a.b.c'),null);
+ assert.equal(await idOf((await GA.sessionCookie(who,'x'.repeat(48),now)).split(';')[0]),null,'signed with another secret');
+ // La cookie de entrada (otro tipo) no sirve como sesión aunque lleve una firma buena.
+ const entry=await GA.seal({t:'e',s:'s',n:'n',v:'v',r:'/',u:await A.cloudUserId(who.email),e:who.email,exp:sec+500},SECRET);
+ assert.equal(await idOf(name+'='+entry),null,'an entry cookie is not a session');
+ // Una sesión con un id que no sea de cuenta de internet (p. ej. el del PC) tampoco.
+ const local=await GA.seal({t:'s',u:'local_seedy',e:'seedy@sites.test',n:'',exp:sec+500},SECRET);assert.equal(await idOf(name+'='+local),null);
+ const out=await A.authenticate(at('/signout-with-chatgpt',{cookie:good}),genv,{now});
+ assert.equal(out.headers.get('location'),'/');assert.ok(cookiesOf(out)[0].startsWith(GA.SESSION_COOKIE+'=;')&&cookiesOf(out)[0].includes('Max-Age=0'));
+});
+
+await test('Google mode: half-configured deploys let nobody in, no open redirects, the Bunker path keeps its key',async()=>{
+ for(const missing of ['GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','SESSION_SECRET']){const e={...genv};delete e[missing];const r=await A.authenticate(at('/'),e,{now});assert.ok(r instanceof Response,missing);assert.equal(r.status,503,missing);}
+ assert.equal((await A.authenticate(at('/'),{...genv,SESSION_SECRET:'corta'},{now})).status,503,'a weak session secret is refused');
+ const session=(await GA.sessionCookie({email:'a@b.co',name:''},SECRET,now)).split(';')[0];
+ for(const evil of ['//evil.com','https://evil.com','/\\evil.com','/auth/google/callback?x=1','/signin-with-chatgpt?return_to=/']){
+  const r=await A.authenticate(at('/signin-with-chatgpt?return_to='+encodeURIComponent(evil),{cookie:session}),genv,{now});
+  assert.equal(r.headers.get('location'),'/',evil);
+ }
+ const sync=await A.authenticate(at('/api/bunker/sync',{authorization:'Bearer x','oai-authenticated-user-id':'local_seedy'},{method:'POST'}),genv,{now});
+ assert.ok(sync instanceof Request);assert.equal(sync.headers.get('oai-authenticated-user-id'),null);assert.equal(sync.headers.get('authorization'),'Bearer x');
+ // Sin sesión, cualquier otra ruta pasa sin identidad (la portada pública la decide la aplicación).
+ const anon=await A.authenticate(at('/',{'oai-authenticated-user-id':'local_seedy','oai-authenticated-user-email':'x@y.z'}),genv,{now});
+ assert.ok(anon instanceof Request);assert.equal(anon.headers.get('oai-authenticated-user-id'),null);
+});
+
+await test('accounts: registered by id only on first entry, optional cap, the original account always gets in',async()=>{
+ function fakeDb(rows=new Map()){return {rows,prepare(sql){let args=[];const st={bind(...v){args=v;return st;},async first(){if(/COUNT/.test(sql))return {n:rows.size};return rows.has(args[0])?{user:args[0]}:null;},async run(){const [user,created,last]=args;rows.set(user,rows.has(user)?{...rows.get(user),last_seen:last}:{created,last_seen:last});}};return st;}};}
+ const db=fakeDb();
+ assert.equal(await GA.registerAccount(db,'cf_a',now),'new');assert.equal(await GA.registerAccount(db,'cf_a',now+5000),'known');
+ assert.equal(db.rows.get('cf_a').created,new Date(now).toISOString());assert.equal(db.rows.get('cf_a').last_seen,new Date(now+5000).toISOString());
+ assert.deepEqual(Object.keys(db.rows.get('cf_a')),['created','last_seen'],'no email, no name');
+ assert.equal(await GA.registerAccount(db,'cf_b',now,{max:1}),'full');assert.equal(db.rows.has('cf_b'),false);
+ assert.equal(await GA.registerAccount(db,'cf_a',now,{max:1}),'known','existing accounts are never locked out by the cap');
+ assert.equal(await GA.registerAccount(db,'cf_owner',now,{max:1,owner:'cf_owner'}),'new','the original account is exempt');
+ assert.equal(await GA.registerAccount(undefined,'cf_x',now),'known');
+ assert.equal(await GA.registerAccount({prepare(){throw new Error('D1_ERROR: no such table: accounts');}},'cf_x',now),'known','before migration 0007');
+ await assert.rejects(GA.registerAccount({prepare(){throw new Error('D1 caído');}},'cf_x',now));
+ // De punta a punta: con el tope lleno, una cuenta nueva acaba en la portada con su aviso.
+ A.resetKeyCache();const s=await begin();
+ const res=await A.authenticate(at('/auth/google/callback?state='+s.state+'&code=c',{cookie:s.entry}),{...genv,DB:fakeDb(new Map([['cf_otra',{}]])),NEXUS_MAX_ACCOUNTS:'1'},{now,fetcher:fakeGoogle(()=>jwt(gclaims(s.nonce)))});
+ assert.equal(res.headers.get('location'),'/?entrada=completo');assert.equal(cookieValue(res,GA.SESSION_COOKIE),null);
+});
+
+await test('each account: storage quota, deleting it for good, and the original account kept apart',()=>{
+ assert.ok(C.isCloud('google')&&C.isCloud('access'));assert.ok(!C.isCloud(undefined)&&!C.isCloud('sites'));assert.equal(C.authProvider('google'),'google');assert.equal(C.authProvider(''),null);
+ const MB=1024*1024;assert.equal(C.quotaBytes(undefined),500*MB);assert.equal(C.quotaBytes('50'),50*MB);assert.equal(C.quotaBytes('nope'),500*MB);
+ assert.equal(C.quotaProblem({bytes:10*MB,files:3},20*MB,500*MB),null);
+ assert.match(C.quotaProblem({bytes:490*MB,files:3},20*MB,500*MB),/No queda espacio/);assert.match(C.quotaProblem({bytes:0,files:C.MAX_FILES},1,500*MB),/máximo de 400 archivos/);
+ // Borrar una cuenta tiene que alcanzar todas las tablas con datos de una persona: las de las migraciones.
+ const created=new Set();for(const f of ['0000_chunky_mystique','0001_wise_scarlet_spider','0002_anime','0003_activity','0004_achievements','0005_writing','0006_cloud','0007_accounts'])
+  for(const m of readFileSync('drizzle/'+f+'.sql','utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z_]+)`?/gi))created.add(m[1]);
+ assert.deepEqual([...C.USER_TABLES].sort(),[...created].sort(),'a new table must be added to USER_TABLES');
+ const me=readFileSync('app/api/me/route.ts','utf8');
+ assert.match(me,/if \(!isCloud\(env\.NEXUS_AUTH\)\) throw new HttpError\(409/,'never on a PC: the local archive is not deleted from the web');
+ assert.match(me,/if \(isOwner\(user\)\) throw new HttpError\(409/,'the original account cannot be deleted from the web');
+ assert.match(me,/body\?\.confirm !== DELETE_PHRASE/);assert.match(me,/emptyPrefix\(userPrefix\(user\)\)/);assert.match(me,/emptyPrefix\(photoKey\(user, ''\)\)/);
+ assert.ok(me.indexOf('if (isOwner(user))')<me.indexOf('emptyPrefix(userPrefix(user))'),'checks come before anything is deleted');
+ assert.equal(C.photoKey('cf_a',''),'bunker/cf_a/');
+ const files=readFileSync('app/api/files/route.ts','utf8');assert.match(files,/if \(isCloud\(env\.NEXUS_AUTH\)\) \{\s+const problem = quotaProblem/);
+ // El nombre de Google se usa para saludar a una cuenta nueva; el PC sigue empezando como «Jugador».
+ assert.deepEqual(C.profileFor('cf_a','ana.lopez@gmail.com',null,'Ana López García'),{name:'Ana',psn:'',saved:false});
+ assert.deepEqual(C.profileFor('local_seedy','seedy@sites.test',null,'Alguien'),{name:'Jugador',psn:'',saved:false});
+ assert.deepEqual(C.profileFor('cf_a','a@b.co',{name:'Miki',psn:'miki48v'},'Otro'),{name:'Miki',psn:'miki48v',saved:true});
+ const boxes=p=>renderToStaticMarkup(createElement(AccountBox,{profile:p,saved(){}}));
+ const base={name:'Ana',psn:'',email:'ana@gmail.com',cloud:true,provider:'google',owner:false};
+ assert.ok(boxes(base).includes('Has entrado con Google como <b>ana@gmail.com</b>'));assert.ok(boxes(base).includes('Borrar mi cuenta'));assert.ok(!boxes(base).includes('CUENTA ORIGINAL'));
+ assert.ok(boxes({...base,owner:true}).includes('CUENTA ORIGINAL'));assert.ok(!boxes({...base,owner:true}).includes('Borrar mi cuenta'),'the original account has no delete button');
+ assert.ok(!boxes({...base,cloud:false,provider:null}).includes('Borrar mi cuenta'),'nor does a PC');
+ const welcome=renderToStaticMarkup(createElement(WelcomeCard,{profile:base,saved(){}}));
+ assert.ok(welcome.includes('recién creada y vacía'));assert.ok(!welcome.includes('Borrar mi cuenta')&&!welcome.includes('Cerrar sesión'));assert.ok(welcome.includes('value="Ana"'));
+ assert.ok(renderToStaticMarkup(createElement(WelcomeCard,{profile:{...base,cloud:false},saved(){}})).includes('vive solo en este PC'));
+});
+
+await test('public front page: says what NEXUS is, offers Google, shows nobody’s data; legal pages and wiring',()=>{
+ const html=renderToStaticMarkup(createElement(L.default,{provider:'google',returnTo:'/?s=movie'}));
+ assert.ok(html.includes('href="/signin-with-chatgpt?return_to=%2F%3Fs%3Dmovie"'));assert.ok(html.includes('Continuar con Google'));
+ assert.ok(html.includes('href="/privacidad"')&&html.includes('href="/condiciones"'));assert.ok(html.includes('discord.com/oauth2/authorize'));
+ assert.doesNotMatch(html,/miki|jvila|@gmail|local_seedy/i,'nobody’s name or data');assert.ok(!html.includes('role="alert"'));
+ for(const r of ['cancelada','caducada','error','verificar','completo']){assert.equal(L.entryReason(r),r);assert.ok(renderToStaticMarkup(createElement(L.default,{provider:'google',reason:r})).includes('role="alert"'),r);}
+ assert.equal(L.entryReason('<script>'),null);assert.equal(L.entryReason(['error']),null);assert.equal(L.entryReason('constructor'),null);
+ assert.ok(renderToStaticMarkup(createElement(L.default,{provider:'access'})).includes('>ENTRAR</a>'));
+ const page=readFileSync('app/page.tsx','utf8');assert.match(page,/if\(!user&&provider\)/,'only without a session, and only on the internet');
+ const worker=readFileSync('build/cloud-auth.ts','utf8');assert.match(worker,/if \(mode === "google"\) return googleAuthenticate\(request, env, headers, opts\);/);
+ assert.ok(worker.indexOf('for (const name of IDENTITY) headers.delete(name);')<worker.indexOf('if (mode === "google")'),'forged identity headers are dropped first');
+ for(const f of ['app/privacidad/page.tsx','app/condiciones/page.tsx']){const t=readFileSync(f,'utf8');assert.doesNotMatch(t,/@(gmail|hotmail|outlook)\./i,f+': no personal email in the code');assert.match(t,/Borrar mi cuenta|borrar tu cuenta/);}
+ assert.match(readFileSync('app/legal.tsx','utf8'),/env\.NEXUS_CONTACT/);
+ const sw=readFileSync('public/sw.js','utf8');assert.match(sw,/\/\^\\\/auth\\\/\//,'the way back from Google is never cached');assert.match(sw,/startsWith\('\/auth\/'\)\) caches\.delete\(CACHE\)/);
+ const deploy=readFileSync('scripts/nube/desplegar.mjs','utf8');assert.match(deploy,/NEXUS_AUTH: 'google', GOOGLE_CLIENT_ID: googleId/);assert.match(deploy,/'secret', 'put', 'SESSION_SECRET'/);
+ assert.doesNotMatch(deploy,/'secret', 'put', 'GOOGLE_CLIENT_SECRET'/,'the Google client secret is typed by the user, never handled by the deploy script');
+ assert.match(readFileSync('scripts/nube/clave-google.mjs','utf8'),/stdio: 'inherit'/);
 });
 
 console.log(passed+' cloud tests passed.');
