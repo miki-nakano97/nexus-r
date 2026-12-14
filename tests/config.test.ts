@@ -17,7 +17,7 @@ test('una variable vacía cuenta como no definida', () => {
   const config = loadConfig({ ...base, RIOT_API_KEY: '', DISCORD_GUILD_ID: '   ', BOT_NAME: '' });
   assert.equal(config.riot.apiKey, null);
   assert.equal(config.discord.guildId, null);
-  assert.equal(config.botName, 'Bot LoL');
+  assert.equal(config.botName, 'Nexus-R');
 });
 
 test('sin token: error claro que nombra la variable y no arranca', () => {

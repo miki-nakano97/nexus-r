@@ -1,6 +1,6 @@
-// Mensajes de /perfil y /ayuda.
+// Mensajes de /perfil, /ayuda e /invitar.
 
-import { EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 import type { RiotAccount } from '../../domain/players/player-repository.ts';
 import type { PlayerStats } from '../../domain/stats/stats-service.ts';
 import { PLATFORM_INFO } from '../../riot/routing.ts';
@@ -30,7 +30,29 @@ export function profileView(data: ProfileData): View {
   return view(embed);
 }
 
-export function helpView(botName: string, commands: { name: string; description: string }[]): View {
+const inviteRow = (botName: string, url: string) => new ActionRowBuilder<ButtonBuilder>().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(`Añadir ${botName} a un servidor`).setURL(url));
+
+export function inviteView(botName: string, url: string): View {
+  return view(
+    new EmbedBuilder()
+      .setColor(COLORS.brand)
+      .setTitle(`Lleva ${botName} a otro servidor`)
+      .setDescription(
+        [
+          'Pulsa el botón, elige el servidor y acepta. Necesitas el permiso **Gestionar servidor** en ese servidor.',
+          '',
+          '• Cada servidor tiene sus propias partidas, su ranking y su historial.',
+          '• Tu cuenta de Riot vinculada te sirve en todos.',
+          '• El bot solo pide ver canales, enviar mensajes e insertar enlaces. No lee los mensajes del servidor.',
+          '',
+          `Enlace para compartir: <${url}>`,
+        ].join('\n'),
+      ),
+    inviteRow(botName, url),
+  );
+}
+
+export function helpView(botName: string, commands: { name: string; description: string }[], invite?: string): View {
   const list = commands.map((c) => `\`/${c.name}\` · ${c.description}`).join('\n');
   return view(
     new EmbedBuilder()
@@ -38,5 +60,6 @@ export function helpView(botName: string, commands: { name: string; description:
       .setTitle(botName)
       .setDescription(`Organiza partidas de League of Legends entre los miembros del servidor y lleva la cuenta de victorias y derrotas.\n\n**Comandos**\n${list}`)
       .setFooter({ text: legalNotice(botName) }),
+    ...(invite ? [inviteRow(botName, invite)] : []),
   );
 }

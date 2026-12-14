@@ -44,7 +44,12 @@ src/
     ui.ts              colores, formato y textos comunes
     commands/          un archivo por comando + index.ts (registro)
     views/             datos → embeds y botones (funciones puras)
-    register-commands.ts
+    invite.ts          enlace de invitación (permisos mínimos)
+    publish-commands.ts  publica los comandos: para todos o solo en el servidor de pruebas
+    register-commands.ts  `npm run comandos`
+  api/
+    local-api.ts       API local de solo lectura para NEXUS (127.0.0.1)
+    summary.ts         el resumen que sirve: estado, recuentos y servidores
 scripts/
   mantener-encendido.ps1   arranca el bot y lo reinicia si se cae (Windows)
   arranque-automatico.ps1  lo pone en el inicio de sesión de Windows
@@ -124,6 +129,14 @@ in_progress ──un jugador indica el ganador──▶ awaiting_result ──co
 - **Estadísticas:** `StatsService` cuenta solo partidas `finished` con ganador, por servidor. Corregir un resultado o anular una partida cambia las cifras al instante, sin recalcular nada. Corregir conserva `finished_at`, así que el historial no cambia de orden.
 - **Ranking:** por victorias (por defecto), por porcentaje (mínimo 3 partidas) o por partidas jugadas. Es un recuento de victorias de las partidas del bot, no una puntuación de habilidad: no usa datos de Riot ni calcula elo.
 - **Separación:** `/perfil` enseña dos bloques que no se mezclan, «League of Legends» (lo que dice Riot) y «Comunidad» (lo del bot).
+
+## Bot público y unión con NEXUS
+
+- **Público:** cualquiera puede añadir Nexus-R a su servidor con `/invitar`, el botón de `/ayuda` o el de NEXUS. El enlace (`discord/invite.ts`) pide solo ver canales, enviar mensajes e insertar enlaces, y fuerza la instalación en un servidor.
+- **Comandos globales y solo de servidor:** `commandPayload` publica todos con `contexts: [Guild]` e `integration_types: [GuildInstall]`. No aparecen en mensajes directos ni como aplicación personal: todo lo que hace el bot pertenece a un servidor.
+- **Aislamiento entre servidores:** toda consulta de partidas, ranking e historial filtra por `guild_id`; la numeración es por servidor. Lo único global es el jugador y su cuenta de Riot. `tests/public.test.ts` lo comprueba con dos servidores a la vez.
+- **API local** (`api/`): `GET http://127.0.0.1:47914/v1/resumen` (`LOCAL_API_PORT`; 0 la apaga). Solo escucha en 127.0.0.1, rechaza cualquier `Host` que no sea local, no da CORS y solo admite GET. Devuelve el estado del bot, recuentos, los servidores donde está y las últimas partidas (número, formato, estado). **Nunca datos de jugadores.** Si el puerto está ocupado, el bot arranca sin ella. NEXUS la lee desde su servidor (`/__nexus/bot/v1/resumen`), igual que la de Bunker Diario.
+- **Riot:** con el bot abierto al público, Riot exige una **clave de producción**; la personal es solo para el desarrollador o una comunidad privada pequeña (ver DESPLIEGUE.md).
 
 ## Estabilidad
 

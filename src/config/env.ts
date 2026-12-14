@@ -2,6 +2,7 @@
 // Ninguna clave vive en el código (ver .env.example).
 
 import { z } from 'zod';
+import { DEFAULT_LOCAL_API_PORT } from '../api/local-api.ts';
 import { LOG_LEVELS } from '../logger.ts';
 import { PLATFORMS } from '../riot/routing.ts';
 
@@ -17,10 +18,11 @@ const schema = databaseSchema.extend({
   DISCORD_GUILD_ID: snowflake.optional(),
   RIOT_API_KEY: z.string().regex(/^RGAPI-[\w-]+$/, 'debe empezar por RGAPI-').optional(),
   RIOT_DEFAULT_PLATFORM: z.enum(PLATFORMS).default('euw1'),
-  BOT_NAME: z.string().min(1).max(60).default('Bot LoL'),
+  BOT_NAME: z.string().min(1).max(60).default('Nexus-R'),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   BACKUP_DIR: z.string().min(1).optional(),
   BACKUP_KEEP: z.coerce.number({ error: 'debe ser un número' }).int().min(1, 'como mínimo 1').max(365).default(14),
+  LOCAL_API_PORT: z.coerce.number({ error: 'debe ser un número de puerto' }).int().min(0).max(65535).default(DEFAULT_LOCAL_API_PORT),
 });
 
 export type Config = {
@@ -31,6 +33,8 @@ export type Config = {
   logLevel: (typeof LOG_LEVELS)[number];
   /** `dir` null = carpeta `copias` junto a la base de datos. */
   backup: { dir: string | null; keep: number };
+  /** Puerto de la API local que lee NEXUS (solo 127.0.0.1). 0 = desactivada. */
+  localApiPort: number;
 };
 
 export class ConfigError extends Error {
@@ -65,6 +69,7 @@ export function loadConfig(env: Env = process.env): Config {
     databasePath: v.DATABASE_PATH,
     logLevel: v.LOG_LEVEL,
     backup: { dir: v.BACKUP_DIR ?? null, keep: v.BACKUP_KEEP },
+    localApiPort: v.LOCAL_API_PORT,
   };
 }
 

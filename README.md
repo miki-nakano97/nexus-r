@@ -1,8 +1,10 @@
-# Bot LoL para Discord
+# Nexus-R · bot de Discord
 
-Bot de Discord para organizar partidas de League of Legends dentro de una comunidad: vincula cuentas de Riot, monta partidas y equipos y lleva el historial de victorias y derrotas de las partidas organizadas con el bot.
+Nexus-R es el bot de Discord de NEXUS-R: un bot **público** (cualquiera puede añadirlo a su servidor) para organizar partidas de League of Legends dentro de una comunidad: vincula cuentas de Riot, monta partidas y equipos y lleva el historial de victorias y derrotas de las partidas organizadas con el bot.
 
 **Estado: las cinco fases están terminadas** (vinculación de cuentas, partidas con equipos, resultados, estadísticas, ranking y estabilidad). Para dejarlo encendido de continuo: [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). El diseño completo está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+
+Cada servidor tiene sus propias partidas, su ranking y su historial; la cuenta de Riot vinculada de cada persona vale en todos. NEXUS-R enseña el estado del bot y el botón para invitarlo en *Ruleta LoL → Nexus-R en Discord*, leyendo la API local del bot (`http://127.0.0.1:47914/v1/resumen`, solo lectura, sin datos de jugadores).
 
 ## Qué hace hoy
 
@@ -18,7 +20,8 @@ Bot de Discord para organizar partidas de League of Legends dentro de una comuni
 | `/admin resultado` · `/admin anular` · `/admin registro` | Solo con el permiso «Gestionar servidor»: fijar o corregir un resultado, anular una partida y ver qué se ha cambiado a mano. Cada cambio pide motivo y confirmación. |
 | `/vincular riot_id:Nombre#TAG` | Une tu Discord con tu cuenta de Riot. Para demostrar que es tuya, el bot te pide ponerte un icono de perfil concreto y lo comprueba. |
 | `/desvincular` | Separa tu Discord de tu cuenta de Riot (pide confirmación). |
-| `/ayuda` | Lista de comandos y aviso legal de Riot. |
+| `/invitar` | El enlace para añadir el bot a otro servidor. |
+| `/ayuda` | Lista de comandos, botón de invitación y aviso legal de Riot. |
 
 ## Puesta en marcha
 
@@ -74,7 +77,8 @@ La guía completa (tu PC o un servidor, clave personal de Riot, copias, qué hac
 |---|---|
 | `npm start` | Arranca el bot. |
 | `npm run dev` | Arranca y reinicia al guardar un archivo. |
-| `npm run comandos` | Publica los comandos slash en Discord. |
+| `npm run comandos` | Publica los comandos slash para todos los servidores. |
+| `npm run comandos:servidor` | Los publica solo en el servidor de pruebas (`DISCORD_GUILD_ID`), para probar un cambio antes. |
 | `npm run migrar` | Aplica las migraciones sin arrancar el bot. |
 | `npm test` | Pruebas (no necesitan Discord, Riot ni `.env`). |
 | `npm run check` | Comprobación de tipos y pruebas. Debe pasar antes de cada commit. |

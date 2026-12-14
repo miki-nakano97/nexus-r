@@ -5,13 +5,16 @@
 //   1  fallo inesperado: tiene sentido volver a arrancarlo
 //   2  hay que arreglar algo antes (configuración, token, migraciones): reiniciar no sirve
 
+import { startLocalApi } from './api/local-api.ts';
+import { buildSummary } from './api/summary.ts';
 import { buildApp } from './app.ts';
 import { ConfigError, loadConfig } from './config/env.ts';
 import { backupIfStale } from './db/backup.ts';
 import { acquireInstanceLock } from './db/instance-lock.ts';
 import { MigrationError } from './db/migrate.ts';
-import { createBot } from './discord/bot.ts';
+import { createBot, liveState } from './discord/bot.ts';
 import { discordLobbyMessenger } from './discord/lobby-messenger.ts';
+import { readOverview } from './domain/stats/overview.ts';
 import { createLogger, describeError } from './logger.ts';
 
 const EXIT_NEEDS_FIX = 2;
@@ -48,12 +51,20 @@ async function main(): Promise<void> {
   const client = createBot(app.ctx, app.registry);
   app.ctx.lobby = discordLobbyMessenger(client, logger);
 
+  // API local de solo lectura para NEXUS (estado del bot y recuentos; sin datos de jugadores).
+  const startedAt = new Date().toISOString();
+  const api = config.localApiPort
+    ? await startLocalApi({ port: config.localApiPort, logger, summary: () => buildSummary({ config, overview: readOverview(app.db), live: liveState(client, startedAt), commands: app.ctx.commandList }) })
+    : null;
+  if (api) logger.info('API local para NEXUS', { direccion: `http://127.0.0.1:${api.port}/v1/resumen` });
+
   let closing = false;
   const shutdown = (signal: string, code = 0) => {
     if (closing) return;
     closing = true;
     logger.info('Cerrando', { signal });
     clearInterval(backupTimer);
+    void api?.close();
     // Si Discord no responde al cerrar, no se espera para siempre.
     const force = setTimeout(() => process.exit(code), 5_000);
     force.unref();

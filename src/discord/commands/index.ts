@@ -1,16 +1,18 @@
 // Registro de comandos y botones. Para añadir uno: créalo en su archivo y apúntalo aquí.
 
+import { ApplicationIntegrationType, InteractionContextType } from 'discord.js';
 import type { ButtonHandler, Command, Registry } from '../types.ts';
 import { admin, adminButtons } from './admin.ts';
 import { ayuda } from './ayuda.ts';
 import { desvincular, desvincularButtons } from './desvincular.ts';
 import { historial } from './historial.ts';
+import { invitar } from './invitar.ts';
 import { partida, partidaButtons } from './partida.ts';
 import { perfil } from './perfil.ts';
 import { ranking } from './ranking.ts';
 import { vincular, vincularButtons } from './vincular.ts';
 
-export const COMMANDS: readonly Command[] = [partida, perfil, ranking, historial, vincular, desvincular, admin, ayuda];
+export const COMMANDS: readonly Command[] = [partida, perfil, ranking, historial, vincular, desvincular, admin, invitar, ayuda];
 export const BUTTONS: readonly ButtonHandler[] = [partidaButtons, vincularButtons, desvincularButtons, adminButtons];
 
 export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: readonly ButtonHandler[] = BUTTONS): Registry {
@@ -24,6 +26,15 @@ export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: 
     registry.buttons.set(handler.scope, handler);
   }
   return registry;
+}
+
+/**
+ * Lo que se envía a Discord al publicar. Todos los comandos son de servidor: el bot es
+ * público y sus comandos son globales, pero nada de lo que hace tiene sentido en un mensaje
+ * directo ni como aplicación personal (las partidas y el ranking son de un servidor).
+ */
+export function commandPayload(commands: readonly Command[] = COMMANDS) {
+  return commands.map((command) => ({ ...command.data.toJSON(), contexts: [InteractionContextType.Guild], integration_types: [ApplicationIntegrationType.GuildInstall] }));
 }
 
 const SUBCOMMAND = 1;

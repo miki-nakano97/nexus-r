@@ -10,7 +10,21 @@ La clave de desarrollo caduca cada 24 horas. Para un bot encendido de continuo h
 2. Describe el bot: uso privado para una comunidad pequeña, vincula cuentas con el reto del icono y muestra la clasificación. Riot exige registrar todo producto que use su API, aunque sea privado y gratuito.
 3. Cuando te la concedan, ponla en `RIOT_API_KEY` del archivo `.env` y reinicia el bot.
 
+**Bot público: hace falta la clave de producción.** Nexus-R es público (cualquiera puede añadirlo a su servidor), y la política de Riot (<https://developer.riotgames.com/docs/portal>, leída el 14/12/2026) no permite ofrecer un producto al público con una clave personal ni de desarrollo, ni siquiera mientras se espera la de producción. La personal vale para ti y una comunidad privada pequeña. Para abrirlo de verdad:
+
+1. **Register Product → Production API Key.** Riot suele pedir un prototipo que funcione y una web terminada que explique el producto.
+2. Mientras no la tengas, hay dos formas de cumplir: pasar el enlace de invitación solo a tu comunidad, o arrancar el bot sin `RIOT_API_KEY` (partidas, resultados, ranking e historial funcionan igual; solo se apagan `/vincular` y la clasificación de `/perfil`).
+
 Mientras la clave esté caducada, las partidas, los resultados, el ranking y el historial siguen funcionando: no dependen de Riot. Solo fallan `/vincular` y la actualización de la clasificación en `/perfil`, y en el registro del bot aparece `Riot rechaza la clave de la API`.
+
+## Bot público: lo que cambia
+
+- **Invitación:** `/invitar`, el botón de `/ayuda` y NEXUS (*Ruleta LoL → Nexus-R en Discord*) dan el mismo enlace. Quien lo use necesita el permiso «Gestionar servidor» en su servidor.
+- **Portal de Discord** (<https://discord.com/developers/applications> → tu aplicación): en *Bot*, «Public Bot» debe estar activado (lo está). En *Installation* conviene que el enlace por defecto instale en servidores con los ámbitos `bot` y `applications.commands` y los permisos *View Channels*, *Send Messages* y *Embed Links*: es el que usa el botón «Añadir aplicación» del perfil del bot. Hoy ese enlace solo pide `applications.commands`: quien lo use tendrá los comandos, pero el bot no entrará en el servidor y no podrá actualizar los mensajes de las partidas.
+- **Comandos:** `npm run comandos` los publica para todos los servidores. `npm run comandos:servidor` los pone solo en el de pruebas.
+- **Encendido:** un bot público que se apaga con tu PC deja sin servicio a todos los servidores. Cuando haya servidores de otras personas, pásalo a un servidor alquilado (Opción B).
+- **Crecimiento:** Discord pide verificar la aplicación cuando un bot llega a muchos servidores (el límite habitual es 100; compruébalo en el portal, en *App Verification*).
+- **Datos de otras personas:** el bot guarda IDs de Discord, nombres visibles y cuentas de Riot vinculadas de gente de otros servidores. `/desvincular` separa la cuenta de Riot. Si el bot crece, publica una política de privacidad que lo explique.
 
 ## Dónde tenerlo
 
@@ -57,7 +71,7 @@ No probado en este proyecto: son los pasos habituales para un programa de Node c
 3. Dentro de la carpeta, instala las dependencias: `npm ci --omit=dev`.
 4. Crea el archivo `.env` a partir de `.env.example` y protégelo: `chmod 600 .env`.
 5. Si vienes de otra máquina, trae tus datos (ver «Mudar el bot a otra máquina»).
-6. Publica los comandos una vez: `npm run comandos`.
+6. Publica los comandos una vez: `npm run comandos` (ya publicados si solo te mudas: son de la aplicación, no de la máquina).
 7. Crea un usuario sin privilegios para el bot y hazlo dueño de la carpeta.
 8. Crea `/etc/systemd/system/bot-lol.service`:
 

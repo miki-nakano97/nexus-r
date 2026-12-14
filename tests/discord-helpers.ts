@@ -15,7 +15,7 @@ import { fakeRiot, testDb, type FakeRiotAccount } from './helpers.ts';
 export const MIKI: FakeRiotAccount = { puuid: 'puuid-miki', gameName: 'Miki', tagLine: 'EUW', platform: 'euw1', iconId: 5, ranks: [{ queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp: 40, wins: 10, losses: 8 }] };
 
 export type SentEmbed = { title?: string; description?: string; fields?: { name: string; value: string; inline?: boolean }[]; thumbnail?: { url: string }; footer?: { text: string } };
-export type Sent = { method: string; embeds: SentEmbed[]; buttons: string[]; labels: string[]; ephemeral: boolean };
+export type Sent = { method: string; embeds: SentEmbed[]; buttons: string[]; labels: string[]; links: string[]; ephemeral: boolean };
 
 /** Generador determinista para los sorteos. */
 export function seeded(seed: number) {
@@ -70,6 +70,7 @@ export function fake(kind: 'command' | 'button', name: string, options: Record<s
       embeds: (payload.embeds ?? []).map((e: any) => e.toJSON()),
       buttons: components.map((c: any) => c.custom_id),
       labels: components.map((c: any) => c.label),
+      links: components.map((c: any) => c.url).filter(Boolean),
       ephemeral: payload.flags === 64,
     });
   };
