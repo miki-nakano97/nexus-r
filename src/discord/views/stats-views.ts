@@ -89,8 +89,11 @@ function rankingLine(row: RankingRow, order: RankingOrder): string {
   return `${who} · **${row.wins}** V · ${row.losses} D · ${percent(row.winRate)}${streakBadge(row.streak)}`;
 }
 
-/** `own` es la fila de quien lo pide: si no sale en la página, se le dice en qué puesto va. */
-export function rankingView(page: Page<RankingRow>, order: RankingOrder, own: RankingRow | null = null): View {
+/**
+ * `own` es la fila de quien lo pide: si no sale en la página, se le dice en qué puesto va.
+ * `leaderAvatar` es el avatar de quien va primero: se enseña en la primera página.
+ */
+export function rankingView(page: Page<RankingRow>, order: RankingOrder, own: RankingRow | null = null, leaderAvatar: string | null = null): View {
   if (!page.total) {
     const why = order === 'winrate' ? `Nadie ha jugado todavía ${MIN_GAMES_FOR_WIN_RATE} partidas, el mínimo para entrar en el ranking por porcentaje.` : 'Todavía no hay ninguna partida terminada. Cread una con `/partida crear`.';
     return view(infoEmbed('Ranking vacío', why));
@@ -102,6 +105,7 @@ export function rankingView(page: Page<RankingRow>, order: RankingOrder, own: Ra
     new EmbedBuilder()
       .setColor(COLORS.brand)
       .setTitle(`Ranking de la comunidad · ${ORDER_TITLE[order]}`)
+      .setThumbnail(page.page === 1 ? leaderAvatar : null)
       .setDescription(lines.join('\n'))
       .setFooter({ text: `${pageNote(page)}${plural(page.total, 'jugador', 'jugadores')}. 🔥 racha de victorias · 🧊 de derrotas.${minimum} ${COMMUNITY_NOTE}` }),
   );
@@ -116,14 +120,15 @@ function historyLine(entry: HistoryEntry): string {
   return `${base} · 🏆 ${TEAM_ICON[entry.winner]} ${TEAM_NAME[entry.winner]}${tail}`;
 }
 
-/** Historial del servidor o, con `playerName`, el de ese jugador. */
-export function historyView(page: Page<HistoryEntry>, playerName: string | null): View {
+/** Historial del servidor o, con `playerName`, el de ese jugador. `imageUrl`: el icono del servidor o el avatar del jugador. */
+export function historyView(page: Page<HistoryEntry>, playerName: string | null, imageUrl: string | null = null): View {
   const title = playerName ? `Historial de ${playerName}` : 'Historial de partidas';
   if (!page.total) return view(infoEmbed(title, playerName ? 'Todavía no ha terminado ninguna partida organizada con el bot.' : 'Todavía no hay ninguna partida terminada.'));
   return view(
     new EmbedBuilder()
       .setColor(COLORS.brand)
       .setTitle(title)
+      .setThumbnail(imageUrl)
       .setDescription(page.entries.map(historyLine).join('\n'))
       .setFooter({ text: `${pageNote(page)}${plural(page.total, 'partida', 'partidas')}. Para ver los equipos de una: /partida ver numero` }),
   );
@@ -131,7 +136,7 @@ export function historyView(page: Page<HistoryEntry>, playerName: string | null)
 
 // ───────────────────────── Cara a cara ─────────────────────────
 
-export type VersusPlayer = { id: string; name: string };
+export type VersusPlayer = { id: string; name: string; avatar?: string | null };
 
 export function versusView(a: VersusPlayer, b: VersusPlayer, result: VersusResult): View {
   const title = `Cara a cara · ${a.name} y ${b.name}`;
@@ -146,20 +151,22 @@ export function versusView(a: VersusPlayer, b: VersusPlayer, result: VersusResul
     return `**${matchTag(game.number)}** · ${formatLabel(game.teamSize)} · ${what} · ${shortDate(game.finishedAt)}`;
   });
 
-  return view(
-    new EmbedBuilder()
-      .setColor(COLORS.brand)
-      .setTitle(title)
-      .addFields({ name: '⚔️ Enfrentados', value: faced }, { name: '🤝 Juntos', value: same }, { name: 'Últimas coincidencias', value: recent.join('\n') })
-      .setFooter({ text: COMMUNITY_NOTE }),
-  );
+  // Una cara a cada lado: el primero junto al título y el segundo en la esquina.
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.brand)
+    .setTitle(title)
+    .setThumbnail(b.avatar ?? null)
+    .addFields({ name: '⚔️ Enfrentados', value: faced }, { name: '🤝 Juntos', value: same }, { name: 'Últimas coincidencias', value: recent.join('\n') })
+    .setFooter({ text: COMMUNITY_NOTE });
+  if (a.avatar) embed.setAuthor({ name: a.name, iconURL: a.avatar });
+  return view(embed);
 }
 
 // ───────────────────────── El servidor ─────────────────────────
 
 const SIDE_SHORT: Record<TeamSide, string> = { blue: 'Azul', red: 'Rojo' };
 
-export function guildStatsView(guildName: string, stats: GuildStats): View {
+export function guildStatsView(guildName: string, stats: GuildStats, iconUrl: string | null = null): View {
   const title = `Estadísticas de ${guildName || 'este servidor'}`;
   const { counts } = stats;
   if (!stats.finished) {
@@ -186,6 +193,7 @@ export function guildStatsView(guildName: string, stats: GuildStats): View {
   const embed = new EmbedBuilder()
     .setColor(COLORS.brand)
     .setTitle(title)
+    .setThumbnail(iconUrl)
     .setDescription(summary.join('\n'))
     .addFields({ name: 'Victorias por lado', value: sides.join('\n') }, { name: 'Formatos', value: formats, inline: true });
 

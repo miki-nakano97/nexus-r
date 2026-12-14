@@ -1,10 +1,24 @@
 // /vincular: une tu Discord con tu cuenta de Riot mediante el reto del icono.
 
 import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import type { RiotAccount } from '../../domain/players/player-repository.ts';
+import { championSplashUrl } from '../../riot/assets.ts';
 import { isPlatform, PLATFORM_INFO, PLATFORMS } from '../../riot/routing.ts';
 import { displayNameOf } from '../interaction-utils.ts';
-import type { ButtonHandler, Command } from '../types.ts';
+import type { AppContext, ButtonHandler, Command } from '../types.ts';
 import { alreadyCheckingView, cancelledView, challengeView, checkingView, confirmErrorView, ICON_MISMATCH_NOTE, LINK_SCOPE, linkedView, startErrorView } from '../views/link-views.ts';
+
+/** Icono de invocador e ilustración del campeón con más maestría de la cuenta recién vinculada. Puro adorno: nunca falla. */
+async function linkedArt(ctx: AppContext, account: RiotAccount): Promise<{ iconUrl: string | null; splashUrl: string | null }> {
+  try {
+    const iconUrl = account.profile.iconId === null ? null : await ctx.ddragon.profileIconUrl(account.profile.iconId);
+    const main = account.profile.masteries[0];
+    const champion = main ? (await ctx.ddragon.champions()).get(main.championId) : undefined;
+    return { iconUrl, splashUrl: champion ? championSplashUrl(champion.id) : null };
+  } catch {
+    return { iconUrl: null, splashUrl: null };
+  }
+}
 
 export const vincular: Command = {
   data: new SlashCommandBuilder()
@@ -55,7 +69,7 @@ export const vincularButtons: ButtonHandler = {
     });
     if (result.ok) {
       ctx.logger.info('Cuenta vinculada', { discordId: interaction.user.id, platform: result.account.platform });
-      await interaction.editReply(linkedView(result.account));
+      await interaction.editReply(linkedView(result.account, await linkedArt(ctx, result.account)));
     } else if (result.error === 'icon_mismatch') {
       // El reto sigue vivo: se vuelve a enseñar con el aviso y los mismos botones.
       await interaction.editReply(challengeView(result.challenge, await iconUrl(result.challenge), ICON_MISMATCH_NOTE));

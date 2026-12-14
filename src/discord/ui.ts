@@ -1,6 +1,7 @@
 // Piezas de presentación compartidas: colores, textos y formato. Sin lógica de negocio.
 
 import { EmbedBuilder, type ActionRowBuilder, type ButtonBuilder } from 'discord.js';
+import { RANK_TIERS, type RankTier } from '../riot/assets.ts';
 import type { RankEntry, RiotErrorKind } from '../riot/client.ts';
 
 export const COLORS = {
@@ -35,6 +36,28 @@ const TIERS: Record<string, string> = {
 const APEX = new Set(['MASTER', 'GRANDMASTER', 'CHALLENGER']);
 const QUEUES: Record<string, string> = { RANKED_SOLO_5x5: 'Solo/Dúo', RANKED_FLEX_SR: 'Flexible' };
 const QUEUE_ORDER = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'];
+
+/** Color del borde del mensaje para cada rango. */
+export const TIER_COLORS: Record<RankTier, number> = {
+  IRON: 0x6b5d5a,
+  BRONZE: 0xa0623a,
+  SILVER: 0x9fb0bd,
+  GOLD: 0xe0b34c,
+  PLATINUM: 0x3fb7a8,
+  EMERALD: 0x1fa866,
+  DIAMOND: 0x6c8cf5,
+  MASTER: 0xb05fd8,
+  GRANDMASTER: 0xdc4a4a,
+  CHALLENGER: 0x4fc3f7,
+};
+const DIVISIONS = ['IV', 'III', 'II', 'I'];
+const rankScore = (rank: RankEntry) => (RANK_TIERS as readonly string[]).indexOf(rank.tier) * 10_000 + DIVISIONS.indexOf(rank.division) * 1_000 + rank.lp;
+
+/** La clasificación más alta entre Solo/Dúo y Flexible, o null si no tiene ninguna. */
+export function bestRank(ranks: RankEntry[]): RankEntry | null {
+  return ranks.filter((r) => r.queue in QUEUES && (RANK_TIERS as readonly string[]).includes(r.tier)).sort((a, b) => rankScore(b) - rankScore(a) || QUEUE_ORDER.indexOf(a.queue) - QUEUE_ORDER.indexOf(b.queue))[0] ?? null;
+}
+export const tierColor = (rank: RankEntry | null): number => (rank ? TIER_COLORS[rank.tier as RankTier] ?? COLORS.brand : COLORS.brand);
 
 export function formatRank(rank: RankEntry): string {
   const tier = TIERS[rank.tier] ?? rank.tier;

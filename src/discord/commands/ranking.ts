@@ -2,6 +2,7 @@
 
 import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 import { RANKING_ORDERS, type RankingOrder } from '../../domain/stats/stats-service.ts';
+import { avatarById } from '../avatars.ts';
 import type { Command } from '../types.ts';
 import { rankingView } from '../views/stats-views.ts';
 
@@ -25,6 +26,10 @@ export const ranking: Command = {
     const chosen = interaction.options.getString('orden');
     const order: RankingOrder = isOrder(chosen) ? chosen : 'wins';
     const guildId = interaction.guildId ?? '';
-    await interaction.reply(rankingView(ctx.stats.ranking(guildId, order, interaction.options.getInteger('pagina') ?? 1), order, ctx.stats.standing(guildId, interaction.user.id, order)));
+    const page = ctx.stats.ranking(guildId, order, interaction.options.getInteger('pagina') ?? 1);
+    // La cara de quien va primero, en la primera página.
+    const leader = page.page === 1 ? page.entries[0] : undefined;
+    const leaderAvatar = leader ? await avatarById(interaction, leader.discordId) : null;
+    await interaction.reply(rankingView(page, order, ctx.stats.standing(guildId, interaction.user.id, order), leaderAvatar));
   },
 };

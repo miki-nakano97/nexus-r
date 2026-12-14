@@ -1,6 +1,7 @@
 // /versus: dos jugadores cara a cara en las partidas organizadas con el bot en este servidor.
 
 import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { avatarOf } from '../avatars.ts';
 import type { Command } from '../types.ts';
 import { errorEmbed } from '../ui.ts';
 import { versusView } from '../views/stats-views.ts';
@@ -22,6 +23,6 @@ export const versus: Command = {
     }
     // Quien pregunta (o el segundo jugador) va a la izquierda.
     const result = ctx.stats.versus(interaction.guildId ?? '', second.id, first.id);
-    await interaction.reply(versusView({ id: second.id, name: second.displayName }, { id: first.id, name: first.displayName }, result));
+    await interaction.reply(versusView({ id: second.id, name: second.displayName, avatar: avatarOf(second) }, { id: first.id, name: first.displayName, avatar: avatarOf(first) }, result));
   },
 };

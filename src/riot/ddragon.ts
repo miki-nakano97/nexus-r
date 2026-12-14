@@ -1,10 +1,13 @@
-// Data Dragon: los recursos públicos de Riot (las imágenes de los iconos de perfil y los
-// nombres de los campeones en español).
+// Data Dragon: los recursos públicos de Riot (las imágenes de los iconos de perfil y, de cada
+// campeón, su nombre en español y el identificador con el que se piden sus imágenes).
 // No necesita clave ni cuenta para el límite de peticiones.
 
 const VERSIONS_URL = 'https://ddragon.leagueoflegends.com/api/versions.json';
 const FALLBACK_VERSION = '16.24.1';
 const TTL_MS = 6 * 60 * 60 * 1_000;
+
+/** `id` es el identificador de Data Dragon («TahmKench»): con él se piden sus imágenes. */
+export type ChampionInfo = { id: string; name: string };
 
 type FetchJson = (url: string) => Promise<unknown>;
 
@@ -19,7 +22,7 @@ export class DataDragon {
   private readonly now: () => number;
   private version = FALLBACK_VERSION;
   private checkedAt: number | null = null;
-  private champions: { version: string; names: Map<number, string> } | null = null;
+  private known: { version: string; champions: Map<number, ChampionInfo> } | null = null;
 
   constructor(fetchJson: FetchJson = defaultFetch, now: () => number = Date.now) {
     this.fetchJson = fetchJson;
@@ -40,24 +43,29 @@ export class DataDragon {
   }
 
   /**
-   * Nombre de cada campeón por su clave numérica (la que usa la maestría). Si Data Dragon
-   * falla, devuelve lo último que se supo (o nada: quien lo pinta pone un texto de reserva).
+   * Cada campeón por su clave numérica (la que usa la maestría). Si Data Dragon falla,
+   * devuelve lo último que se supo (o nada: quien lo pinta pone un texto de reserva).
    */
-  async championNames(): Promise<Map<number, string>> {
+  async champions(): Promise<Map<number, ChampionInfo>> {
     const version = await this.latestVersion();
-    if (this.champions?.version === version) return this.champions.names;
+    if (this.known?.version === version) return this.known.champions;
     try {
-      const body = (await this.fetchJson(`https://ddragon.leagueoflegends.com/cdn/${version}/data/es_ES/champion.json`)) as { data?: Record<string, { key?: unknown; name?: unknown }> } | null;
-      const names = new Map<number, string>();
-      for (const champion of Object.values(body?.data ?? {})) {
+      const body = (await this.fetchJson(`https://ddragon.leagueoflegends.com/cdn/${version}/data/es_ES/champion.json`)) as { data?: Record<string, { id?: unknown; key?: unknown; name?: unknown }> } | null;
+      const champions = new Map<number, ChampionInfo>();
+      for (const [entry, champion] of Object.entries(body?.data ?? {})) {
         const key = Number(champion.key);
-        if (Number.isInteger(key) && typeof champion.name === 'string') names.set(key, champion.name);
+        if (Number.isInteger(key) && typeof champion.name === 'string') champions.set(key, { id: typeof champion.id === 'string' ? champion.id : entry, name: champion.name });
       }
-      if (names.size) this.champions = { version, names };
+      if (champions.size) this.known = { version, champions };
     } catch {
-      // Se usan los nombres anteriores.
+      // Se usa lo anterior.
     }
-    return this.champions?.names ?? new Map();
+    return this.known?.champions ?? new Map();
+  }
+
+  /** Solo los nombres. */
+  async championNames(): Promise<Map<number, string>> {
+    return new Map([...(await this.champions()).entries()].map(([key, champion]) => [key, champion.name]));
   }
 
   async profileIconUrl(iconId: number): Promise<string> {

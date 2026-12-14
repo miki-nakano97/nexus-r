@@ -93,6 +93,22 @@ El bot hace una copia de seguridad cada día y antes de cada cambio de esquema, 
 
 `.env` y `data/` no se suben a git.
 
+## Imágenes
+
+Los mensajes llevan arte de League of Legends. El bot solo enlaza las imágenes (Discord las carga): no descarga ni guarda ninguna, y si una no carga el mensaje sale igual.
+
+| Dónde | Qué imagen |
+|---|---|
+| `/perfil` | Borde del color del mejor rango y su emblema, icono de invocador junto al Riot ID, ilustración del campeón con más maestría y el avatar de Discord al pie. Sin clasificar o sin cuenta, el avatar ocupa el sitio del emblema. |
+| `/vincular` (cuenta vinculada) | Icono de invocador e ilustración del campeón principal. |
+| Mensaje de partida | Minimapa de la Grieta del Invocador en 5 vs 5 y del Abismo de los Lamentos en los formatos pequeños. Es un adorno: el bot no sabe en qué mapa se juega. |
+| `/ranking` | Avatar de quien va primero (en la primera página). |
+| `/versus` | Las caras de los dos jugadores. |
+| `/historial` · `/estadisticas` | Icono del servidor (o el avatar del jugador en su historial). |
+| `/ayuda` · `/invitar` | Avatar del bot. |
+
+De dónde salen (`src/riot/assets.ts`): campeones, iconos y mapas, de **Data Dragon**, el CDN oficial de Riot; los emblemas de rango, de **Community Dragon** (`raw.communitydragon.org`), un proyecto de la comunidad que publica los archivos del cliente, porque Riot no los sirve sueltos. Para dejar de usar Community Dragon basta con que `rankEmblemUrl` devuelva `null`.
+
 ## Aviso legal
 
 Este bot no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie implicado oficialmente en la producción o gestión de sus propiedades. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.

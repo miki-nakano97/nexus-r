@@ -4,7 +4,8 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'disc
 import type { ConfirmLinkResult, StartLinkResult } from '../../domain/players/linking-service.ts';
 import type { LinkChallenge, RiotAccount } from '../../domain/players/player-repository.ts';
 import { PLATFORM_INFO, platformShort } from '../../riot/routing.ts';
-import { COLORS, errorEmbed, formatRanks, infoEmbed, relativeTime, riotErrorMessage, successEmbed, view, type View } from '../ui.ts';
+import { rankEmblemUrl } from '../../riot/assets.ts';
+import { bestRank, COLORS, errorEmbed, formatRanks, infoEmbed, relativeTime, riotErrorMessage, successEmbed, view, type View } from '../ui.ts';
 
 export const LINK_SCOPE = 'vincular';
 export const UNLINK_SCOPE = 'desvincular';
@@ -35,9 +36,14 @@ export function challengeView(challenge: LinkChallenge, iconUrl: string, note?: 
   return view(embed, challengeButtons());
 }
 
-export function linkedView(account: RiotAccount): View {
+/** `art`: el icono de invocador y la ilustración de su campeón con más maestría, si se saben. */
+export function linkedView(account: RiotAccount, art: { iconUrl?: string | null; splashUrl?: string | null } = {}): View {
+  const level = account.profile.level ? ` Nivel ${account.profile.level}.` : '';
   return view(
-    successEmbed('Cuenta vinculada', `Tu Discord queda unido a **${riotIdOf(account)}**.`).addFields(
+    successEmbed('Cuenta vinculada', `Tu Discord queda unido a **${riotIdOf(account)}**.${level}\nMira cómo queda con \`/perfil\`.`)
+      .setThumbnail(art.iconUrl ?? rankEmblemUrl(bestRank(account.ranks)?.tier ?? null))
+      .setImage(art.splashUrl ?? null)
+      .addFields(
       { name: 'Región', value: PLATFORM_INFO[account.platform].label, inline: true },
       { name: 'Clasificación', value: formatRanks(account.ranks), inline: true },
     ),

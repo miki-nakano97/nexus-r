@@ -357,7 +357,7 @@ test('al vincular se guardan el nivel, el icono y la maestría, y se refrescan c
 test('/perfil enseña nivel, balance de clasificatorias y maestría con el nombre del campeón', async () => {
   const { account } = await linked();
   assert.equal(account!.profile.level, 312);
-  const champions = new Map([[103, 'Ahri']]);
+  const champions = new Map([[103, { id: 'Ahri', name: 'Ahri' }]]);
   assert.equal(masteryText(account, champions), '1. **Ahri** · nivel 12 · 345\u202f678 puntos\n2. **Campeón 62** · nivel 7 · 80\u202f500 puntos');
   assert.equal(masteryText(null), '');
 

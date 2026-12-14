@@ -29,7 +29,8 @@ src/
     routing.ts         plataformas, regiones y lectura del Riot ID
     rate-limiter.ts    ventanas deslizantes (20/s y 100/2 min por host)
     client.ts          endpoints oficiales, reintentos, errores tipados
-    ddragon.ts         imágenes públicas (iconos)
+    ddragon.ts         Data Dragon: iconos de perfil y, de cada campeón, nombre e identificador
+    assets.ts          direcciones del arte de LoL (ilustraciones, mapas, emblemas de rango)
   domain/
     players/           PlayerRepository (SQL) y LinkingService (reglas)
     matches/           MatchRepository (SQL), MatchService (ciclo de vida) y ResultService (resultado y correcciones)
@@ -137,6 +138,15 @@ in_progress ──un jugador indica el ganador──▶ awaiting_result ──co
 - **Duración:** va de `started_at` al resultado confirmado (`finished_at`), no al final real de la partida de LoL. Solo cuenta entre 1 y 180 minutos: si el resultado se confirma al día siguiente, esa partida no tiene duración y no entra en la media.
 - **Rendimiento:** cada consulta de detalle lee todas las participaciones terminadas del servidor (una fila por jugador y partida) y calcula en memoria. Con miles de partidas sigue siendo una consulta indexada y un recorrido; si un servidor llegara a decenas de miles, habría que guardar agregados.
 
+## Imágenes de los mensajes
+
+- **Solo enlaces:** `riot/assets.ts` construye direcciones y Discord carga la imagen. El bot no descarga, no guarda y no adjunta nada, así que no gasta red ni disco y un CDN caído no rompe ningún comando: el mensaje sale sin esa imagen.
+- **Fuentes:** Data Dragon (oficial de Riot) para ilustraciones de campeón (`cdn/img/champion/splash/<Id>_0.jpg`, sin versión), iconos de perfil y minimapas (`map11` Grieta, `map12` Abismo; con `STATIC_ART_VERSION`, porque las versiones viejas siguen publicadas). Community Dragon (comunidad) solo para los emblemas de rango (`rcp-fe-lol-shared-components/global/default/<rango>.png`, 500×500, los diez rangos y `unranked`). Comprobado el 14/12/2026: los 11 emblemas, los 2 mapas y 30 ilustraciones responden 200.
+- **Identificadores:** la maestría da la clave numérica del campeón; `DataDragon.champions()` la convierte en `{ id, name }` (`id` es el de las imágenes: «TahmKench», «MonkeyKing»). `championSplashUrl` solo acepta letras y cifras, así que nada que venga de fuera puede cambiar la ruta.
+- **Color y emblema:** `bestRank` elige la clasificación más alta entre Solo/Dúo y Flexible (a igualdad, Solo/Dúo) y `TIER_COLORS` da el color del borde. Solo se usa en el perfil propio de cada cuenta: no ordena ni compara jugadores.
+- **Discord:** `discord/avatars.ts` (`avatarOf`, `avatarById`, `guildIcon`, `botAvatar`) nunca lanza: sin usuario, sin icono o con Discord fallando devuelve `null`. El ranking pide a Discord el avatar de quien va primero (una llamada, solo en la primera página).
+- **Dónde va cada una:** tabla en el README. Las vistas siguen siendo funciones puras: reciben la dirección ya resuelta. `tests/assets.test.ts` (11 pruebas).
+
 ## Bot público y unión con NEXUS
 
 - **Público:** cualquiera puede añadir Nexus-R a su servidor con `/invitar`, el botón de `/ayuda` o el de NEXUS. El enlace (`discord/invite.ts`) pide solo ver canales, enviar mensajes e insertar enlaces, y fuerza la instalación en un servidor.
@@ -205,5 +215,7 @@ Políticas que nos afectan:
 | 4 | Resultado con confirmación, estadísticas en `/perfil`, `/historial`, `/ranking`, `/admin` con registro | Hecha y probada en un servidor real (14/12/2026) |
 | 5 | Pruebas de carga y estabilidad, copias automáticas, vigía y guía de despliegue | Hecha. El vigía está probado en Windows; los pasos de Linux y el arranque automático, no |
 | — | Bot público (Nexus-R), unión con NEXUS y estadísticas detalladas (`/versus`, `/estadisticas`, perfil con nivel y maestría) | Hecha el 14/12/2026. Lo nuevo de Discord está probado con pruebas automáticas, no a mano en un servidor |
+
+| — | Imágenes en los mensajes: emblema y color de rango, ilustración del campeón principal, minimapas, avatares e iconos | Hecha el 14/12/2026. Las direcciones están comprobadas en vivo; cómo queda en Discord no se ha visto a mano |
 
 Preparado para después (sin construir): temporadas, torneos, elo interno, MVP, estadísticas por campeón, equilibrio automático de equipos (la interfaz `TeamStrategy` ya existe).

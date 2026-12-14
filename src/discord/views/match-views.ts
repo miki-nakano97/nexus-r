@@ -6,6 +6,7 @@ import type { MatchResult } from '../../domain/matches/match-service.ts';
 import { teamsPending } from '../../domain/matches/result-service.ts';
 import { durationMinutes } from '../../domain/stats/insights.ts';
 import type { TeamSide } from '../../domain/teams/strategy.ts';
+import { mapIconUrl } from '../../riot/assets.ts';
 import { COLORS, errorEmbed, infoEmbed, minutesLabel, relativeTime, successEmbed, view, type View } from '../ui.ts';
 
 export const MATCH_SCOPE = 'partida';
@@ -110,12 +111,20 @@ function footerNote(status: MatchStatus): string {
   return '';
 }
 
+/**
+ * Adorno de la partida: el minimapa de la Grieta en un 5 vs 5 y el del Abismo de los Lamentos en
+ * los formatos pequeños, que es donde suelen jugarse. El bot no sabe en qué mapa se juega de
+ * verdad: es solo una imagen.
+ */
+export const matchArt = (teamSize: number): string => mapIconUrl(teamSize >= 5 ? 'rift' : 'abyss');
+
 /** El mensaje público de la partida. Se vuelve a dibujar entero en cada cambio. */
 export function lobbyView(match: MatchDetails): View {
   const embed = new EmbedBuilder()
     .setColor(STATUS_COLOR[match.status])
     .setTitle(`PARTIDA ${matchTag(match.number)} · ${formatLabel(match.teamSize)}`)
-    .setDescription(statusLine(match));
+    .setDescription(statusLine(match))
+    .setThumbnail(matchArt(match.teamSize));
 
   const hasTeams = match.participants.some((p) => p.team !== null);
   if (hasTeams) {
