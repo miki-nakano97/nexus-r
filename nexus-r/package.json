@@ -27,6 +27,8 @@
     "test:backups": "node tests/backups.mjs",
     "test:lol": "node tests/lol.mjs",
     "test:bot": "node tests/bot.mjs",
+    "test:programa": "node tests/programa.mjs",
+    "programa": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/instalar-programa.ps1",
     "copia": "node scripts/copias.mjs --ahora",
     "empaquetar": "node scripts/empaquetar.mjs",
     "instalar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/instalar-nexus.ps1",

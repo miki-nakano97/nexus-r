@@ -2,6 +2,9 @@
   [switch]$NoBrowser,   # sin navegador ni ventanas: los errores se lanzan (lo usan otros scripts)
   [switch]$Repair,      # reparación a fondo: reinstala dependencias, recompila y limpia cachés (nunca toca los datos)
   [switch]$Progress,    # muestra la ventana de progreso aunque se use -NoBrowser (pruebas)
+  [switch]$NoOpen,      # lo llama el programa NEXUS-R: con progreso y avisos, pero sin abrir nada al acabar (lo enseña su ventana)
+  [switch]$Restart,     # para el servidor de NEXUS de esta carpeta y lo arranca de nuevo
+  [switch]$Stop,        # solo apaga NEXUS (el «Salir» del programa)
   [int]$Port = 5173,
   [string]$NodePath = '' # fuerza un node.exe concreto (pruebas)
 )
@@ -73,6 +76,27 @@ function Close-Progress {
   try { [void]$script:uiPs.EndInvoke($script:uiHandle) } catch { }
   try { $script:uiPs.Dispose(); $script:uiRs.Close() } catch { }
   $script:ui = $null
+}
+
+# --- NEXUS como programa (scripts\instalar-programa.ps1) ---
+# Con el programa instalado, NEXUS se enseña en su ventana (NEXUS-R.exe) y no en el navegador.
+function Get-ProgramExe {
+  try { $exe = [string](Get-Content -LiteralPath (Join-Path $stateDir 'programa.json') -Raw -ErrorAction Stop | ConvertFrom-Json).exe } catch { return $null }
+  if ($exe -and (Test-Path -LiteralPath $exe)) { return $exe }
+  return $null
+}
+function Open-Nexus {
+  if ($NoOpen -or -not $interactive) { return }
+  $exe = Get-ProgramExe
+  if ($exe) { Start-Process -FilePath $exe -ArgumentList @('--raiz', ('"' + $projectRoot + '"'), '--puerto', [string]$Port); return }
+  Start-Process ($url + '/signin-with-chatgpt?return_to=/')
+}
+# Con el bloqueo «solo el programa» (marca solo-programa), el servidor solo atiende a quien trae la clave que
+# escribe al arrancar en programa.clave. El lanzador la necesita para probar la primera página.
+function Get-ProgramKey {
+  if (-not (Test-Path -LiteralPath (Join-Path $stateDir 'solo-programa'))) { return '' }
+  try { [void](Invoke-RestMethod -Uri ($url + '/__nexus/programa/estado') -TimeoutSec 5) } catch { }
+  try { return ([string](Get-Content -LiteralPath (Join-Path $stateDir 'programa.clave') -Raw -ErrorAction Stop)).Trim() } catch { return '' }
 }
 
 # --- Comprobaciones ---
@@ -384,7 +408,11 @@ function Get-FailureKind([string]$text) {
 }
 # La primera página tras reinstalar puede dar «Invalid hook call» (dos copias de React en la caché de Vite).
 function Test-FirstPage {
-  try { [void](Invoke-WebRequest -UseBasicParsing -Uri ($url + '/') -TimeoutSec 120); return 'ok' }
+  # La clave va en una sesión: PowerShell 5.1 no envía una cabecera Cookie puesta con -Headers.
+  $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+  $key = Get-ProgramKey
+  if ($key) { $session.Cookies.Add((New-Object System.Net.Cookie('nexus_programa', $key, '/', '127.0.0.1'))) }
+  try { [void](Invoke-WebRequest -UseBasicParsing -Uri ($url + '/') -WebSession $session -TimeoutSec 120); return 'ok' }
   catch {
     $status = 0
     try { $status = [int]$_.Exception.Response.StatusCode } catch { }
@@ -404,14 +432,21 @@ try {
   try { $ownsMutex = $mutex.WaitOne(1500) } catch [System.Threading.AbandonedMutexException] { $ownsMutex = $true }
   if (-not $ownsMutex) {
     # Otro lanzador está trabajando (quizá reparando): se espera hasta 10 minutos y luego se abre.
-    if ($interactive -and (Test-Nexus)) { Start-Process ($url + '/signin-with-chatgpt?return_to=/'); exit 0 }
+    if ($interactive -and -not $Restart -and -not $Stop -and (Test-Nexus)) { Open-Nexus; exit 0 }
     try { $ownsMutex = $mutex.WaitOne(600000) } catch [System.Threading.AbandonedMutexException] { $ownsMutex = $true }
     if (-not $ownsMutex) { throw 'NEXUS-R sigue preparándose en otra ventana. Espera un poco y vuelve a abrirlo.' }
   }
   Set-Location -LiteralPath $projectRoot
   New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
-  if (-not $Repair -and (Test-Nexus)) {
-    if ($interactive) { Start-Process ($url + '/signin-with-chatgpt?return_to=/') }
+  if ($Stop) {
+    # «Salir» del programa: se para el servidor de esta carpeta y lo que cuelgue de él. Nada más.
+    Stop-OwnServer 'NEXUS apagado desde el programa'
+    Stop-Orphans
+    Write-Log 'NEXUS-R apagado'
+    exit 0
+  }
+  if (-not $Repair -and -not $Restart -and (Test-Nexus)) {
+    Open-Nexus
     Write-Output ('NEXUS-R disponible en ' + $url)
     exit 0
   }
@@ -423,6 +458,7 @@ try {
   Assert-Local
   Remove-Aside
   if ($Repair) { Stop-OwnServer 'Reparación a fondo: servidor parado' }
+  elseif ($Restart) { Stop-OwnServer 'Reinicio pedido: servidor parado' }
   Clear-Port
   Stop-Orphans
   Clear-StaleVinextLock
@@ -470,7 +506,7 @@ try {
   }
   Write-Log 'NEXUS-R listo'
   Close-Progress
-  if ($interactive) { Start-Process ($url + '/signin-with-chatgpt?return_to=/') }
+  Open-Nexus
   Write-Output ('NEXUS-R disponible en ' + $url)
 } catch {
   $message = $_.Exception.Message
