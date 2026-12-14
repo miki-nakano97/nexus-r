@@ -1,11 +1,11 @@
 // NEXUS-R sin conexión (30/11/2026). Solo se registra en https (NEXUS en internet; ver app/pwa.tsx).
 // - Páginas y lecturas de /api: primero la red (5 s); si no hay, lo último guardado en este aparato.
 // - Archivos estáticos: lo guardado al instante y se refresca por detrás.
-// - Nunca guarda: inicio/cierre de sesión, Cloudflare Access, el envío del búnker, rangos de bytes,
+// - Nunca guarda: inicio/cierre de sesión, la vuelta de Google, Cloudflare Access, el envío del búnker, rangos de bytes,
 //   respuestas que no sean 200 del mismo origen. Al cerrar sesión se borra todo lo guardado.
 const CACHE = 'nexus-r-v1';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.svg'];
-const NEVER = [/^\/signin-with-chatgpt/, /^\/signout-with-chatgpt/, /^\/cdn-cgi\//, /^\/__nexus\//, /^\/api\/bunker\/sync/, /^\/api\/steam(\/|$)/];
+const NEVER = [/^\/signin-with-chatgpt/, /^\/signout-with-chatgpt/, /^\/auth\//, /^\/cdn-cgi\//, /^\/__nexus\//, /^\/api\/bunker\/sync/, /^\/api\/steam(\/|$)/];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL).catch(() => undefined)).then(() => self.skipWaiting()));
@@ -44,7 +44,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('range')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || NEVER.some(r => r.test(url.pathname))) {
-    if (url.pathname.startsWith('/signout-with-chatgpt')) caches.delete(CACHE);
+    // Al salir, y también al entrar (puede ser otra persona en el mismo navegador), se olvida lo guardado.
+    if (url.pathname.startsWith('/signout-with-chatgpt') || url.pathname.startsWith('/auth/')) caches.delete(CACHE);
     return;
   }
   if (request.mode === 'navigate') return event.respondWith(networkFirst(request, '/'));

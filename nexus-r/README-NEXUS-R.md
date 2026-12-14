@@ -68,7 +68,18 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Solo funciona con el PC encendido. Añádelo a la pantalla de inicio para abrirlo como una app.
   - Para volver a cerrarlo: `scripts\activar-movil.ps1 -Desactivar`.
 
-- Desde el 30/11/2026, **NEXUS en internet**: funciona siempre, en el PC y en el móvil, aunque el PC esté apagado, y cada persona tiene su propia cuenta (su email) con su propio archivo y su propio búnker.
+- Desde el 14/12/2026, **NEXUS en internet con «Entrar con Google»**: una web abierta en la que cada persona entra con su cuenta de Google y se le crea su NEXUS, vacío y separado de los demás. Tu archivo de este PC no se toca y pasa a ser tu **cuenta original**. Pasos (los das tú; ninguno necesita enseñar una contraseña a nadie):
+  1. Crea una cuenta gratis en cloudflare.com y ejecuta `npx wrangler login`.
+  2. En console.cloud.google.com crea un proyecto → «Pantalla de consentimiento de OAuth» (tipo Externo, nombre NEXUS-R, tu email; solo los permisos `openid`, `email` y `profile`; los enlaces a `/privacidad` y `/condiciones` los añades cuando el paso 3 te dé la dirección de la web) → «Credenciales» → «Crear credenciales» → «ID de cliente de OAuth» → **Aplicación web**. Copia el **ID de cliente**.
+  3. `npm run nube:desplegar -- --google-id <ID de cliente> --propietario <tu email de Google> --contacto <email de contacto>`. Al acabar te dice la dirección de la web y el «URI de redireccionamiento» exacto: pégalo en el cliente de Google (`https://…/auth/google/callback`).
+  4. `npm run nube:clave-google` y pega el **secreto de cliente** cuando lo pida. Hasta entonces la web responde 503 y no entra nadie.
+  5. `npm run nube:subir-datos -- --email <tu email de Google> --nombre <tu nombre> --psn <tu PSN>` pasa tu archivo de este PC a tu cuenta original (solo lee este PC).
+  6. Entra en la web con Google, guarda otra vez tu clave de Steam en Conexiones y, si quieres, vincula Bunker Diario.
+  - Mientras la pantalla de consentimiento de Google esté «En pruebas» solo entran los emails que añadas como usuarios de prueba (hasta 100). Para abrirla a cualquiera hay que pulsar «Publicar aplicación»; con solo esos tres permisos Google no suele pedir verificación (sí puede pedirla si subes un logotipo).
+  - Opcionales del paso 3: `--max-cuentas <n>` (tope de cuentas; la tuya nunca se queda fuera) y `--cuota-mb <n>` (espacio para archivos por cuenta; 500 MB por defecto).
+  - Cada persona puede descargar su copia y borrar su cuenta entera en Conexiones → Tu cuenta. La cuenta original no se puede borrar desde la web.
+  - Las páginas de privacidad y condiciones (`app/privacidad`, `app/condiciones`) son un borrador: léelas y ajústalas antes de abrir la web al público.
+- Alternativa cerrada, del 30/11/2026: en vez de Google, **Cloudflare Access** (solo entran los emails que tú pongas en su política). Desde el 30/11/2026, **NEXUS en internet**: funciona siempre, en el PC y en el móvil, aunque el PC esté apagado, y cada persona tiene su propia cuenta (su email) con su propio archivo y su propio búnker.
   1. Crea una cuenta gratis en Cloudflare y, en la carpeta de NEXUS, ejecuta `npx wrangler login`.
   2. `npm run nube:desplegar`. Crea la base de datos, el almacén de archivos y la web. R2 pide un método de pago aunque los primeros 10 GB son gratis.
   3. Cloudflare → Workers y Pages → nexus-r → Ajustes → Dominios y rutas → workers.dev → activa **Cloudflare Access**. En la política, pon los emails de las personas que pueden entrar. Copia el equipo (xxx.cloudflareaccess.com) y la etiqueta AUD.

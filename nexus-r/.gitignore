@@ -50,6 +50,7 @@ next-env.d.ts
 !/build/sites-worker.ts
 !/build/mobile-access.ts
 !/build/cloud-auth.ts
+!/build/google-auth.ts
 !/build/backup-plugin.ts
 
 /dist/

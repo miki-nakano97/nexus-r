@@ -1,13 +1,15 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {UserRound,ShieldCheck,Copy,Check,Link2,Unlink,LoaderCircle,LogOut} from 'lucide-react';
+import {UserRound,ShieldCheck,Copy,Check,Link2,Unlink,LoaderCircle,LogOut,Trash2} from 'lucide-react';
+import {DELETE_PHRASE} from './lib/cloud';
 
 /** Conexiones → Tu cuenta y Bunker Diario (NEXUS en internet). */
-type Profile={name:string;psn:string;email:string;cloud:boolean};
+type Profile={name:string;psn:string;email:string;cloud:boolean;provider?:'google'|'access'|null;owner?:boolean};
 const when=(iso:string|null)=>iso?new Date(iso).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'todavía no';
 async function errorOf(r:Response,fallback:string){try{return ((await r.json()) as {error?:string}).error||fallback;}catch{return fallback;}}
 
-export function AccountBox({profile,saved}:{profile:Profile;saved:(p:Profile)=>void}){
+export function AccountBox({profile,saved,compact=false}:{profile:Profile;saved:(p:Profile)=>void;compact?:boolean}){
+ const extras=profile.cloud&&!compact; // en la bienvenida solo se pide el nombre
  const [name,setName]=useState(profile.name),[psn,setPsn]=useState(profile.psn);
  const [busy,setBusy]=useState(false),[note,setNote]=useState(''),[error,setError]=useState('');
  async function save(e:React.FormEvent){
@@ -21,15 +23,41 @@ export function AccountBox({profile,saved}:{profile:Profile;saved:(p:Profile)=>v
  }
  return <div className="psn-box account-box">
   <h3><UserRound size={20}/> Tu cuenta</h3>
-  {profile.cloud&&profile.email&&<p>Has entrado como <b>{profile.email}</b>. Cada persona entra con su email y tiene su propio NEXUS, separado de los demás.</p>}
+  {extras&&profile.owner&&<span className="tag tag-on">CUENTA ORIGINAL</span>}
+  {extras&&profile.email&&<p>Has entrado {profile.provider==='google'?'con Google ':''}como <b>{profile.email}</b>. Cada persona entra con su cuenta y tiene su propio NEXUS, separado de los demás: nadie más ve el tuyo.</p>}
   <form onSubmit={save} className="account-form">
    <label>TU NOMBRE<input value={name} maxLength={40} onChange={e=>setName(e.target.value)} placeholder="Cómo quieres que te llame NEXUS"/></label>
    <label>USUARIO DE PSN (OPCIONAL)<input value={psn} maxLength={16} onChange={e=>setPsn(e.target.value)} pattern="([A-Za-z][A-Za-z0-9_\-]{2,15})?" placeholder="Para enlazar tu perfil de PSNProfiles"/></label>
    <div className="account-actions"><button className="outline" disabled={busy}>{busy?<LoaderCircle className="spin" size={15}/>:<Check size={15}/>} GUARDAR</button>{note&&<span role="status">{note}</span>}
-    {profile.cloud&&<a className="text-link" href="/signout-with-chatgpt"><LogOut size={13}/> Cerrar sesión</a>}</div>
+    {extras&&<a className="text-link" href="/signout-with-chatgpt"><LogOut size={13}/> Cerrar sesión</a>}</div>
   </form>
   {error&&<p className="form-error" role="alert">{error}</p>}
+  {extras&&!profile.owner&&<DeleteAccount/>}
  </div>;
+}
+
+/** Borrar la cuenta entera (solo en NEXUS en internet): hay que escribir la frase para confirmar. */
+export function DeleteAccount(){
+ const [open,setOpen]=useState(false),[text,setText]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function remove(e:React.FormEvent){
+  e.preventDefault();setBusy(true);setError('');
+  try{
+   // Con muchos archivos el borrado va por tandas: se repite hasta que el servidor dice que ha terminado.
+   for(let i=0;i<40;i++){
+    const r=await fetch('/api/me',{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({confirm:text.trim()})});
+    if(!r.ok)throw new Error(await errorOf(r,'No se pudo borrar la cuenta.'));
+    if(((await r.json()) as {done?:boolean}).done){try{localStorage.clear();}catch{/* modo privado */}window.location.assign('/signout-with-chatgpt');return;}
+   }
+   throw new Error('Quedan archivos por borrar. Vuelve a pulsar el botón.');
+  }catch(err){setError(err instanceof Error?err.message:'No se pudo borrar la cuenta.');setBusy(false);}
+ }
+ if(!open)return <button type="button" className="delete account-delete" onClick={()=>setOpen(true)}><Trash2 size={14}/> Borrar mi cuenta</button>;
+ return <form className="account-delete-form" onSubmit={remove}>
+  <p><b>Esto borra tu NEXUS entero y no se puede deshacer:</b> tus juegos, anime, películas, historias con sus capítulos, tus archivos subidos y tu conexión con Steam. Si quieres conservar algo, descarga antes la copia completa en Tus datos.</p>
+  <label>ESCRIBE «{DELETE_PHRASE}» PARA CONFIRMAR<input value={text} onChange={e=>setText(e.target.value)} autoComplete="off" spellCheck={false}/></label>
+  <div className="account-actions"><button className="delete" disabled={busy||text.trim()!==DELETE_PHRASE}>{busy?<LoaderCircle className="spin" size={15}/>:<Trash2 size={15}/>} BORRAR TODO</button><button type="button" className="outline" disabled={busy} onClick={()=>{setOpen(false);setText('');setError('');}}>Cancelar</button></div>
+  {error&&<p className="form-error" role="alert">{error}</p>}
+ </form>;
 }
 
 /** Archivo, la primera vez: NEXUS no trae el nombre de nadie, así que cada persona pone el suyo. */
@@ -37,8 +65,8 @@ export function WelcomeCard({profile,saved}:{profile:Profile;saved:(p:Profile)=>
  return <section className="welcome-card" aria-labelledby="welcome-title">
   <div className="eyebrow"><span/> PRIMERA VEZ</div>
   <h2 id="welcome-title">Bienvenido a tu NEXUS<span className="red">.</span></h2>
-  <p>Todo lo que guardes aquí vive solo en este PC: juegos, anime, películas, historias y tu disciplina. ¿Cómo quieres que te llame?</p>
-  <AccountBox profile={{...profile,name:''}} saved={saved}/>
+  <p>{profile.cloud?'Esta es tu cuenta, recién creada y vacía. Todo lo que guardes aquí es solo tuyo y lo ves desde cualquier dispositivo en el que entres: juegos, anime, películas, historias y tu disciplina.':'Todo lo que guardes aquí vive solo en este PC: juegos, anime, películas, historias y tu disciplina.'} ¿Cómo quieres que te llame?</p>
+  <AccountBox compact profile={{...profile,name:profile.cloud?profile.name:''}} saved={saved}/>
  </section>;
 }
 

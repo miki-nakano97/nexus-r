@@ -346,7 +346,8 @@ function Initialize-Database {
     @('0003_activity.sql', 'activity-schema.log', 'el historial de juego'),
     @('0004_achievements.sql', 'achievements-schema.log', 'la crónica de logros'),
     @('0005_writing.sql', 'writing-schema.log', 'La Forja'),
-    @('0006_cloud.sql', 'cloud-schema.log', 'las cuentas y el Bunker en internet')
+    @('0006_cloud.sql', 'cloud-schema.log', 'las cuentas y el Bunker en internet'),
+    @('0007_accounts.sql', 'accounts-schema.log', 'el registro de cuentas')
   )
   foreach ($step in $steps) {
     if ((Invoke-Wrangler @('--file', ('drizzle/' + $step[0])) $step[1]) -ne 0) { throw ('No se pudo preparar ' + $step[2] + '. Consulta .sites-runtime\' + $step[1] + '.') }
