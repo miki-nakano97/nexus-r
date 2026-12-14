@@ -65,13 +65,15 @@ Dónde está cada cosa, en corto:
 
 ## Abrirla
 
-En el PC donde está instalada, con el acceso directo **NEXUS-R** del escritorio. Detrás hay un lanzador (`scripts/abrir-nexus.ps1`) que:
+Desde el 14/12/2026 NEXUS-R es un **programa de escritorio**: el icono NEXUS-R abre `NEXUS-R.exe`, una ventana propia sin navegador (`nexus-r/programa/NexusR.cs`, C# con WebView2, compilado en el propio PC con `scripts/instalar-programa.ps1`). Por dentro es la misma web servida en local. Al cerrar la ventana se queda en la bandeja (para el móvil y las copias) y «Salir» lo apaga. Con el bloqueo «solo el programa», ningún navegador ni otra aplicación del PC puede abrir NEXUS: el servidor solo atiende a quien trae una clave que cambia en cada arranque y que solo pone esa ventana. Los móviles emparejados entran como siempre.
+
+El programa arranca NEXUS con el lanzador de siempre. Detrás hay un lanzador (`scripts/abrir-nexus.ps1`) que:
 
 1. evita arrancar dos veces;
 2. comprueba que nada esté roto y lo repara solo si puede (dependencias, compilación, un servidor colgado, un bloqueo viejo);
 3. hace una copia de seguridad si la última tiene más de 20 horas;
 4. aplica las migraciones;
-5. arranca el servidor en `http://127.0.0.1:5173` y abre el navegador.
+5. arranca el servidor en `http://127.0.0.1:5173` y lo enseña en la ventana del programa (o en el navegador, si el programa no está instalado).
 
 Nunca toca tus datos. Si no puede leerlos, avisa y no arranca.
 
