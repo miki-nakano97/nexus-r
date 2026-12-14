@@ -1,0 +1,3 @@
+# Un archivo: cada fichero se guarda byte a byte, sin convertir finales de línea.
+# (Los scripts de PowerShell necesitan su BOM y su CRLF; los de shell, su LF.)
+* -text
