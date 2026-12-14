@@ -25,6 +25,19 @@ export function inviteUrl(clientId: string = BOT_CLIENT_ID) {
 }
 
 const count = z.number().int().min(0);
+/**
+ * Detalle de las partidas terminadas (lados, formatos, duración, actividad por día). Lo añadió
+ * el bot el 14/12/2026 y aquí es opcional en todas partes: un bot anterior sigue leyéndose.
+ * Son solo recuentos: ningún dato de jugadores.
+ */
+const detailSchema = z.object({
+  victoriasAzul: count,
+  victoriasRojo: count,
+  formatos: z.array(z.object({ formato: count, partidas: count })).max(10),
+  duracionMedia: z.number().min(0).max(600).nullable(),
+  actividad: z.array(z.object({ dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), partidas: count })).max(62),
+  jugadoresActivos: count,
+});
 export const botSchema = z.object({
   version: z.literal(1),
   generado: z.string(),
@@ -39,14 +52,17 @@ export const botSchema = z.object({
     riot: z.boolean(),
   }),
   totales: z.object({ servidores: count, jugadores: count, cuentasVinculadas: count, partidas: count, terminadas: count, enMarcha: count, canceladas: count }),
+  detalle: detailSchema.optional(),
   servidores: z.array(z.object({
     id: z.string().max(40), nombre: z.string().max(200), icono: z.string().max(500).nullable(), miembros: count.nullable(),
     presente: z.boolean(), partidas: count, terminadas: count, enMarcha: count, ultima: z.string().nullable(),
+    canceladas: count.optional(), jugadores: count.optional(), victoriasAzul: count.optional(), victoriasRojo: count.optional(),
   })).max(200),
-  recientes: z.array(z.object({ servidor: z.string().max(200), numero: count, formato: count, estado: z.string().max(40), ganador: z.string().max(10).nullable(), fecha: z.string() })).max(50),
+  recientes: z.array(z.object({ servidor: z.string().max(200), numero: count, formato: count, estado: z.string().max(40), ganador: z.string().max(10).nullable(), fecha: z.string(), jugadores: count.optional(), minutos: z.number().min(0).max(600).nullable().optional() })).max(50),
   comandos: z.array(z.object({ nombre: z.string().max(60), descripcion: z.string().max(200) })).max(60),
 });
 export type BotSummary = z.infer<typeof botSchema>;
+export type BotDetail = z.infer<typeof detailSchema>;
 
 /** Solo imágenes del CDN de Discord, por HTTPS. */
 export function discordImage(url: string | null | undefined) {
@@ -85,6 +101,8 @@ export const BOT_COMMANDS: { nombre: string; descripcion: string }[] = [
   { nombre: 'perfil', descripcion: 'Muestra el perfil de un jugador' },
   { nombre: 'ranking', descripcion: 'Clasificación de la comunidad (solo partidas organizadas con el bot)' },
   { nombre: 'historial', descripcion: 'Partidas terminadas de la comunidad o de un jugador' },
+  { nombre: 'versus', descripcion: 'Dos jugadores cara a cara: cuánto han jugado juntos y enfrentados' },
+  { nombre: 'estadisticas', descripcion: 'Cifras y récords de la comunidad en este servidor' },
   { nombre: 'vincular', descripcion: 'Vincula tu cuenta de League of Legends con tu usuario de Discord' },
   { nombre: 'desvincular', descripcion: 'Desvincula tu cuenta de League of Legends' },
   { nombre: 'admin resultado', descripcion: 'Administradores: fija o corrige el resultado de una partida' },
@@ -118,6 +136,28 @@ export function ago(iso: string | null | undefined, now: Date) {
   if (hours < 24) return `hace ${hours} h`;
   const days = Math.round(hours / 24);
   return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
+}
+
+/** 95 → «1 h 35 min». */
+export function minutesLabel(minutes: number) {
+  const m = Math.max(0, Math.round(minutes));
+  return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`;
+}
+
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+/** «2026-12-09» → «9 dic». Lo que no sea una fecha se devuelve tal cual. */
+export function dayLabel(day: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+  return match && month ? `${Number(match[3])} ${month}` : day;
+}
+
+/** Reparto en porcentajes enteros que suman 100, o null si no hay nada que repartir. */
+export function sideShare(azul: number, rojo: number): { azul: number; rojo: number } | null {
+  const total = azul + rojo;
+  if (!(total > 0)) return null;
+  const share = Math.round((azul / total) * 100);
+  return { azul: share, rojo: 100 - share };
 }
 
 export type BotState = 'online' | 'connecting' | 'silent' | 'unknown';

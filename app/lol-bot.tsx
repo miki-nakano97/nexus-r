@@ -1,17 +1,45 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {ArrowUpRight,Check,Copy,RefreshCw} from 'lucide-react';
-import {BOT_CACHE,BOT_COMMANDS,BOT_NAME,BOT_PROXY,ago,botState,formatLabel,inviteUrl,matchLabel,matchNumber,parseBot,plural,type BotSummary} from './lib/discord-bot';
+import ColumnChart from './column-chart';
+import {BOT_CACHE,BOT_COMMANDS,BOT_NAME,BOT_PROXY,ago,botState,dayLabel,formatLabel,inviteUrl,matchLabel,matchNumber,minutesLabel,parseBot,plural,sideShare,type BotDetail,type BotSummary} from './lib/discord-bot';
 
 /**
  * Nexus-R en Discord (/?s=lol&t=bot): el bot de NEXUS para organizar partidas de League of Legends.
  * Siempre: qué hace, sus comandos y el botón para añadirlo a un servidor (es público).
- * En el PC donde vive el bot, además: estado en directo, recuentos, servidores y últimas partidas,
- * leídos de su API local de solo lectura. Sin datos de jugadores. Última lectura en localStorage `nexus-bot`.
+ * En el PC donde vive el bot, además: estado en directo, recuentos, actividad por día, victorias
+ * por lado, duración media, servidores y últimas partidas, leídos de su API local de solo
+ * lectura. Sin datos de jugadores. Última lectura en localStorage `nexus-bot`.
  */
 export async function fetchBot():Promise<BotSummary|null>{
  try{const r=await fetch(BOT_PROXY+'/v1/resumen',{signal:AbortSignal.timeout(4000),cache:'no-store'});if(r.ok&&(r.headers.get('content-type')||'').includes('json'))return parseBot(await r.json());}catch{/* sin bot en este PC */}
  return null;
+}
+
+/**
+ * Lo que se sabe de las partidas terminadas: actividad por día, victorias por lado y unas pocas
+ * cifras. Los dos lados no se distinguen solo por el color: cada uno lleva su nombre y su número.
+ */
+export function BotDetailView({detail,finished,cancelled,stale}:{detail:BotDetail;finished:number;cancelled:number;stale:boolean}){
+ if(finished<1)return <p className="nxbot-empty">Todavía no hay ninguna partida terminada. Cuando las haya, aquí saldrán la actividad por día, las victorias de cada lado y la duración media.</p>;
+ const share=sideShare(detail.victoriasAzul,detail.victoriasRojo);
+ const facts:[string,string][]=[
+  ['Duración media',detail.duracionMedia!==null?minutesLabel(detail.duracionMedia):'Sin datos'],
+  ['Jugadores activos · 30 días',detail.jugadoresActivos.toLocaleString('es-ES')],
+  ['Canceladas',cancelled.toLocaleString('es-ES')],
+  ['Formatos',detail.formatos.map(f=>formatLabel(f.formato)+' · '+f.partidas).join(', ')||'Sin datos'],
+ ];
+ return <div className={'nxbot-detail'+(stale?' stale':'')}>
+  {detail.actividad.length>0&&<ColumnChart id="nxbot-activity" title="Partidas por día" subtitle={'Terminadas · '+detail.actividad.length+' días'} format={n=>plural(n,'partida','partidas')} axisFormat={n=>Number.isInteger(n)?String(n):''} tableHeader={['Día','Partidas']}
+   columns={detail.actividad.map((d,i)=>({key:d.dia,label:dayLabel(d.dia),axisLabel:i%2===(detail.actividad.length-1)%2?dayLabel(d.dia).split(' ')[0]:'',value:d.partidas}))}/>}
+  <div className="nxbot-facts">
+   {share&&<section className="nxbot-sides" aria-labelledby="nxbot-sides-title"><h3 id="nxbot-sides-title">Victorias por lado</h3>
+    <div className="nxbot-sidebar" role="img" aria-label={'Azul '+detail.victoriasAzul+' ('+share.azul+' %), Rojo '+detail.victoriasRojo+' ('+share.rojo+' %)'}><i className="blue" style={{width:share.azul+'%'}}/><i className="red" style={{width:share.rojo+'%'}}/></div>
+    <div className="nxbot-sidelegend"><span className="blue"><b>{detail.victoriasAzul}</b> Azul · {share.azul} %</span><span className="red">Rojo · {share.rojo} % <b>{detail.victoriasRojo}</b></span></div>
+   </section>}
+   <dl className="nxbot-dl">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  </div>
+ </div>;
 }
 
 const STATE_TEXT={online:'EN LÍNEA',connecting:'CONECTANDO',silent:'SIN RESPUESTA',unknown:''} as const;
@@ -22,6 +50,7 @@ export function BotView({data,live,now,reload,loading}:{data:BotSummary|null;liv
  const commands=data?.comandos.length?data.comandos:BOT_COMMANDS;
  const copy=()=>{void navigator.clipboard?.writeText(url).then(()=>{setCopied(true);window.setTimeout(()=>setCopied(false),2200);}).catch(()=>{});};
  const t=data?.totales;
+ const withPlayers=!!data?.recientes.some(m=>m.jugadores!==undefined),withMinutes=!!data?.recientes.some(m=>typeof m.minutos==='number');
  return <section className="lol-panel nxbot" aria-label={name+' en Discord'}>
   <div className="nxbot-hero">
    {data?.bot.avatar?<img className="nxbot-avatar" src={data.bot.avatar} alt="" width={96} height={96} referrerPolicy="no-referrer"/>:<span className="nxbot-avatar nxbot-mark" aria-hidden="true">N</span>}
@@ -55,16 +84,18 @@ export function BotView({data,live,now,reload,loading}:{data:BotSummary|null;liv
    {([[t.servidores,'Servidores'],[t.jugadores,'Jugadores'],[t.cuentasVinculadas,'Cuentas vinculadas'],[t.partidas,'Partidas'],[t.terminadas,'Terminadas'],[t.enMarcha,'En marcha']] as const).map(([n,label])=><div key={label}><b>{n.toLocaleString('es-ES')}</b><small>{label}</small></div>)}
   </div>}
 
+  {data?.detalle&&t&&<div className="nxbot-block"><h3>Actividad</h3><BotDetailView detail={data.detalle} finished={t.terminadas} cancelled={t.canceladas} stale={!live}/></div>}
+
   {data&&data.servidores.length>0&&<div className="nxbot-block"><h3>Servidores <small>{data.servidores.length<t!.servidores?'los '+data.servidores.length+' primeros de '+t!.servidores:data.servidores.length}</small></h3>
    <ul className="nxbot-servers">{data.servidores.map(s=><li key={s.id} className={s.presente?'':'gone'}>
     {s.icono?<img src={s.icono} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer"/>:<span className="nxbot-server-mark" aria-hidden="true">{(s.nombre.trim().charAt(0)||'?').toUpperCase()}</span>}
-    <div><b>{s.nombre||'Servidor'}</b><small>{[s.miembros!==null?plural(s.miembros,'miembro','miembros'):null,s.presente?null:'el bot ya no está'].filter(Boolean).join(' · ')||' '}</small></div>
+    <div><b>{s.nombre||'Servidor'}</b><small>{[s.miembros!==null?plural(s.miembros,'miembro','miembros'):null,s.jugadores?plural(s.jugadores,'jugador','jugadores'):null,s.presente?null:'el bot ya no está'].filter(Boolean).join(' · ')||' '}</small>{s.terminadas>0&&s.victoriasAzul!==undefined&&s.victoriasRojo!==undefined&&<small>Azul {s.victoriasAzul} – {s.victoriasRojo} Rojo</small>}</div>
     <div className="nxbot-server-count"><b>{s.partidas}</b><small>{s.partidas===1?'partida':'partidas'}{s.enMarcha>0?' · '+s.enMarcha+' en marcha':''}</small></div>
    </li>)}</ul></div>}
 
   {data&&data.recientes.length>0&&<div className="nxbot-block"><h3>Últimas partidas</h3>
-   <table className="nxbot-matches"><thead><tr><th scope="col">Partida</th><th scope="col">Servidor</th><th scope="col">Formato</th><th scope="col">Estado</th><th scope="col">Cuándo</th></tr></thead>
-   <tbody>{data.recientes.map((m,i)=><tr key={i}><td>{matchNumber(m.numero)}</td><td>{m.servidor}</td><td>{formatLabel(m.formato)}</td><td className={'nxbot-match '+(m.estado==='finished'?(m.ganador||''):m.estado)}>{matchLabel(m.estado,m.ganador)}</td><td>{ago(m.fecha,now)}</td></tr>)}</tbody></table></div>}
+   <table className="nxbot-matches"><thead><tr><th scope="col">Partida</th><th scope="col">Servidor</th><th scope="col">Formato</th>{withPlayers&&<th scope="col" className="nxbot-extra">Jugadores</th>}<th scope="col">Estado</th>{withMinutes&&<th scope="col" className="nxbot-extra">Duración</th>}<th scope="col">Cuándo</th></tr></thead>
+   <tbody>{data.recientes.map((m,i)=><tr key={i}><td>{matchNumber(m.numero)}</td><td>{m.servidor}</td><td>{formatLabel(m.formato)}</td>{withPlayers&&<td className="nxbot-extra">{m.jugadores!==undefined?m.jugadores+' de '+m.formato*2:''}</td>}<td className={'nxbot-match '+(m.estado==='finished'?(m.ganador||''):m.estado)}>{matchLabel(m.estado,m.ganador)}</td>{withMinutes&&<td className="nxbot-extra">{typeof m.minutos==='number'?minutesLabel(m.minutos):''}</td>}<td>{ago(m.fecha,now)}</td></tr>)}</tbody></table></div>}
 
   <div className="nxbot-block"><h3>Comandos <small>{commands.length}</small></h3>
    <ul className="nxbot-commands">{commands.map(c=><li key={c.nombre}><code>/{c.nombre}</code><span>{c.descripcion}</span></li>)}</ul></div>
