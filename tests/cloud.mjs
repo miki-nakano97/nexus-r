@@ -339,7 +339,8 @@ await test('each account: storage quota, deleting it for good, and the original 
  assert.ok(C.isCloud('google')&&C.isCloud('access'));assert.ok(!C.isCloud(undefined)&&!C.isCloud('sites'));assert.equal(C.authProvider('google'),'google');assert.equal(C.authProvider(''),null);
  const MB=1024*1024;assert.equal(C.quotaBytes(undefined),500*MB);assert.equal(C.quotaBytes('50'),50*MB);assert.equal(C.quotaBytes('nope'),500*MB);
  assert.equal(C.quotaProblem({bytes:10*MB,files:3},20*MB,500*MB),null);
- assert.match(C.quotaProblem({bytes:490*MB,files:3},20*MB,500*MB),/No queda espacio/);assert.match(C.quotaProblem({bytes:0,files:C.MAX_FILES},1,500*MB),/máximo de 400 archivos/);
+ assert.equal(C.quotaProblem({bytes:490*MB,files:3},20*MB,500*MB),'No cabe: tu cuenta tiene 500 MB para archivos, llevas 490 MB y este ocupa 20 MB. Borra los que no uses en Tus datos.');
+ assert.match(C.quotaProblem({bytes:0.5*MB,files:1},0.6*MB,1*MB),/tiene 1,0 MB para archivos, llevas 0,5 MB y este ocupa 0,6 MB/,'small sizes are not rounded to 0');assert.match(C.quotaProblem({bytes:0,files:C.MAX_FILES},1,500*MB),/máximo de 400 archivos/);
  // Borrar una cuenta tiene que alcanzar todas las tablas con datos de una persona: las de las migraciones.
  const created=new Set();for(const f of ['0000_chunky_mystique','0001_wise_scarlet_spider','0002_anime','0003_activity','0004_achievements','0005_writing','0006_cloud','0007_accounts'])
   for(const m of readFileSync('drizzle/'+f+'.sql','utf8').matchAll(/CREATE TABLE (?:IF NOT EXISTS )?`?([a-z_]+)`?/gi))created.add(m[1]);

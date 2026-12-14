@@ -3,6 +3,7 @@
 .landing-top{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:1180px;width:100%;margin:0 auto;padding:22px 0}
 .landing-brand{display:flex;align-items:center;gap:10px;font-size:24px;font-weight:800;letter-spacing:-1px}
 .landing-brand img{width:28px;height:28px}
+.landing-brand b{font-weight:800}
 .landing-brand span{color:var(--red)}
 .landing-top nav{display:flex;gap:18px;font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:var(--muted)}
 .landing-top nav a:hover{color:var(--text)}
@@ -47,8 +48,8 @@
 .legal h2{font-size:20px;margin:34px 0 8px}
 .legal p,.legal li{font-size:15px;line-height:1.7;color:#c6c0c8}
 .legal ul{padding-left:20px;margin:8px 0}
-.legal .legal-date{font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:var(--muted)}
-.legal a{text-decoration:underline;text-underline-offset:2px}
+.legal .legal-date{font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:var(--muted);margin:0 0 22px}
+.legal a:not(.landing-brand){text-decoration:underline;text-underline-offset:2px}
 .legal-back{display:inline-block;margin-top:38px;font:11px 'IBM Plex Mono',monospace;letter-spacing:.8px}
 
 .account-box .tag{display:inline-block;margin:0 0 10px}
@@ -58,3 +59,4 @@
 .account-delete-form label{display:flex;flex-direction:column;gap:8px;font:9px 'IBM Plex Mono',monospace;color:#c79aa5;letter-spacing:.6px}
 .account-delete-form input{background:#0d0b0f;border:1px solid #5a2330;color:#f3e6e9;padding:11px;font:14px Barlow,Arial,sans-serif}
 .account-delete-form .delete{display:inline-flex;align-items:center;gap:8px;min-height:38px}
+.account-delete-form .account-actions{margin-top:14px}

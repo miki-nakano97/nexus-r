@@ -87,10 +87,11 @@ export function quotaBytes(setting: string | undefined) {
   const mb = Number(setting);
   return (Number.isFinite(mb) && mb >= 1 ? Math.min(mb, 50_000) : DEFAULT_QUOTA_MB) * 1024 * 1024;
 }
+const megas = (bytes: number) => { const mb = bytes / 1048576; return (mb < 10 ? mb.toFixed(1).replace('.', ',') : String(Math.round(mb))) + ' MB'; };
 /** Por qué no cabe un archivo nuevo, o null si cabe. */
 export function quotaProblem(used: { bytes: number; files: number }, add: number, limit: number): string | null {
   if (used.files >= MAX_FILES) return 'Has llegado al máximo de ' + MAX_FILES + ' archivos. Borra los que no uses en Tus datos.';
-  if (used.bytes + add > limit) return 'No queda espacio: tu cuenta tiene ' + Math.round(limit / 1048576) + ' MB para archivos y llevas ' + Math.round(used.bytes / 1048576) + ' MB. Borra los que no uses en Tus datos.';
+  if (used.bytes + add > limit) return 'No cabe: tu cuenta tiene ' + megas(limit) + ' para archivos, llevas ' + megas(used.bytes) + ' y este ocupa ' + megas(add) + '. Borra los que no uses en Tus datos.';
   return null;
 }
 
