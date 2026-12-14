@@ -1,0 +1,13 @@
+// /ayuda: lista de comandos y el aviso legal que exige Riot.
+
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import type { Command } from '../types.ts';
+import { helpView } from '../views/profile-views.ts';
+
+export const ayuda: Command = {
+  data: new SlashCommandBuilder().setName('ayuda').setDescription('Qué hace el bot y qué comandos tiene'),
+
+  async execute(interaction, ctx) {
+    await interaction.reply({ ...helpView(ctx.config.botName, ctx.commandList), flags: MessageFlags.Ephemeral });
+  },
+};

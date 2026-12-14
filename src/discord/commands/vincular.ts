@@ -1,0 +1,63 @@
+// /vincular: une tu Discord con tu cuenta de Riot mediante el reto del icono.
+
+import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { isPlatform, PLATFORM_INFO, PLATFORMS } from '../../riot/routing.ts';
+import { displayNameOf } from '../interaction-utils.ts';
+import type { ButtonHandler, Command } from '../types.ts';
+import { cancelledView, challengeView, confirmErrorView, ICON_MISMATCH_NOTE, LINK_SCOPE, linkedView, startErrorView } from '../views/link-views.ts';
+
+export const vincular: Command = {
+  data: new SlashCommandBuilder()
+    .setName('vincular')
+    .setDescription('Vincula tu cuenta de League of Legends con tu usuario de Discord')
+    .setContexts(InteractionContextType.Guild)
+    .addStringOption((o) => o.setName('riot_id').setDescription('Tu Riot ID con el tag, por ejemplo: Miki#EUW').setRequired(true).setMinLength(5).setMaxLength(30))
+    .addStringOption((o) =>
+      o
+        .setName('region')
+        .setDescription('Solo si el bot no detecta bien tu región')
+        .addChoices(...PLATFORMS.map((p) => ({ name: PLATFORM_INFO[p].label, value: p }))),
+    ),
+
+  async execute(interaction, ctx) {
+    // Riot puede tardar más de los 3 segundos que da Discord: se responde «pensando» primero.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const region = interaction.options.getString('region');
+    const result = await ctx.linking.startLink({
+      discordId: interaction.user.id,
+      displayName: displayNameOf(interaction),
+      riotId: interaction.options.getString('riot_id', true),
+      platform: isPlatform(region) ? region : null,
+    });
+    if (!result.ok) {
+      await interaction.editReply(startErrorView(result));
+      return;
+    }
+    await interaction.editReply(challengeView(result.challenge, await ctx.ddragon.profileIconUrl(result.challenge.requiredIconId)));
+  },
+};
+
+export const vincularButtons: ButtonHandler = {
+  scope: LINK_SCOPE,
+
+  async execute(interaction, action, ctx) {
+    await interaction.deferUpdate();
+    if (action === 'cancelar') {
+      ctx.linking.cancelLink(interaction.user.id);
+      await interaction.editReply(cancelledView());
+      return;
+    }
+    const result = await ctx.linking.confirmLink(interaction.user.id);
+    if (result.ok) {
+      ctx.logger.info('Cuenta vinculada', { discordId: interaction.user.id, platform: result.account.platform });
+      await interaction.editReply(linkedView(result.account));
+    } else if (result.error === 'icon_mismatch') {
+      // El reto sigue vivo: se vuelve a enseñar con el aviso y los mismos botones.
+      await interaction.editReply(challengeView(result.challenge, await ctx.ddragon.profileIconUrl(result.challenge.requiredIconId), ICON_MISMATCH_NOTE));
+    } else if (result.error === 'riot_error') {
+      await interaction.followUp({ ...confirmErrorView(result), flags: MessageFlags.Ephemeral });
+    } else {
+      await interaction.editReply(confirmErrorView(result));
+    }
+  },
+};
