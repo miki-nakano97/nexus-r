@@ -154,6 +154,13 @@ await test('program: source fits the Windows C# compiler, uses the lock cookie, 
  assert.ok(!/\.wrangler|\.dev\.vars(?!`)/.test(installer.replace(/# Los datos[^\n]*/,'')),'the installer never touches the data');
  for(const f of ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt'])assert.ok(statSync('programa/webview2/'+f).size>1000,f);
  assert.match(readFileSync('programa/NexusR.manifest','utf8'),/level="asInvoker"/,'no administrator rights');
+ assert.match(cs,/args\[i\] == "--bandeja"/);assert.match(cs,/if \(options\.Tray\) \{ if \(Session\.IsOff\(options\)\) return 0; \}\s*else Session\.TurnOn\(options\);/,'Salir keeps it off until the user opens it');
+ assert.match(cs,/if \(!options\.Tray\) \{ try \{ using \(EventWaitHandle other/,'the always-on check never brings the window to the front');
+ assert.match(cs,/\(quiet \? "-NoBrowser" : "-NoOpen"\)/,'unattended starts show no windows');assert.match(cs,/Start\(false, true\);\s*\}\s*private void ShowWindow/,'the watchdog restarts quietly');
+ assert.match(cs,/Session\.TurnOff\(options\);[^\n]*\n\s*try \{ RunLauncher\("-Stop"/);assert.match(cs,/DateTime\.Now < nextTry/,'failed starts back off');
+ assert.match(installer,/\$taskName = 'NEXUS-R siempre encendido'/);assert.match(installer,/-Execute \$exe -Argument '--bandeja'/);assert.match(installer,/-ExecutionTimeLimit \(\[TimeSpan\]::Zero\)/);
+ assert.match(installer,/-LogonType Interactive -RunLevel Limited/,'the task runs as the user, never elevated');assert.match(installer,/if \(\$Quitar\) \{\s*\[void\]\(Remove-AlwaysOn\)/);
+ assert.ok(installer.indexOf('if ($Prueba)')<installer.indexOf('Set-AlwaysOn\n')||installer.indexOf('if ($Prueba) {')<installer.indexOf('$how = Set-AlwaysOn'),'a test build registers nothing');
  assert.ok(!installer.includes("GetFolderPath('MyDocuments')"),'the Windows Documents folder can live inside OneDrive');assert.match(installer,/\$env:USERPROFILE 'Documents\\NEXUS-R-programa'/);
 });
 

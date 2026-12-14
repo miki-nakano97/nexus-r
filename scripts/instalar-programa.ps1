@@ -4,6 +4,8 @@
   [switch]$SinBloqueo,          # el programa se instala, pero el navegador de este PC puede seguir abriendo NEXUS
   [switch]$SinAccesoDirecto,    # no toca el acceso directo del escritorio
   [switch]$Prueba,              # solo compila en -Destino: no toca el bloqueo, el acceso directo ni el registro del programa
+  [switch]$SiempreEncendido,    # además crea la tarea de Windows que arranca NEXUS al iniciar sesión y lo vuelve a levantar si se cierra solo
+  [switch]$SinSiempreEncendido, # solo quita esa tarea: NEXUS vuelve a encenderse cuando lo abras tú
   [switch]$Quitar               # vuelve a NEXUS en el navegador: quita el bloqueo, el programa y restaura el acceso directo
 )
 # NEXUS-R como programa (14/12/2026): compila programa\NexusR.cs con el compilador de C# que trae Windows
@@ -11,6 +13,11 @@
 # WebView2 de Microsoft (programa\webview2). Desde entonces NEXUS se abre con NEXUS-R.exe, en su ventana,
 # y con el bloqueo puesto ningún navegador de este PC puede entrar. No necesita permisos de administrador.
 # Los datos (.wrangler\state y .dev.vars) no se tocan.
+#
+# Siempre encendido (14/12/2026, «arranca para siempre nexus»): -SiempreEncendido crea la tarea de Windows
+# «NEXUS-R siempre encendido», del propio usuario y sin permisos de administrador. Al iniciar sesión y cada
+# 5 minutos lanza NEXUS-R.exe --bandeja: si ya está encendido no hace nada; si no, arranca NEXUS con su icono
+# junto al reloj, sin ventana. «Salir» lo apaga hasta que se abra a mano o se inicie sesión otra vez.
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $stateDir = Join-Path $projectRoot '.sites-runtime'
@@ -22,6 +29,7 @@ $exe = Join-Path $Destino 'NEXUS-R.exe'
 $mark = Join-Path $stateDir 'solo-programa'
 $registry = Join-Path $stateDir 'programa.json'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NEXUS-R.lnk'
+$taskName = 'NEXUS-R siempre encendido'
 
 function Write-Utf8([string]$path, [string]$text) { [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false))) }
 
@@ -31,6 +39,34 @@ function Stop-Program {
   foreach ($p in $running) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop } catch { } }
   if ($running.Count) { Start-Sleep -Seconds 2 }
   return $running.Count
+}
+
+function Remove-AlwaysOn {
+  $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+  if (-not $task) { return $false }
+  Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
+  return $true
+}
+
+function Set-AlwaysOn {
+  $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+  $action = New-ScheduledTaskAction -Execute $exe -Argument '--bandeja' -WorkingDirectory $Destino
+  # Cada 5 minutos, para siempre: si el programa sigue vivo, «IgnoreNew» hace que no se lance otro.
+  $every5 = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5)
+  $atLogon = New-ScheduledTaskTrigger -AtLogOn -User $user
+  $atLogon.Delay = 'PT30S'   # medio minuto de margen para que OneDrive tenga los archivos a mano
+  # Sin límite de tiempo (por defecto Windows mata las tareas a las 72 horas), también con batería.
+  $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+  $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+  $description = 'Mantiene NEXUS-R encendido: lo arranca en la bandeja al iniciar sesión y comprueba cada 5 minutos que sigue ahí. Se quita con scripts\instalar-programa.ps1 -SinSiempreEncendido.'
+  try {
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($atLogon, $every5) -Settings $settings -Principal $principal -Description $description -Force | Out-Null
+    return 'inicio'
+  } catch {
+    # Si Windows no deja crear el disparador «al iniciar sesión», queda la comprobación de cada 5 minutos.
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($every5) -Settings $settings -Principal $principal -Description $description -Force | Out-Null
+    return 'cada5'
+  }
 }
 
 function Set-Shortcut([string]$target, [string]$arguments, [string]$workDir, [string]$icon) {
@@ -44,7 +80,14 @@ function Set-Shortcut([string]$target, [string]$arguments, [string]$workDir, [st
   $link.Save()
 }
 
+if ($SinSiempreEncendido) {
+  if (Remove-AlwaysOn) { Write-Output 'Hecho: NEXUS-R ya no arranca solo. Sigue encendido ahora; desde que lo apagues, se enciende cuando lo abras tú.' }
+  else { Write-Output 'NEXUS-R no tenía puesto el «siempre encendido».' }
+  exit 0
+}
+
 if ($Quitar) {
+  [void](Remove-AlwaysOn)
   Remove-Item -LiteralPath $mark -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath $registry -Force -ErrorAction SilentlyContinue
   Remove-Item -LiteralPath (Join-Path $stateDir 'programa.clave') -Force -ErrorAction SilentlyContinue
@@ -102,4 +145,14 @@ Write-Output ('Hecho: NEXUS-R es ahora un programa. Está en ' + $Destino + '.')
 if (-not $SinAccesoDirecto) { Write-Output 'El icono NEXUS-R del escritorio ya abre el programa.' }
 if ($SinBloqueo) { Write-Output 'Sin bloqueo: el navegador de este PC también puede abrir NEXUS.' }
 else { Write-Output 'Bloqueo puesto: NEXUS solo se abre desde el programa (y desde tus móviles emparejados).' }
-if ($closed) { Write-Output 'La ventana del programa estaba abierta y se ha cerrado para actualizarla: ábrela otra vez.' }
+$always = [bool](Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue)
+if ($SiempreEncendido) {
+  $how = Set-AlwaysOn
+  $always = $true
+  if ($how -eq 'inicio') { Write-Output 'Siempre encendido: NEXUS-R arranca solo al iniciar sesión en Windows y vuelve si se cierra sin que tú lo apagues.' }
+  else { Write-Output 'Siempre encendido: NEXUS-R se enciende solo en los 5 minutos siguientes a iniciar sesión y vuelve si se cierra sin que tú lo apagues.' }
+}
+# Con «siempre encendido», el programa recién instalado vuelve ya a la bandeja (la tarea lo lanza).
+if ($always) { Remove-Item -LiteralPath (Join-Path $Destino 'apagado-a-mano') -Force -ErrorAction SilentlyContinue; Start-ScheduledTask -TaskName $taskName }
+if ($closed -and $always) { Write-Output 'La ventana del programa estaba abierta y se ha cerrado para actualizarla: vuelve a estar junto al reloj.' }
+elseif ($closed) { Write-Output 'La ventana del programa estaba abierta y se ha cerrado para actualizarla: ábrela otra vez.' }
