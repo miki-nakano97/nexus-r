@@ -1,0 +1,25 @@
+# Este repositorio guarda código y documentación. Datos y claves, nunca.
+# Cada proyecto tiene además su propio .gitignore.
+
+# Claves
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+
+# Datos
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.wrangler/
+.sites-runtime/
+
+# Lo que se regenera
+node_modules/
+dist/
+*.log
+
+# Bunker Diario: el .exe se compila con instalar.bat
+bunker-diario/*.exe
