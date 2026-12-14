@@ -1,0 +1,6 @@
+import {z} from 'zod';
+import {mediaSchema,personalSchema,saveSchema,seriesSchema,prefsSchema,shelfSchema,characterSchema} from './model';
+export const backupSchema=z.object({version:z.literal(2),library:z.array(z.object({media:mediaSchema,personal:personalSchema,revision:z.number().int().positive(),added:z.string().datetime(),updated:z.string().datetime()}).superRefine((x,c)=>{const r=saveSchema.safeParse(x);if(!r.success)c.addIssue({code:'custom',message:'Progreso no válido en la copia.'});})).max(500),series:z.array(seriesSchema).max(500),prefs:prefsSchema,shelves:z.array(shelfSchema).max(500),characters:z.array(characterSchema).max(500),activity:z.array(z.object({id:z.string().max(100),title:z.string().max(300),date:z.string().datetime(),delta:z.number().int(),status:z.string().max(40)})).max(2000)}).superRefine((a,c)=>{
+ for(const values of [a.library.map(x=>x.media.id),a.series.map(x=>x.id),a.shelves.map(x=>x.id),a.characters.map(x=>x.id),a.activity.map(x=>x.id)])if(new Set(values).size!==values.length)c.addIssue({code:'custom',message:'La copia contiene identificadores duplicados.'});
+ if(a.library.some(x=>!a.series.some(s=>s.id===x.personal.seriesId)))c.addIssue({code:'custom',message:'Falta una ficha principal en la copia.'});
+});

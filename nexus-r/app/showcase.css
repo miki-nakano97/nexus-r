@@ -1,0 +1,139 @@
+/* NEXUS-R showcase layer (26/11/2026): home pulse, "Ahora mismo", 100 % shelf, cinematic game page,
+   command palette details, shared world navigation and motion. Loaded after globals.css and evolution.css.
+   Every animation is switched off by the global prefers-reduced-motion rule in globals.css. */
+
+/* Ambient depth: two faint red glows behind the whole app. */
+body{background:radial-gradient(1200px 600px at 92% -8%,#ff304a12,transparent 60%),radial-gradient(900px 500px at -10% 105%,#ff304a0c,transparent 60%),var(--bg);background-attachment:fixed}
+
+/* Entrance: sections rise in, one after another. */
+@keyframes nx-rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes nx-glow{0%,100%{box-shadow:0 0 0 0 #ff304a00}50%{box-shadow:0 0 22px 0 #ff304a33}}
+main>.hero,main>.pulse-strip,main>.spotlight,main>.worlds,main>.archive-feed,main>.perfect-shelf,main>.gaming-activity,main>.gaming-dashboard,.year-report>*{animation:nx-rise .6s cubic-bezier(.2,.7,.2,1) both}
+main>.pulse-strip{animation-delay:.08s}main>.spotlight{animation-delay:.16s}main>.worlds{animation-delay:.24s}main>.archive-feed{animation-delay:.3s}main>.perfect-shelf{animation-delay:.36s}
+.year-report>*:nth-child(2){animation-delay:.06s}.year-report>*:nth-child(3){animation-delay:.12s}.year-report>*:nth-child(4){animation-delay:.18s}.year-report>*:nth-child(n+5){animation-delay:.24s}
+.brand i{animation:nx-glow 3.2s ease-in-out infinite}
+
+/* Cards respond to the pointer. */
+.entry-card .cover img{transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity .3s}
+.entry-card:hover .cover img{transform:scale(1.045)}
+.entry-card:hover h3{color:#fff}
+.world:hover .world-icon{transform:rotate(-12deg) scale(1.06);opacity:.36;transition:transform .5s,opacity .5s}
+/* Room for the live line under each world's copy. */
+/* A <button> centres its content vertically; keep the top row at the top. */
+.worlds .world{height:290px;display:flex;flex-direction:column;justify-content:flex-start}
+.perfect-shelf .section-heading h2 span:not(.red){color:inherit}
+.world-live{display:inline-flex;align-items:center;gap:7px;margin-top:9px;font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;color:#d9cfd6;text-transform:uppercase}
+.world-live i{width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 10px var(--red)}
+
+/* Picture() hides its loading label with [hidden]; the display rules below must not override it. */
+.spot-art .image-loading[hidden],.spot-poster .image-loading[hidden],.shelf-art .image-loading[hidden],.gd-art .image-loading[hidden]{display:none}
+
+/* Pulse: lifetime numbers under the hero. */
+.pulse-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--line);border-top:0;background:linear-gradient(180deg,#130f14,#0f0e11)}
+.pulse-strip article{padding:18px 18px 16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:3px;min-width:0}
+.pulse-strip article:first-child{border-left:0}
+.pulse-strip strong{font:600 32px 'Barlow Condensed',sans-serif;line-height:1;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pulse-strip article:nth-child(3) strong{color:var(--red)}
+.pulse-strip article>span{font:12px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;color:#c4bcc6;margin-top:6px}
+.pulse-strip small{font-size:11px;color:var(--muted)}
+
+/* "Ahora mismo" */
+.spotlight-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);gap:14px}
+.spot{position:relative;display:flex;text-align:left;min-height:280px;border:1px solid var(--line);background:#121014;overflow:hidden;padding:0;transition:border-color .25s,transform .25s}
+.spot:hover{border-color:var(--red);transform:translateY(-3px)}
+.spot-art{position:absolute;inset:0}
+.spot-art img,.spot-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s cubic-bezier(.2,.7,.2,1),opacity .3s}
+.spot:hover .spot-art img,.spot:hover .spot-poster img{transform:scale(1.06)}
+.spot-art .image-loading,.spot-poster .image-loading{position:absolute;inset:0;display:grid;place-items:center;font:9px 'IBM Plex Mono',monospace;color:#6f6874}
+.spot-art .placeholder,.spot-poster .placeholder{position:absolute;inset:0}
+.spot-shade{position:absolute;inset:0;background:linear-gradient(90deg,#0c0b0ef2 0%,#0c0b0ecc 38%,#0c0b0e33 75%,transparent),linear-gradient(0deg,#0c0b0e 0%,transparent 45%)}
+.spot-body{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;padding:22px;width:100%}
+.spot-game .spot-body{max-width:min(520px,78%)}
+.spot-kicker{display:inline-flex;align-items:center;gap:7px;font:10px 'IBM Plex Mono',monospace;letter-spacing:1.1px;color:#ff8597}
+.spot strong{font:700 34px/1.02 'Barlow Condensed',sans-serif;letter-spacing:.2px;color:#fff;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.spot-anime strong,.spot-story strong{font-size:26px}
+.spot-meta{font-size:13px;color:#cfc7d0}
+.spot-meter{display:block;position:relative;height:6px;background:#3a1720;border-radius:3px;margin:8px 0 18px;max-width:340px}
+.spot-meter i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:3px}
+.spot-meter small{position:absolute;top:10px;left:0;font:10px 'IBM Plex Mono',monospace;color:#b9b0bb;white-space:nowrap}
+.spot-cta{display:inline-flex;align-items:center;gap:7px;margin-top:6px;font:600 10px 'IBM Plex Mono',monospace;letter-spacing:.8px;text-transform:uppercase;color:var(--text)}
+.spot:hover .spot-cta{color:var(--red)}
+.spot-anime,.spot-story{flex-direction:column}
+.spot-poster{position:relative;display:block;height:170px;flex-shrink:0;overflow:hidden;background:#1a161d}
+.spot-poster::after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#121014 0%,transparent 60%)}
+.spot-anime .spot-poster img{object-position:50% 20%}
+.spot-anime .spot-body,.spot-story .spot-body{padding:4px 18px 18px;justify-content:flex-start}
+
+/* Vitrina del 100 % */
+.perfect-shelf .section-heading h2{display:flex;align-items:center;gap:9px}
+.shelf-controls{display:flex;align-items:center;gap:8px}
+.shelf-controls>button{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);color:#c4bcc6;background:#121014}
+.shelf-controls>button:hover{border-color:var(--red);color:var(--red)}
+.shelf-controls .shelf-all{width:auto;padding:0 12px;display:inline-flex;gap:6px;font:10px 'IBM Plex Mono',monospace;letter-spacing:.8px;text-transform:uppercase}
+.shelf-track{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,260px);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 14px;scrollbar-width:thin;scrollbar-color:#4b2a38 transparent}
+.shelf-card{scroll-snap-align:start;text-align:left;display:flex;flex-direction:column;gap:6px;padding:0;min-width:0}
+.shelf-art{position:relative;display:block;aspect-ratio:460/215;overflow:hidden;border:1px solid #3a2a32;background:#161216}
+.shelf-art img{width:100%;height:100%;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity .3s}
+.shelf-card:hover .shelf-art{border-color:var(--red)}
+.shelf-card:hover .shelf-art img{transform:scale(1.06)}
+.shelf-art .image-loading{position:absolute;inset:0;display:grid;place-items:center;font:9px 'IBM Plex Mono',monospace;color:#6f6874}
+.shelf-badge{position:absolute;left:8px;top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 7px;background:#0c0b0ee0;border:1px solid #ff304a88;font:600 9px 'IBM Plex Mono',monospace;color:#ffd0d7;letter-spacing:.6px}
+.shelf-card strong{font:600 16px 'Barlow Condensed',sans-serif;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-card small{font-size:11px;color:var(--muted)}
+
+/* Cinematic game page */
+.modal.game-modal{max-width:980px;padding:0;overflow:hidden}
+.game-modal .close{z-index:3;background:#0c0b0eb0}
+.game-detail{display:flex;flex-direction:column}
+.gd-hero{position:relative;height:300px;overflow:hidden;background:#161216}
+.gd-art{position:absolute;inset:0}
+.gd-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:nx-kenburns 18s ease-in-out infinite alternate}
+@keyframes nx-kenburns{from{transform:scale(1.02)}to{transform:scale(1.1) translate(-1.5%,-1%)}}
+.gd-art .image-loading{position:absolute;inset:0;display:grid;place-items:center;font:9px 'IBM Plex Mono',monospace;color:#6f6874}
+.gd-art .placeholder{position:absolute;inset:0}
+.gd-shade{position:absolute;inset:0;background:linear-gradient(0deg,#151217 0%,#151217d9 22%,#15121766 55%,#15121722 100%),linear-gradient(90deg,#151217cc,transparent 60%)}
+.gd-title{position:absolute;left:32px;right:90px;bottom:22px;display:flex;flex-direction:column;gap:8px}
+.gd-title h2{font:700 54px/0.98 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 4px 30px #000c;overflow-wrap:anywhere}
+.gd-rating{align-self:flex-start;padding:4px 9px;border:1px solid #ff304a88;background:#0c0b0ecc;font:600 11px 'IBM Plex Mono',monospace;color:#ffd0d7}
+.gd-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#2a2330;border-block:1px solid #2a2330}
+.gd-stats article{background:#151217;padding:16px 20px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.gd-stats span{font:12px 'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;color:#a99fab}
+.gd-stats strong{display:flex;align-items:center;gap:8px;font:600 26px 'Barlow Condensed',sans-serif;color:var(--text);white-space:nowrap}
+.gd-stats small{font-size:11px;color:var(--muted)}
+.gd-meter{display:block;position:relative;height:6px;background:#3a1720;border-radius:3px}
+.gd-meter i{position:absolute;inset:0 auto 0 0;background:var(--red);border-radius:3px}
+.gd-muted{line-height:1.5}
+.gd-actions{display:flex;gap:10px;flex-wrap:wrap;padding:18px 32px 0}
+.gd-actions .outline{margin:0}
+.gd-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding:8px 32px 0}
+.gd-columns h3{margin-top:18px}
+.gd-columns .activity-chart{margin-top:18px}
+.game-detail>.delete{margin:14px 32px 28px;align-self:flex-start}
+.game-modal .form-error{margin:0 32px 24px}
+
+/* Command palette details */
+.global-search kbd{font:9px 'IBM Plex Mono',monospace;color:#7b7480;border:1px solid #2e2a33;padding:2px 5px;white-space:nowrap}
+.global-group{padding:8px 10px 4px!important;font:9px 'IBM Plex Mono',monospace!important;letter-spacing:1px;text-transform:uppercase;color:#7f7884!important}
+.global-results button svg{flex-shrink:0}
+.global-results .first-hit{border-top:1px solid #2a2330;margin-top:4px;padding-top:12px}
+
+/* One navigation for every page */
+.world-nav{display:flex;align-items:center;gap:2px;margin-left:auto}
+.world-nav a{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;font:11px 'IBM Plex Mono',monospace;letter-spacing:.6px;color:#9e95a2;border-bottom:2px solid transparent;white-space:nowrap}
+.world-nav a:hover{color:var(--text)}
+.world-nav a[aria-current=page]{color:#ff5d72;border-bottom-color:#ff304a}
+.a-simple-header .world-nav{flex:0 0 auto;order:initial}
+.story-top .world-nav{margin-left:auto}
+
+@media(max-width:1150px){.pulse-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.pulse-strip article:nth-child(4){border-left:0}.pulse-strip article:nth-child(n+4){border-top:1px solid var(--line)}
+ .spotlight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.spot-game{grid-column:1/-1}.world-nav a span{display:none}.worlds .world{height:265px}}
+@media(max-width:850px){.gd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.gd-columns{grid-template-columns:1fr}.gd-title h2{font-size:42px}}
+@media(max-width:600px){
+ .pulse-strip{grid-template-columns:repeat(2,minmax(0,1fr))}.pulse-strip article:nth-child(odd){border-left:0}.pulse-strip article:nth-child(4){border-left:1px solid var(--line)}.pulse-strip article:nth-child(n+3){border-top:1px solid var(--line)}.pulse-strip strong{font-size:26px}
+ .worlds .world{height:205px}
+ .spotlight-grid{grid-template-columns:1fr}.spot{min-height:240px}.spot-game .spot-body{max-width:100%}.spot strong{font-size:28px}
+ .shelf-track{grid-auto-columns:minmax(200px,78%)}.shelf-controls>button:not(.shelf-all),.shelf-controls .mono{display:none}
+ .gd-hero{height:220px}.gd-title{left:18px;right:56px}.gd-title h2{font-size:34px}.gd-actions,.gd-columns{padding-inline:18px}.game-detail>.delete{margin-inline:18px}.game-modal .form-error{margin-inline:18px}
+ .a-simple-header .world-nav{order:4;flex-basis:100%;justify-content:space-between;margin-left:0}
+ .story-top{flex-wrap:wrap}.story-top .world-nav{flex-basis:100%;justify-content:space-between;margin-left:0}
+}

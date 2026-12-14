@@ -1,0 +1,122 @@
+/* Móvil (30/11/2026, cargado el último): emparejamiento en Conexiones y ajustes de pantalla pequeña. */
+.mobile-box .tag-on{border-color:#2f6a4a;color:#7fe0a8}
+.mobile-box code{font:12px 'IBM Plex Mono',monospace;color:#f2dfe5;background:#0d0b0f;border:1px solid #3b2c3b;padding:1px 5px;overflow-wrap:anywhere}
+.mobile-steps{margin:0 0 14px;padding-left:20px;font-size:13px;line-height:1.7;color:#ab9cac}
+.pair-card{display:grid;grid-template-columns:200px minmax(0,1fr);gap:18px;align-items:center;margin-top:16px;padding:16px;border:1px solid #3c2939;background:#100d13}
+.qr-image{width:100%;height:auto;display:block;background:#fff}
+.pair-card b{font-size:15px}
+.pair-card p{margin:6px 0}
+.pair-code{display:block;font:700 30px 'IBM Plex Mono',monospace;letter-spacing:3px;color:#fff;margin:4px 0}
+.pair-card small{display:block;font-size:11px;color:#8c7b8d;margin-bottom:12px}
+.pair-card .outline{min-height:36px;padding:8px 12px;gap:8px}
+.mobile-box .notice{margin:14px 0 0}
+.mobile-box .notice span{display:inline-flex;align-items:center;gap:8px}
+.mobile-list-title{font-size:16px;margin:20px 0 8px}
+.mobile-devices{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mobile-devices li{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #3c2939;background:#100d13;padding:10px 12px}
+.mobile-devices li>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mobile-devices b{font-size:14px}
+.mobile-devices small{font-size:11px;color:#8c7b8d}
+.mobile-devices .delete{margin:0;white-space:nowrap}
+.mobile-confirm{display:flex;align-items:center;gap:10px}
+.mobile-confirm .outline{min-height:32px;padding:6px 10px}
+@media(max-width:600px){
+ .pair-card{grid-template-columns:1fr}
+ .pair-card .qr-image{max-width:240px;margin:0 auto}
+}
+
+/* Pantalla pequeña: la barra de secciones se desliza en horizontal en lugar de salirse,
+   y respeta la muesca cuando NEXUS se abre desde la pantalla de inicio. */
+@media(max-width:600px){
+ .sidebar{padding-top:max(12px,env(safe-area-inset-top));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+ .sidebar nav{min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .sidebar nav::-webkit-scrollbar{display:none}
+ .sidebar nav button{flex-shrink:0}
+ main{padding-bottom:env(safe-area-inset-bottom)}
+}
+
+/* Crónica: «1fr» deja que el nombre más largo de un logro raro ensanche la página; minmax(0,1fr) lo recorta. */
+@media(max-width:600px){.rare-grid{grid-template-columns:minmax(0,1fr)}.rare-grid li{min-width:0}}
+
+/* Conexiones: tu cuenta y vínculo con Bunker Diario (NEXUS en internet). */
+.account-form label{margin:12px 0}
+.account-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:6px}
+.account-actions .outline{min-height:38px;padding:9px 14px;gap:8px}
+.account-actions span{font-size:12px;color:#7fe0a8}
+.link-key{margin-top:14px;padding:14px;border:1px solid #2f6a4a;background:#0f1612;display:flex;flex-direction:column;gap:10px}
+.link-key code{font:12px/1.5 'IBM Plex Mono',monospace;color:#d7f5e3;overflow-wrap:anywhere;user-select:all;background:#0b0f0c;padding:8px;border:1px solid #24412f}
+.link-key .outline{align-self:flex-start;min-height:34px;padding:7px 12px;gap:8px}
+.bunker-link-box .mobile-confirm{margin-top:14px}
+
+/* Sin conexión (NEXUS en internet, app/pwa.tsx). */
+.offline-bar{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;padding:9px 14px;background:#1d1a10;border:1px solid #6b5a22;color:#f0d98a;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.5px;max-width:calc(100vw - 32px)}
+
+/* Archivo, primera vez: bienvenida y nombre (app/cloud-boxes.tsx, WelcomeCard). */
+.welcome-card{margin:0 0 24px;border:1px solid #4b2a38;border-left:3px solid var(--red);background:linear-gradient(120deg,#1d1218,#121114);padding:24px 26px}
+.welcome-card h2{font-size:34px;margin:10px 0 8px}
+.welcome-card>p{font-size:14px;line-height:1.6;color:#b3a7b3;max-width:620px}
+.welcome-card .account-box{border-top:0;margin-top:6px;padding-top:0;max-width:520px}
+.welcome-card .account-box h3{display:none}
+.welcome-card label{display:flex;flex-direction:column;gap:8px;font:9px 'IBM Plex Mono';color:#a08b9d;letter-spacing:.6px}
+.welcome-card input{background:#0d0b0f;border:1px solid #3b2c3b;color:#eee6ee;padding:12px;font:14px Barlow}
+
+/* Guía de NEXUS (app/tutorial.tsx). */
+.guide{max-width:640px;outline:none}
+.guide-head{display:flex;align-items:center;gap:14px;margin:12px 0 14px}
+.guide-head h2{margin:0;font-size:36px}
+.guide-icon{display:grid;place-items:center;flex-shrink:0;width:52px;height:52px;border:1px solid #632b3c;background:#26131b;color:var(--red);transform:rotate(-6deg)}
+.guide #guide-body p{font-size:14px;line-height:1.65;color:#c3b6c3;margin:0 0 10px}
+.guide-data{margin:16px 0 4px;padding:12px 14px;border:1px solid #2f6a4a;border-left:3px solid #34c77b;background:#0f1612}
+.guide-data b{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#7fe0a8}
+.guide-data p{margin:6px 0 0!important;color:#d7f5e3!important;font-size:13px}
+.guide-go{margin-top:14px;gap:10px}
+.guide-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px;padding-top:16px;border-top:1px solid #3c2939}
+.guide-nav .outline,.guide-nav .primary{gap:10px;min-height:40px}
+.guide-nav .outline:disabled{opacity:.4;cursor:default}
+.guide-dots{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0;padding:0}
+.guide-dots button{width:9px;height:9px;padding:0;border-radius:50%;background:#3c2939}
+.guide-dots button.on{background:var(--red);transform:scale(1.25)}
+@media(max-width:600px){.guide-head h2{font-size:28px}.guide-icon{width:44px;height:44px}.guide-nav{flex-wrap:wrap}.guide-dots{order:-1;width:100%}.guide-nav .outline,.guide-nav .primary{flex:1}}
+
+/* Copias de seguridad automáticas (app/backups.tsx). */
+.backups-box{border:1px solid #2f6a4a;border-left:3px solid #34c77b;background:#0f1612;padding:4px 18px 16px;margin-bottom:18px}
+.backups-box h3 svg{color:#34c77b}
+.backup-last{display:flex;align-items:center;gap:8px;color:#d7f5e3!important}
+.backup-last svg{color:#34c77b}.backup-last.bad,.backup-last.bad svg{color:#ffb2a1!important}
+.backup-folder{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.backup-folder span{font:600 9px 'IBM Plex Mono',monospace;letter-spacing:1px;color:#7fe0a8}
+.backup-folder code,.backups-box .hint code{font:12px 'IBM Plex Mono',monospace;color:#e8f7ee;overflow-wrap:anywhere}
+.backup-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.backup-actions .primary,.backup-actions .outline{gap:10px;min-height:40px}
+.backup-edit label{margin:12px 0 0!important}
+.backup-list{margin-top:14px;font-size:13px;color:#b8c9be}
+.backup-list summary{cursor:pointer;color:#7fe0a8}
+.backup-list ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.backup-list li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #1f3a2a;padding:5px 0}
+.backup-list small{color:#86a593}
+.backup-warning{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.backup-warning span{display:inline-flex;align-items:center;gap:8px}
+.backup-warning .outline{min-height:36px;padding:8px 12px;gap:8px}
+
+/* Barra lateral (2/12/2026): con nueve secciones y tres botones ya no cabe en pantallas bajas y lo de
+   abajo quedaba cortado sin poder bajar. Ahora se desplaza, y antes de eso se compacta por altura. */
+@media(min-width:601px){
+ .sidebar{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#3a2f36 transparent}
+ .sidebar>*{flex-shrink:0}
+ .sidebar::-webkit-scrollbar{width:6px}
+ .sidebar::-webkit-scrollbar-thumb{background:#3a2f36}
+}
+@media(min-width:601px) and (max-height:1060px){
+ .sidebar{padding-top:20px;padding-bottom:14px}
+ .sidebar .owner{padding:20px 0;margin-bottom:16px}
+ .sidebar nav{gap:3px}
+ .sidebar nav button{padding-top:9px;padding-bottom:9px}
+ .side-quote{padding:16px 10px}
+ .connection-button{padding:13px 0}
+}
+@media(min-width:601px) and (max-height:760px){
+ .side-quote,.nav-caption{display:none}
+ .sidebar .owner{padding:14px 0;margin-bottom:10px}
+ .sidebar nav button{padding-top:7px;padding-bottom:7px}
+ .connection-button{padding:10px 0}
+}
