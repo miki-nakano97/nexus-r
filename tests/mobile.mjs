@@ -202,7 +202,7 @@ await test('home screen: manifest, icons and layout metadata',()=>{
  const layout=readFileSync('app/layout.tsx','utf8');
  assert.match(layout,/manifest:'\/manifest\.webmanifest'/);assert.match(layout,/themeColor:'#0c0c0f'/);assert.match(layout,/import '\.\/mobile\.css';/);
  const launcher=readFileSync('scripts/abrir-nexus.ps1','utf8');
- assert.match(launcher,/movil-activo'\)\) \{ \$listenHost = '0\.0\.0\.0' \}/);assert.match(launcher,/'--host',\$listenHost/);
+ assert.match(launcher,/movil-activo'\)\) \{ \$listenHost = '0\.0\.0\.0' \}/);assert.match(launcher,/'--host',\s*\$listenHost/);
  const config=readFileSync('vite.config.ts','utf8');
  assert.ok(config.indexOf('mobile()')<config.indexOf('vinext()'),'the gate goes first');assert.match(config,/trusted: isPairedRequest/);
 });

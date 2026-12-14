@@ -1,0 +1,89 @@
+'use client';
+import {useEffect,useState} from 'react';
+import {ArrowUpRight,Check,Copy,RefreshCw} from 'lucide-react';
+import {BOT_CACHE,BOT_COMMANDS,BOT_NAME,BOT_PROXY,ago,botState,formatLabel,inviteUrl,matchLabel,matchNumber,parseBot,plural,type BotSummary} from './lib/discord-bot';
+
+/**
+ * Nexus-R en Discord (/?s=lol&t=bot): el bot de NEXUS para organizar partidas de League of Legends.
+ * Siempre: qué hace, sus comandos y el botón para añadirlo a un servidor (es público).
+ * En el PC donde vive el bot, además: estado en directo, recuentos, servidores y últimas partidas,
+ * leídos de su API local de solo lectura. Sin datos de jugadores. Última lectura en localStorage `nexus-bot`.
+ */
+export async function fetchBot():Promise<BotSummary|null>{
+ try{const r=await fetch(BOT_PROXY+'/v1/resumen',{signal:AbortSignal.timeout(4000),cache:'no-store'});if(r.ok&&(r.headers.get('content-type')||'').includes('json'))return parseBot(await r.json());}catch{/* sin bot en este PC */}
+ return null;
+}
+
+const STATE_TEXT={online:'EN LÍNEA',connecting:'CONECTANDO',silent:'SIN RESPUESTA',unknown:''} as const;
+
+export function BotView({data,live,now,reload,loading}:{data:BotSummary|null;live:boolean;now:Date;reload?:()=>void;loading?:boolean}){
+ const [copied,setCopied]=useState(false);
+ const state=botState(data,live),name=data?.bot.nombre||BOT_NAME,url=data?.bot.invitacion||inviteUrl();
+ const commands=data?.comandos.length?data.comandos:BOT_COMMANDS;
+ const copy=()=>{void navigator.clipboard?.writeText(url).then(()=>{setCopied(true);window.setTimeout(()=>setCopied(false),2200);}).catch(()=>{});};
+ const t=data?.totales;
+ return <section className="lol-panel nxbot" aria-label={name+' en Discord'}>
+  <div className="nxbot-hero">
+   {data?.bot.avatar?<img className="nxbot-avatar" src={data.bot.avatar} alt="" width={96} height={96} referrerPolicy="no-referrer"/>:<span className="nxbot-avatar nxbot-mark" aria-hidden="true">N</span>}
+   <div className="nxbot-id">
+    <div className="eyebrow"><span/> BOT DE DISCORD · PÚBLICO</div>
+    <h2>{name}{state!=='unknown'&&<span className={'nxbot-pill '+state}><i/> {STATE_TEXT[state]}</span>}</h2>
+    <p>Organiza partidas de League of Legends en tu servidor: inscripción con botones, equipos al azar, resultado confirmado por los dos equipos, ranking e historial de la comunidad.</p>
+   </div>
+   <div className="nxbot-cta">
+    <a className="primary" href={url} target="_blank" rel="noopener noreferrer">AÑADIR A UN SERVIDOR <ArrowUpRight size={18}/></a>
+    <button className="outline" onClick={copy}>{copied?<Check size={15}/>:<Copy size={15}/>} {copied?'ENLACE COPIADO':'COPIAR ENLACE'}</button>
+   </div>
+  </div>
+
+  <p className="nxbot-status" role="status"><span>
+   {state==='online'&&<>En línea como <b>{data!.bot.usuario||name}</b> · encendido {ago(data!.bot.encendidoDesde,now)} · {plural(t!.servidores,'servidor','servidores')}.</>}
+   {state==='connecting'&&<>El bot está encendido y conectando con Discord…</>}
+   {state==='silent'&&<>El bot no responde en este PC: está apagado. Última lectura {ago(data!.generado,now)}. Para encenderlo, abre su carpeta y ejecuta <code>scripts\mantener-encendido.ps1</code>.</>}
+   {state==='unknown'&&<>El estado en directo solo se ve en el PC donde vive el bot.</>}
+   </span>{reload&&<button className="text-link" onClick={reload} disabled={loading}><RefreshCw size={13} className={loading?'spin':''}/> Actualizar</button>}
+  </p>
+  {data&&live&&!data.bot.riot&&<p className="nxbot-warning">Sin clave de Riot: <code>/vincular</code> y la clasificación de <code>/perfil</code> están desactivados. Las partidas funcionan igual.</p>}
+
+  <ol className="nxbot-steps">
+   <li><b>Añádelo</b><span>Pulsa «Añadir a un servidor», elige el tuyo y acepta. Necesitas el permiso «Gestionar servidor».</span></li>
+   <li><b>Vincula tu cuenta</b><span>Con <code>/vincular</code> unes tu Discord con tu Riot ID. Te sirve en todos los servidores.</span></li>
+   <li><b>Crea una partida</b><span><code>/partida crear</code> abre las inscripciones. Cada servidor tiene su ranking y su historial.</span></li>
+  </ol>
+
+  {t&&<div className={'nxbot-stats'+(live?'':' stale')} aria-label="Cifras del bot">
+   {([[t.servidores,'Servidores'],[t.jugadores,'Jugadores'],[t.cuentasVinculadas,'Cuentas vinculadas'],[t.partidas,'Partidas'],[t.terminadas,'Terminadas'],[t.enMarcha,'En marcha']] as const).map(([n,label])=><div key={label}><b>{n.toLocaleString('es-ES')}</b><small>{label}</small></div>)}
+  </div>}
+
+  {data&&data.servidores.length>0&&<div className="nxbot-block"><h3>Servidores <small>{data.servidores.length<t!.servidores?'los '+data.servidores.length+' primeros de '+t!.servidores:data.servidores.length}</small></h3>
+   <ul className="nxbot-servers">{data.servidores.map(s=><li key={s.id} className={s.presente?'':'gone'}>
+    {s.icono?<img src={s.icono} alt="" width={36} height={36} loading="lazy" referrerPolicy="no-referrer"/>:<span className="nxbot-server-mark" aria-hidden="true">{(s.nombre.trim().charAt(0)||'?').toUpperCase()}</span>}
+    <div><b>{s.nombre||'Servidor'}</b><small>{[s.miembros!==null?plural(s.miembros,'miembro','miembros'):null,s.presente?null:'el bot ya no está'].filter(Boolean).join(' · ')||' '}</small></div>
+    <div className="nxbot-server-count"><b>{s.partidas}</b><small>{s.partidas===1?'partida':'partidas'}{s.enMarcha>0?' · '+s.enMarcha+' en marcha':''}</small></div>
+   </li>)}</ul></div>}
+
+  {data&&data.recientes.length>0&&<div className="nxbot-block"><h3>Últimas partidas</h3>
+   <table className="nxbot-matches"><thead><tr><th scope="col">Partida</th><th scope="col">Servidor</th><th scope="col">Formato</th><th scope="col">Estado</th><th scope="col">Cuándo</th></tr></thead>
+   <tbody>{data.recientes.map((m,i)=><tr key={i}><td>{matchNumber(m.numero)}</td><td>{m.servidor}</td><td>{formatLabel(m.formato)}</td><td className={'nxbot-match '+(m.estado==='finished'?(m.ganador||''):m.estado)}>{matchLabel(m.estado,m.ganador)}</td><td>{ago(m.fecha,now)}</td></tr>)}</tbody></table></div>}
+
+  <div className="nxbot-block"><h3>Comandos <small>{commands.length}</small></h3>
+   <ul className="nxbot-commands">{commands.map(c=><li key={c.nombre}><code>/{c.nombre}</code><span>{c.descripcion}</span></li>)}</ul></div>
+
+  <p className="nxbot-note">El bot solo pide ver canales, enviar mensajes e insertar enlaces: no lee los mensajes de tu servidor. Las victorias y derrotas son solo de partidas organizadas con el bot, aparte de las estadísticas de League of Legends. NEXUS solo lee el estado del bot; no guarda ni enseña datos de sus jugadores.</p>
+ </section>;
+}
+
+export default function NexusBot({signedIn}:{signedIn:boolean}){
+ const [data,setData]=useState<BotSummary|null>(null),[live,setLive]=useState(false),[loading,setLoading]=useState(false),[now,setNow]=useState(()=>new Date());
+ useEffect(()=>{
+  if(!signedIn)return;
+  let alive=true;
+  const cached=window.setTimeout(()=>{try{const saved=parseBot(JSON.parse(localStorage.getItem(BOT_CACHE)||'null'));if(alive&&saved)setData(old=>old||saved);}catch{/* sin copia */}},0);
+  const load=()=>{setLoading(true);void fetchBot().then(fresh=>{if(!alive)return;setNow(new Date());setLoading(false);setLive(!!fresh);if(fresh){setData(fresh);try{localStorage.setItem(BOT_CACHE,JSON.stringify(fresh));}catch{/* sin sitio */}}});};
+  load();
+  const timer=window.setInterval(load,60_000),focus=()=>{if(document.visibilityState==='visible')load();};
+  document.addEventListener('visibilitychange',focus);window.addEventListener('nexus-bot-reload',load);
+  return()=>{alive=false;clearTimeout(cached);clearInterval(timer);document.removeEventListener('visibilitychange',focus);window.removeEventListener('nexus-bot-reload',load);};
+ },[signedIn]);
+ return <BotView data={signedIn?data:null} live={signedIn&&live} now={now} loading={loading} reload={signedIn?()=>window.dispatchEvent(new Event('nexus-bot-reload')):undefined}/>;
+}

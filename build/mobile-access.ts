@@ -10,6 +10,8 @@
 //   cabecera `x-nexus: 1` y, si no es GET, el mismo `Origin`.
 // - `/__nexus/bunker/v1/*`: reenvía las dos lecturas de Bunker Diario (127.0.0.1:47913), que
 //   el móvil no puede alcanzar. El búnker sigue escuchando solo en loopback.
+// - `/__nexus/bot/v1/resumen`: lo mismo para Nexus-R, el bot de Discord (127.0.0.1:47914): su
+//   estado y sus recuentos, de solo lectura y sin datos de jugadores.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -225,9 +227,16 @@ export function bunkerTarget(pathname: string) {
   return match[1];
 }
 
-export function proxyBunker(path: string, response: ServerResponse, port = 47913) {
+/** La única lectura del bot de Discord que se reenvía. */
+export function botTarget(pathname: string) {
+  return pathname === "/__nexus/bot/v1/resumen" ? "/v1/resumen" : null;
+}
+
+export const proxyBot = (path: string, response: ServerResponse, port = 47914) => proxyBunker(path, response, port, "Nexus-R (el bot de Discord)");
+
+export function proxyBunker(path: string, response: ServerResponse, port = 47913, name = "Bunker Diario") {
   const fail = () => {
-    if (!response.headersSent) json(response, 503, { error: "Bunker Diario no responde." });
+    if (!response.headersSent) json(response, 503, { error: name + " no responde." });
     else response.destroy();
   };
   const upstream = httpRequest({ host: "127.0.0.1", port, path, method: "GET", timeout: 4000, headers: { host: `127.0.0.1:${port}` } }, answer => {
@@ -250,10 +259,11 @@ export type GateOptions = {
   address: () => { host: string; port: number } | null;
   tailscale?: () => string | null;
   bunker?: (path: string, response: ServerResponse) => void;
+  bot?: (path: string, response: ServerResponse) => void;
 };
 
 /** El portero: va antes que Vite, vinext y el simulador de inicio de sesión. */
-export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker }: GateOptions) {
+export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker, bot = proxyBot }: GateOptions) {
   function reachable() {
     const a = address();
     if (!a) return false;
@@ -295,6 +305,10 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
         const target = request.method === "GET" && localHosts.has(hostName(request)) ? bunkerTarget(pathname) : null;
         return target ? bunker(target, response) : json(response, 404, { error: "No existe." });
       }
+      if (pathname.startsWith("/__nexus/bot/")) {
+        const target = request.method === "GET" && localHosts.has(hostName(request)) ? botTarget(pathname) : null;
+        return target ? bot(target, response) : json(response, 404, { error: "No existe." });
+      }
       return next();
     }
 
@@ -326,6 +340,10 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
     if (pathname.startsWith("/__nexus/bunker/")) {
       const target = request.method === "GET" ? bunkerTarget(pathname) : null;
       return target ? bunker(target, response) : json(response, 404, { error: "No existe." });
+    }
+    if (pathname.startsWith("/__nexus/bot/")) {
+      const target = request.method === "GET" ? botTarget(pathname) : null;
+      return target ? bot(target, response) : json(response, 404, { error: "No existe." });
     }
     return next();
   };

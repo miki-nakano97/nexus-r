@@ -1,19 +1,21 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
+import {Bot,Dices,Swords,Users,Hammer,Copy,Check,ListChecks,X,Search,LoaderCircle,RefreshCw,Shuffle} from 'lucide-react';
 import {POSITIONS,CLASSES,MAPS,positionLabel,classLabel,mapLabel,type GameMap,champIcon,champSplash,itemIcon,runeIcon,spellIcon,type Catalog,type Champion,type Position,type ChampClass} from './lol/catalog';
 import {championPool,randomBuild,randomTeams,randomSplit,assignChampions,revealOrder,splitText,type Split,rerollPlayer,wishWarnings,wishKey,type Wishes,type TeamSide,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
 import {confetti} from './lib/confetti';
+import NexusBot from './lol-bot';
 
 /**
  * Ruleta LoL (/?s=lol): campeón al azar (con filtros y «mi lista»), build al azar (objetos, runas,
  * hechizos y orden de habilidades) y equipos para partidas personalizadas con amigos.
  * Datos: Data Dragon de Riot (+ posiciones de Meraki Analytics) a través de /api/lol/catalog.
  * Preferencias en localStorage `nexus-lol` (de este aparato).
+ * La cuarta pestaña (`&t=bot`) es Nexus-R, el bot de Discord (app/lol-bot.tsx): no necesita el catálogo ni la sesión.
  */
-type Tab='champ'|'build'|'teams';
+type Tab='champ'|'build'|'teams'|'bot';
 type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean;wishes:Wishes;only:boolean};
 const PREFS='nexus-lol';
 const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false,wishes:{},only:false};
@@ -73,8 +75,8 @@ function PoolEditor({cat,pool,save,close}:{cat:Catalog;pool:string[];save:(p:str
  </section></div>;
 }
 
-export default function LolRoulette({signedIn}:{signedIn:boolean}){
- const [cat,setCat]=useState<Catalog|null>(null),[error,setError]=useState(''),[tab,setTab]=useState<Tab>('champ');
+export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'bot'|null}){
+ const [cat,setCat]=useState<Catalog|null>(null),[error,setError]=useState(''),[tab,setTab]=useState<Tab>(start==='bot'?'bot':'champ');
  const [prefs,setPrefs]=useState<Prefs>(defaults),[poolOpen,setPoolOpen]=useState(false);
  const [position,setPosition]=useState<Position|null>(null),[cls,setCls]=useState<ChampClass|null>(null);
  const [face,setFace]=useState<Champion|null>(null),[spinning,setSpinning]=useState(false),[landed,setLanded]=useState(false);
@@ -170,9 +172,14 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
   try{await navigator.clipboard.writeText(text);setCopiedTeams(true);window.setTimeout(()=>setCopiedTeams(false),1800);}catch{/* sin portapapeles */}
  }
 
- const heading=<div className="collection-heading"><div><div className="eyebrow">GAMING · LEAGUE OF LEGENDS</div><h1>Ruleta LoL<span className="lol-dot">.</span></h1><p>Campeón, build y equipos al azar, en la Grieta o en ARAM. Que decida el azar.</p></div>{cat&&<span className="lol-version">Parche {cat.version}</span>}</div>;
- if(!signedIn)return <div className="lol">{heading}<div className="empty"><h2>Entra para usar la ruleta.</h2><a className="primary" href="/signin-with-chatgpt?return_to=/?s=lol">Entrar</a></div></div>;
- if(!cat)return <div className="lol">{heading}<div className="empty">{error?<><h2>No se pudo cargar League of Legends.</h2><p>{error}</p><button className="outline" onClick={()=>{setError('');load();}}><RefreshCw size={15}/> REINTENTAR</button></>:<><LoaderCircle className="spin" size={28}/><p>Cargando campeones, objetos y runas del parche actual…</p></>}</div></div>;
+ const heading=<div className="collection-heading"><div><div className="eyebrow">GAMING · LEAGUE OF LEGENDS</div><h1>Ruleta LoL<span className="lol-dot">.</span></h1><p>Campeón, build y equipos al azar, en la Grieta o en ARAM. Y Nexus-R, el bot que organiza las partidas en Discord.</p></div>{cat&&<span className="lol-version">Parche {cat.version}</span>}</div>;
+ const pickTab=(id:Tab)=>{setTab(id);try{history.replaceState(history.state,'',id==='bot'?'/?s=lol&t=bot':'/?s=lol');}catch{/* sin historial */}};
+ const tabs=<div className="lol-tabs" role="tablist" aria-label="Ruleta LoL">
+  {([['champ','Campeón',Dices],['build','Build',Hammer],['teams','Equipos',Users],['bot','Nexus-R',Bot]] as const).map(([id,label,Icon])=><button key={id} role="tab" aria-selected={tab===id} className={tab===id?'selected':''} onClick={()=>pickTab(id)}><Icon size={16}/> {label}</button>)}
+ </div>;
+ if(tab==='bot')return <div className="lol">{heading}{tabs}<NexusBot signedIn={signedIn}/></div>;
+ if(!signedIn)return <div className="lol">{heading}{tabs}<div className="empty"><h2>Entra para usar la ruleta.</h2><a className="primary" href="/signin-with-chatgpt?return_to=/?s=lol">Entrar</a></div></div>;
+ if(!cat)return <div className="lol">{heading}{tabs}<div className="empty">{error?<><h2>No se pudo cargar League of Legends.</h2><p>{error}</p><button className="outline" onClick={()=>{setError('');load();}}><RefreshCw size={15}/> REINTENTAR</button></>:<><LoaderCircle className="spin" size={28}/><p>Cargando campeones, objetos y runas del parche actual…</p></>}</div></div>;
 
  const champ=build?byId.get(build.champion):null,pooled=prefs.pool.length;
  const names=cleanPlayers(prefs.players,MAX_NAMES),wishable=TEAM_POSITIONS[prefs.size],warnings=wishWarnings(names,prefs.wishes,prefs.teams,prefs.size,prefs.map);
@@ -184,9 +191,7 @@ export default function LolRoulette({signedIn}:{signedIn:boolean}){
 
  return <div className="lol">
   {heading}
-  <div className="lol-tabs" role="tablist" aria-label="Ruleta LoL">
-   {([['champ','Campeón',Dices],['build','Build',Hammer],['teams','Equipos',Users]] as const).map(([id,label,Icon])=><button key={id} role="tab" aria-selected={tab===id} className={tab===id?'selected':''} onClick={()=>setTab(id)}><Icon size={16}/> {label}</button>)}
-  </div>
+  {tabs}
 
   {tab==='champ'&&<section className="lol-panel" aria-label="Campeón al azar">
    <div className="lol-filters">
