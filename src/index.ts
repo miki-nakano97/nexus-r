@@ -4,6 +4,7 @@ import { buildApp } from './app.ts';
 import { ConfigError, loadConfig } from './config/env.ts';
 import { MigrationError } from './db/migrate.ts';
 import { createBot } from './discord/bot.ts';
+import { discordLobbyMessenger } from './discord/lobby-messenger.ts';
 import { createLogger, describeError } from './logger.ts';
 
 async function main(): Promise<void> {
@@ -15,6 +16,7 @@ async function main(): Promise<void> {
   if (!config.riot.apiKey) logger.warn('Sin RIOT_API_KEY: el bot arranca, pero /vincular está desactivado.');
 
   const client = createBot(app.ctx, app.registry);
+  app.ctx.lobby = discordLobbyMessenger(client, logger);
 
   let closing = false;
   const shutdown = (signal: string) => {

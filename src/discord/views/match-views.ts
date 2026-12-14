@@ -1,0 +1,162 @@
+// Mensajes de las partidas. Funciones puras: estado de la partida → embed y botones.
+
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkdown } from 'discord.js';
+import type { MatchDetails, MatchStatus, Participant } from '../../domain/matches/match-repository.ts';
+import type { MatchResult } from '../../domain/matches/match-service.ts';
+import { COLORS, errorEmbed, infoEmbed, successEmbed, view, type View } from '../ui.ts';
+
+export const MATCH_SCOPE = 'partida';
+
+export const matchTag = (number: number) => `#${String(number).padStart(3, '0')}`;
+export const formatLabel = (teamSize: number) => `${teamSize} vs ${teamSize}`;
+
+const STATUS_COLOR: Record<MatchStatus, number> = {
+  open: COLORS.success,
+  closed: COLORS.warning,
+  teams: COLORS.brand,
+  in_progress: COLORS.neutral,
+  awaiting_result: COLORS.neutral,
+  finished: COLORS.neutral,
+  cancelled: COLORS.error,
+};
+
+const STATUS_SHORT: Record<MatchStatus, string> = {
+  open: '🟢 Inscripciones abiertas',
+  closed: '🔒 Inscripciones cerradas',
+  teams: '⚔️ Equipos sorteados',
+  in_progress: '🎮 En juego',
+  awaiting_result: '⏳ Pendiente de resultado',
+  finished: '🏁 Finalizada',
+  cancelled: '❌ Cancelada',
+};
+
+const line = (p: Participant, index: number) => `${index + 1}. <@${p.discordId}>${p.riotId ? ` · ${escapeMarkdown(p.riotId)}` : ''}`;
+const playerList = (list: Participant[]) => (list.length ? list.map(line).join('\n') : 'Nadie todavía.');
+const teamOf = (match: MatchDetails, side: 'blue' | 'red') => match.participants.filter((p) => p.team === side).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+
+function statusLine(match: MatchDetails): string {
+  const capacity = match.teamSize * 2;
+  const missing = capacity - match.participants.length;
+  switch (match.status) {
+    case 'open':
+      return missing > 0 ? `${STATUS_SHORT.open} · ${missing === 1 ? 'falta **1** jugador' : `faltan **${missing}** jugadores`}` : '🟢 **¡Partida completa!** Ya se pueden cerrar las inscripciones.';
+    case 'closed':
+      return `${STATUS_SHORT.closed} · falta sortear los equipos`;
+    case 'teams':
+      return `${STATUS_SHORT.teams} · cuando estéis de acuerdo, empezad la partida`;
+    case 'in_progress':
+      return `${STATUS_SHORT.in_progress} · ¡suerte!`;
+    default:
+      return STATUS_SHORT[match.status];
+  }
+}
+
+const button = (matchId: number, action: string, label: string, style: ButtonStyle) => new ButtonBuilder().setCustomId(`${MATCH_SCOPE}:${action}:${matchId}`).setLabel(label).setStyle(style);
+
+function lobbyButtons(match: MatchDetails): ActionRowBuilder<ButtonBuilder>[] {
+  const b = (action: string, label: string, style: ButtonStyle) => button(match.id, action, label, style);
+  const row = (...buttons: ButtonBuilder[]) => new ActionRowBuilder<ButtonBuilder>().addComponents(buttons);
+  switch (match.status) {
+    case 'open':
+      return [
+        row(b('apuntarse', 'Apuntarse', ButtonStyle.Success), b('salir', 'Salir', ButtonStyle.Secondary)),
+        row(b('cerrar', 'Cerrar inscripciones', ButtonStyle.Primary), b('cancelar', 'Cancelar partida', ButtonStyle.Danger)),
+      ];
+    case 'closed':
+      return [row(b('sortear', 'Sortear equipos', ButtonStyle.Primary), b('reabrir', 'Reabrir inscripciones', ButtonStyle.Secondary), b('cancelar', 'Cancelar partida', ButtonStyle.Danger))];
+    case 'teams':
+      return [row(b('empezar', 'Empezar partida', ButtonStyle.Success), b('sortear', 'Volver a sortear', ButtonStyle.Secondary), b('reabrir', 'Reabrir inscripciones', ButtonStyle.Secondary), b('cancelar', 'Cancelar partida', ButtonStyle.Danger))];
+    case 'in_progress':
+      return [row(b('cancelar', 'Cancelar partida', ButtonStyle.Danger))];
+    default:
+      return [];
+  }
+}
+
+/** El mensaje público de la partida. Se vuelve a dibujar entero en cada cambio. */
+export function lobbyView(match: MatchDetails): View {
+  const embed = new EmbedBuilder()
+    .setColor(STATUS_COLOR[match.status])
+    .setTitle(`PARTIDA ${matchTag(match.number)} · ${formatLabel(match.teamSize)}`)
+    .setDescription(statusLine(match));
+
+  const hasTeams = match.participants.some((p) => p.team !== null);
+  if (hasTeams) {
+    embed.addFields({ name: '🔵 Equipo Azul', value: playerList(teamOf(match, 'blue')), inline: true }, { name: '🔴 Equipo Rojo', value: playerList(teamOf(match, 'red')), inline: true });
+  } else {
+    const total = match.status === 'open' ? `${match.participants.length}/${match.teamSize * 2}` : String(match.participants.length);
+    embed.addFields({ name: `Jugadores (${total})`, value: playerList(match.participants) });
+  }
+
+  const manage = match.status === 'cancelled' || match.status === 'finished' ? '' : ' · Solo quien la creó o un administrador puede cerrar, sortear, empezar o cancelar';
+  embed.setFooter({ text: `Creada por ${match.creatorName || 'alguien'}${manage}` });
+  return view(embed, ...lobbyButtons(match));
+}
+
+/** Texto de cada error del dominio, para quien ha pulsado. */
+export function matchErrorView(result: Exclude<MatchResult, { ok: true }>): View {
+  const tag = result.match ? matchTag(result.match.number) : '';
+  switch (result.error) {
+    case 'not_found':
+      return view(errorEmbed('Partida no encontrada', 'Esa partida ya no existe.'));
+    case 'not_open':
+      return view(errorEmbed('Inscripciones cerradas', `La partida ${tag} ya no admite inscripciones.`));
+    case 'full':
+      return view(errorEmbed('Partida completa', `La partida ${tag} ya tiene todas las plazas ocupadas.`));
+    case 'already_joined':
+      return view(infoEmbed('Ya estás apuntado', `Ya estabas en la partida ${tag}.`));
+    case 'in_other_match':
+      return view(errorEmbed('Ya estás en otra partida', `Estás apuntado a la partida ${matchTag(result.other ?? 0)}, que aún no ha empezado. Sal de esa primero con \`/partida abandonar\`.`));
+    case 'not_joined':
+      return view(infoEmbed('No estabas apuntado', `No estás en la partida ${tag}.`));
+    case 'forbidden':
+      return view(errorEmbed('No puedes hacer eso', 'Solo quien creó la partida o un administrador del servidor puede cerrar, sortear, empezar o cancelar.'));
+    case 'too_few':
+      return view(errorEmbed('Faltan jugadores', 'Hacen falta al menos 2 jugadores para cerrar las inscripciones.'));
+    case 'odd_count':
+      return view(errorEmbed('Número impar de jugadores', `Hay ${result.count} apuntados y no se pueden hacer dos equipos iguales. Hace falta que entre o salga uno.`));
+    case 'needs_confirmation':
+    case 'wrong_state':
+      return view(errorEmbed('Ya no se puede', `La partida ${tag} ha cambiado mientras tanto (${result.match ? STATUS_SHORT[result.match.status].toLowerCase() : 'no disponible'}). Mira su mensaje actualizado.`));
+  }
+}
+
+export function closeConfirmView(match: MatchDetails, count: number): View {
+  return view(
+    new EmbedBuilder()
+      .setColor(COLORS.warning)
+      .setTitle(`¿Cerrar la partida ${matchTag(match.number)} con ${count} jugadores?`)
+      .setDescription(`Hay **${count}** de ${match.teamSize * 2}. Si cierras ahora se jugará un **${formatLabel(count / 2)}**.\nPuedes reabrir las inscripciones después si llega más gente.`),
+    new ActionRowBuilder<ButtonBuilder>().addComponents(button(match.id, 'cerrar-ok', `Sí, cerrar como ${formatLabel(count / 2)}`, ButtonStyle.Primary), button(match.id, 'nada', 'Seguir esperando', ButtonStyle.Secondary)),
+  );
+}
+
+export function cancelConfirmView(match: MatchDetails): View {
+  return view(
+    new EmbedBuilder()
+      .setColor(COLORS.warning)
+      .setTitle(`¿Cancelar la partida ${matchTag(match.number)}?`)
+      .setDescription(`Se cancela para los ${match.participants.length} jugadores apuntados y no contará en las estadísticas. No se puede deshacer.`),
+    new ActionRowBuilder<ButtonBuilder>().addComponents(button(match.id, 'cancelar-ok', 'Sí, cancelar la partida', ButtonStyle.Danger), button(match.id, 'nada', 'No, dejarla', ButtonStyle.Secondary)),
+  );
+}
+
+export const doneView = (title: string, description: string): View => view(successEmbed(title, description));
+export const unchangedView = (): View => view(infoEmbed('Sin cambios', 'La partida sigue como estaba.'));
+
+/** Enlace al mensaje de la partida, si se conoce. */
+const jumpLink = (match: MatchDetails) => (match.channelId && match.messageId ? ` · [ir al mensaje](https://discord.com/channels/${match.guildId}/${match.channelId}/${match.messageId})` : '');
+
+export function matchListView(matches: MatchDetails[]): View {
+  if (!matches.length) return view(infoEmbed('No hay partidas en marcha', 'Crea una con `/partida crear`.'));
+  const lines = matches.map((m) => {
+    const players = m.status === 'open' ? `${m.participants.length}/${m.teamSize * 2} jugadores` : `${m.participants.length} jugadores`;
+    return `**${matchTag(m.number)}** · ${formatLabel(m.teamSize)} · ${STATUS_SHORT[m.status]} · ${players}${jumpLink(m)}`;
+  });
+  return view(new EmbedBuilder().setColor(COLORS.brand).setTitle('Partidas en marcha').setDescription(lines.join('\n')));
+}
+
+/** Lo que queda en un mensaje antiguo cuando la partida se vuelve a mostrar más abajo con /partida ver. */
+export const movedView = (match: MatchDetails): View => view(infoEmbed(`Partida ${matchTag(match.number)}`, `Esta partida continúa en un mensaje más reciente${jumpLink(match)}.`));
+
+export const noMatchView = (title: string, description: string): View => view(errorEmbed(title, description));

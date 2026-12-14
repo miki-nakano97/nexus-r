@@ -17,14 +17,14 @@ export async function handleInteraction(interaction: Interaction, ctx: AppContex
       ctx.logger.debug('Comando', { command: interaction.commandName, user: interaction.user.id, guild: interaction.guildId });
       await command.execute(interaction, ctx);
     } else if (interaction.isButton()) {
-      const [scope = '', action = ''] = interaction.customId.split(':');
+      const [scope = '', action = '', ...args] = interaction.customId.split(':');
       const handler = registry.buttons.get(scope);
       if (!handler) {
         await interaction.reply({ embeds: [errorEmbed('Botón caducado', 'Este botón ya no está disponible.')], flags: MessageFlags.Ephemeral });
         return;
       }
       ctx.logger.debug('Botón', { id: interaction.customId, user: interaction.user.id, guild: interaction.guildId });
-      await handler.execute(interaction, action, ctx);
+      await handler.execute(interaction, action, ctx, args);
     }
   } catch (error) {
     ctx.logger.error('Error al atender una interacción', { ...describeError(error), type: interaction.type });

@@ -4,7 +4,9 @@
 import type { ButtonInteraction, ChatInputCommandInteraction, RESTPostAPIChatInputApplicationCommandsJSONBody } from 'discord.js';
 import type { Config } from '../config/env.ts';
 import type { Db } from '../db/database.ts';
+import type { MatchService } from '../domain/matches/match-service.ts';
 import type { LinkingService } from '../domain/players/linking-service.ts';
+import type { LobbyMessenger } from './lobby-messenger.ts';
 import type { Logger } from '../logger.ts';
 import type { DataDragon } from '../riot/ddragon.ts';
 
@@ -14,6 +16,9 @@ export type AppContext = {
   db: Db;
   logger: Logger;
   linking: LinkingService;
+  matches: MatchService;
+  /** Redibuja el mensaje público de una partida. Hasta que el bot se conecta, no hace nada. */
+  lobby: LobbyMessenger;
   ddragon: DataDragon;
   /** Para /ayuda: se rellena con los comandos registrados. */
   commandList: { name: string; description: string }[];
@@ -31,7 +36,8 @@ export type Command = {
  */
 export type ButtonHandler = {
   scope: string;
-  execute(interaction: ButtonInteraction, action: string, ctx: AppContext): Promise<void>;
+  /** `args` es lo que venga detrás de la acción en el customId (por ejemplo, el id de la partida). */
+  execute(interaction: ButtonInteraction, action: string, ctx: AppContext, args: string[]): Promise<void>;
 };
 
 export type Registry = {

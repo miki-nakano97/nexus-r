@@ -2,12 +2,15 @@
 
 Bot de Discord para organizar partidas de League of Legends dentro de una comunidad: vincula cuentas de Riot, monta partidas y equipos y lleva el historial de victorias y derrotas de las partidas organizadas con el bot.
 
-**Estado: Fase 2 terminada** (base del bot, base de datos y vinculación de cuentas). Las partidas llegan en la Fase 3 y los resultados y rankings en la Fase 4. El diseño completo está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
+**Estado: Fase 3 terminada** (vinculación de cuentas y gestión de partidas con equipos). Los resultados, estadísticas y rankings llegan en la Fase 4. El diseño completo está en [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md).
 
 ## Qué hace hoy
 
 | Comando | Qué hace |
 |---|---|
+| `/partida crear [formato]` | Crea una partida (5 vs 5 por defecto; también 4, 3, 2 y 1) y publica su mensaje con botones para apuntarse, salir, cerrar inscripciones, sortear equipos, empezar y cancelar. |
+| `/partida apuntarse` · `/partida abandonar` | Lo mismo que los botones, por si el mensaje queda lejos. |
+| `/partida ver` · `/partida lista` | Vuelve a mostrar una partida con sus botones, o lista las que hay en marcha. |
 | `/vincular riot_id:Nombre#TAG` | Une tu Discord con tu cuenta de Riot. Para demostrar que es tuya, el bot te pide ponerte un icono de perfil concreto y lo comprueba. |
 | `/desvincular` | Separa tu Discord de tu cuenta de Riot (pide confirmación). |
 | `/perfil [usuario]` | Cuenta de Riot y clasificación de un jugador. |

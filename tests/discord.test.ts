@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Interaction } from 'discord.js';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config/env.ts';
 import { BUTTONS, buildRegistry, COMMANDS } from '../src/discord/commands/index.ts';
@@ -12,74 +11,22 @@ import type { Command } from '../src/discord/types.ts';
 import { formatRank, formatRanks, legalNotice } from '../src/discord/ui.ts';
 import { silentLogger } from '../src/logger.ts';
 import { DataDragon } from '../src/riot/ddragon.ts';
-import { fakeRiot, testDb, type FakeRiotAccount } from './helpers.ts';
+import { fake, setup as setupApp } from './discord-helpers.ts';
+import { fakeRiot, testDb } from './helpers.ts';
 
-const MIKI: FakeRiotAccount = { puuid: 'puuid-miki', gameName: 'Miki', tagLine: 'EUW', platform: 'euw1', iconId: 5, ranks: [{ queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp: 40, wins: 10, losses: 8 }] };
-
-type Sent = { method: string; embeds: { title?: string; description?: string; fields?: { name: string; value: string }[]; thumbnail?: { url: string }; footer?: { text: string } }[]; buttons: string[]; ephemeral: boolean };
-
-function setup(withRiot = true) {
-  const riot = fakeRiot([{ ...MIKI }]);
-  const config = loadConfig({ DISCORD_TOKEN: 't', DISCORD_CLIENT_ID: '123456789012345678', BOT_NAME: 'Bot de prueba' });
-  // Las esperas del bot no duran nada en las pruebas; `waits.onSleep` permite simular lo que pasa mientras espera.
-  const waits = { slept: [] as number[], onSleep: (_ms: number) => {} };
-  const sleep = async (ms: number) => {
-    waits.slept.push(ms);
-    waits.onSleep(ms);
-  };
-  const app = buildApp(config, silentLogger, { db: testDb(), riot: withRiot ? riot.gateway : null, ddragon: new DataDragon(async () => ['17.1.1']), sleep });
-  return { ...app, riot, waits };
-}
-
-/** Interacción simulada: guarda todo lo que el bot «envía» para poder comprobarlo. */
-function fake(kind: 'command' | 'button', name: string, options: Record<string, unknown> = {}, userId = '1') {
-  const sent: Sent[] = [];
-  const record = (method: string) => async (payload: any = {}) => {
-    if (method === 'deferReply' || method === 'deferUpdate') state.deferred = true;
-    else if (method === 'reply' || method === 'update') state.replied = true;
-    sent.push({
-      method,
-      embeds: (payload.embeds ?? []).map((e: any) => e.toJSON()),
-      buttons: (payload.components ?? []).flatMap((row: any) => row.toJSON().components.map((c: any) => c.custom_id)),
-      ephemeral: payload.flags === 64,
-    });
-  };
-  const state = {
-    deferred: false,
-    replied: false,
-    type: kind === 'command' ? 2 : 3,
-    commandName: name,
-    customId: name,
-    guildId: 'g1',
-    member: null,
-    user: { id: userId, displayName: 'Jugador ' + userId, displayAvatarURL: () => 'https://cdn.discordapp.com/avatar.png' },
-    isChatInputCommand: () => kind === 'command',
-    isButton: () => kind === 'button',
-    isRepliable: () => true,
-    options: {
-      getString: (key: string) => (options[key] as string | undefined) ?? null,
-      getUser: (key: string) => (options[key] as object | undefined) ?? null,
-    },
-    deferReply: record('deferReply'),
-    deferUpdate: record('deferUpdate'),
-    reply: record('reply'),
-    editReply: record('editReply'),
-    followUp: record('followUp'),
-    update: record('update'),
-  };
-  return { interaction: state as unknown as Interaction, sent, last: () => sent.at(-1)! };
-}
+const setup = (withRiot = true) => setupApp({ withRiot });
+const command = (name: string) => COMMANDS.find((c) => c.data.name === name)!;
 
 test('los comandos tienen definiciones válidas para Discord y nombres únicos', () => {
   const names = COMMANDS.map((c) => c.data.toJSON().name);
-  assert.deepEqual(names, ['vincular', 'desvincular', 'perfil', 'ayuda']);
+  assert.deepEqual(names, ['partida', 'vincular', 'desvincular', 'perfil', 'ayuda']);
   assert.equal(new Set(names).size, names.length);
   for (const command of COMMANDS) {
     const json = command.data.toJSON();
     assert.match(json.name, /^[a-z0-9_-]{1,32}$/);
     assert.ok(json.description.length >= 1 && json.description.length <= 100, json.name);
   }
-  const region = COMMANDS[0]!.data.toJSON().options?.find((o) => o.name === 'region') as { choices?: unknown[] };
+  const region = command('vincular').data.toJSON().options?.find((o) => o.name === 'region') as { choices?: unknown[] };
   assert.ok(region.choices && region.choices.length <= 25);
   assert.equal(new Set(BUTTONS.map((b) => b.scope)).size, BUTTONS.length);
 });
@@ -292,7 +239,7 @@ test('un comando o botón desconocido responde sin romper', async () => {
 test('si un comando lanza un error, el usuario recibe un aviso y el bot sigue', async () => {
   const { ctx } = setup();
   const boom = (afterDefer: boolean): Command => ({
-    data: COMMANDS[3]!.data,
+    data: command('ayuda').data,
     async execute(interaction) {
       if (afterDefer) await interaction.deferReply();
       throw new Error('fallo inesperado');

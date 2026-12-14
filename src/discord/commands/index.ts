@@ -3,11 +3,12 @@
 import type { ButtonHandler, Command, Registry } from '../types.ts';
 import { ayuda } from './ayuda.ts';
 import { desvincular, desvincularButtons } from './desvincular.ts';
+import { partida, partidaButtons } from './partida.ts';
 import { perfil } from './perfil.ts';
 import { vincular, vincularButtons } from './vincular.ts';
 
-export const COMMANDS: readonly Command[] = [vincular, desvincular, perfil, ayuda];
-export const BUTTONS: readonly ButtonHandler[] = [vincularButtons, desvincularButtons];
+export const COMMANDS: readonly Command[] = [partida, vincular, desvincular, perfil, ayuda];
+export const BUTTONS: readonly ButtonHandler[] = [partidaButtons, vincularButtons, desvincularButtons];
 
 export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: readonly ButtonHandler[] = BUTTONS): Registry {
   const registry: Registry = { commands: new Map(), buttons: new Map() };
@@ -22,4 +23,14 @@ export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: 
   return registry;
 }
 
-export const commandList = (registry: Registry) => [...registry.commands.values()].map((c) => ({ name: c.data.name, description: c.data.description }));
+const SUBCOMMAND = 1;
+
+/** Para /ayuda: un comando con subcomandos se lista como «partida crear», «partida ver»… */
+export function commandList(registry: Registry): { name: string; description: string }[] {
+  return [...registry.commands.values()].flatMap((command) => {
+    const json = command.data.toJSON();
+    const subcommands = (json.options ?? []).filter((option) => option.type === SUBCOMMAND);
+    if (!subcommands.length) return [{ name: json.name, description: json.description }];
+    return subcommands.map((sub) => ({ name: `${json.name} ${sub.name}`, description: sub.description }));
+  });
+}
