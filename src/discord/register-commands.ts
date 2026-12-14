@@ -1,6 +1,7 @@
 // `npm run comandos`: publica los comandos slash en Discord.
-// Con DISCORD_GUILD_ID aparecen al instante en ese servidor (ideal para pruebas);
-// sin él se publican como globales y Discord puede tardar hasta una hora en mostrarlos.
+// Con DISCORD_GUILD_ID aparecen al instante en ese servidor y solo en él (se retiran los
+// globales para que no salgan duplicados); sin él se publican como globales, para todos
+// los servidores, y Discord puede tardar hasta una hora en mostrarlos.
 // Hay que repetirlo solo cuando cambia la definición de algún comando.
 
 import { REST, Routes } from 'discord.js';
@@ -12,7 +13,13 @@ try {
   const body = COMMANDS.map((command) => command.data.toJSON());
   const rest = new REST().setToken(config.discord.token);
   const { clientId, guildId } = config.discord;
-  await rest.put(guildId ? Routes.applicationGuildCommands(clientId, guildId) : Routes.applicationCommands(clientId), { body });
+  if (guildId) {
+    await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
+    // Si antes se publicaron como globales, en ese servidor saldrían dos veces: se vacían.
+    await rest.put(Routes.applicationCommands(clientId), { body: [] });
+  } else {
+    await rest.put(Routes.applicationCommands(clientId), { body });
+  }
   console.log(`${body.length} comandos publicados ${guildId ? `en el servidor ${guildId}` : 'como globales (pueden tardar hasta 1 hora en aparecer)'}: ${body.map((c) => '/' + c.name).join(', ')}`);
 } catch (error) {
   if (error instanceof ConfigError) console.error(error.message);
