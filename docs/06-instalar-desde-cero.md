@@ -13,7 +13,7 @@ Para un PC con Windows 10 u 11 que no tiene nada. Cada pieza se instala por sepa
 Baja el repositorio:
 
 ```powershell
-git clone https://github.com/TU-USUARIO/nexus-r.git
+git clone https://github.com/miki-nakano97/nexus-r.git
 ```
 
 > **Importante:** no trabajes dentro de una carpeta sincronizada con OneDrive, Dropbox o similar. La web y el bot escriben en su base de datos de continuo y la sincronización puede dañarla o dejar archivos «solo en la nube».
