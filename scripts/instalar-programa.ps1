@@ -1,5 +1,5 @@
 ﻿param(
-  [string]$Destino = '',        # carpeta del programa; por defecto Documentos\NEXUS-R-programa (fuera de OneDrive)
+  [string]$Destino = '',        # carpeta del programa; por defecto %USERPROFILE%\Documents\NEXUS-R-programa (fuera de OneDrive)
   [int]$Port = 5173,
   [switch]$SinBloqueo,          # el programa se instala, pero el navegador de este PC puede seguir abriendo NEXUS
   [switch]$SinAccesoDirecto,    # no toca el acceso directo del escritorio
@@ -14,7 +14,10 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $stateDir = Join-Path $projectRoot '.sites-runtime'
-if (-not $Destino) { $Destino = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'NEXUS-R-programa' }
+# No se usa la carpeta «Documentos» de Windows: OneDrive puede tenerla redirigida (OneDrive\Documentos) y dejar
+# el programa solo en la nube. %USERPROFILE%\Documents es una carpeta local, la misma de las copias de seguridad.
+if (-not $Destino) { $Destino = Join-Path $env:USERPROFILE 'Documents\NEXUS-R-programa' }
+if ($env:OneDrive -and $Destino.StartsWith($env:OneDrive + '\', [StringComparison]::OrdinalIgnoreCase)) { Write-Warning ('La carpeta del programa está dentro de OneDrive (' + $Destino + '). Funciona, pero OneDrive puede dejar sus archivos solo en la nube.') }
 $exe = Join-Path $Destino 'NEXUS-R.exe'
 $mark = Join-Path $stateDir 'solo-programa'
 $registry = Join-Path $stateDir 'programa.json'

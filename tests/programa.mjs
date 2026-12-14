@@ -154,6 +154,7 @@ await test('program: source fits the Windows C# compiler, uses the lock cookie, 
  assert.ok(!/\.wrangler|\.dev\.vars(?!`)/.test(installer.replace(/# Los datos[^\n]*/,'')),'the installer never touches the data');
  for(const f of ['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','LICENSE.txt','NOTICE.txt'])assert.ok(statSync('programa/webview2/'+f).size>1000,f);
  assert.match(readFileSync('programa/NexusR.manifest','utf8'),/level="asInvoker"/,'no administrator rights');
+ assert.ok(!installer.includes("GetFolderPath('MyDocuments')"),'the Windows Documents folder can live inside OneDrive');assert.match(installer,/\$env:USERPROFILE 'Documents\\NEXUS-R-programa'/);
 });
 
 await test('program: it compiles with the compiler Windows ships (skipped elsewhere)',()=>{

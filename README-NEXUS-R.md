@@ -10,7 +10,7 @@ Desde el 14/12/2026 NEXUS-R es un **programa**: haz doble clic en el icono NEXUS
 - **Solo el programa**: ningún navegador ni otra aplicación de este PC puede abrir NEXUS; verían «NEXUS-R solo se abre desde su programa». Tus móviles emparejados siguen entrando como antes.
 - Los enlaces a otras webs (Steam, Discord, Kitsu…) se abren en tu navegador de siempre.
 - Si el servidor se cae con el programa abierto, el programa lo vuelve a arrancar solo.
-- El programa está en `Documentos\NEXUS-R-programa` (fuera de OneDrive); tus datos siguen donde estaban. Se instala o se actualiza con `scripts\instalar-programa.ps1`; con `-SinBloqueo` deja entrar también al navegador y con `-Quitar` vuelve a ser una página (nada de esto toca tus datos).
+- El programa está en `C:\Users\<tu usuario>\Documents\NEXUS-R-programa` (fuera de OneDrive); tus datos siguen donde estaban. Se instala o se actualiza con `scripts\instalar-programa.ps1`; con `-SinBloqueo` deja entrar también al navegador y con `-Quitar` vuelve a ser una página (nada de esto toca tus datos).
 - Lo que el navegador recordaba por su cuenta (tu lista de campeones de la Ruleta LoL, el objetivo de palabras, el sonido, la guía ya vista) empieza de cero en el programa.
 
 Por dentro sigue siendo el mismo NEXUS: el programa arranca su servidor en este PC (http://127.0.0.1:5173) y lo enseña en su ventana.
