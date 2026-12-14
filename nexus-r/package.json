@@ -32,7 +32,6 @@
     "instalar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/instalar-nexus.ps1",
     "nube:desplegar": "node scripts/nube/desplegar.mjs",
     "nube:subir-datos": "node scripts/nube/subir-datos.mjs",
-    "nube:clave-google": "node scripts/nube/clave-google.mjs",
     "test:stories-local": "node tests/stories-local.mjs"
   },
   "dependencies": {

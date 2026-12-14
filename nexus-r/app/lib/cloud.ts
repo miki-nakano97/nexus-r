@@ -22,11 +22,9 @@ export const DEFAULT_NAME = 'Jugador';
  * `saved` dice si la persona ya eligió su nombre (si no, Archivo le da la bienvenida y se lo pide).
  * El programa no lleva el nombre de nadie: se puede pasar a otra persona tal cual.
  */
-export function profileFor(user: string, email: string, stored: unknown, fullName: string | null = null): Profile & { saved: boolean } {
+export function profileFor(user: string, email: string, stored: unknown): Profile & { saved: boolean } {
   const saved = profileSchema.safeParse(stored);
-  const given = (fullName ?? '').trim().split(/\s+/)[0]?.slice(0, 40) ?? '';
   const fallback: Profile = user === LOCAL_OWNER ? { name: DEFAULT_NAME, psn: '' }
-    : given ? { name: given, psn: '' }
     : { name: capitalize((email.split('@')[0] || DEFAULT_NAME).replace(/[._-]+/g, ' ').trim()).slice(0, 40) || DEFAULT_NAME, psn: '' };
   if (!saved.success) return { ...fallback, saved: false };
   return { name: saved.data.name || fallback.name, psn: saved.data.psn, saved: true };
@@ -75,33 +73,5 @@ export function photosIn(data: { peso: { foto: string | null }[] }) {
 
 /** «En vivo» si el búnker envió algo en los últimos 20 minutos. */
 export const snapshotLive = (updated: string | null, now = Date.now()) => !!updated && now - Date.parse(updated) < 20 * 60_000;
-
-/** NEXUS en internet (cuentas por persona): con Google o con Cloudflare Access. En un PC, no. */
-export const isCloud = (mode: string | undefined) => mode === 'google' || mode === 'access';
-export const authProvider = (mode: string | undefined): 'google' | 'access' | null => mode === 'google' || mode === 'access' ? mode : null;
-
-/** Espacio para archivos subidos (PDF e imágenes) por cuenta en internet. */
-export const DEFAULT_QUOTA_MB = 500;
-export const MAX_FILES = 400;
-export function quotaBytes(setting: string | undefined) {
-  const mb = Number(setting);
-  return (Number.isFinite(mb) && mb >= 1 ? Math.min(mb, 50_000) : DEFAULT_QUOTA_MB) * 1024 * 1024;
-}
-const megas = (bytes: number) => { const mb = bytes / 1048576; return (mb < 10 ? mb.toFixed(1).replace('.', ',') : String(Math.round(mb))) + ' MB'; };
-/** Por qué no cabe un archivo nuevo, o null si cabe. */
-export function quotaProblem(used: { bytes: number; files: number }, add: number, limit: number): string | null {
-  if (used.files >= MAX_FILES) return 'Has llegado al máximo de ' + MAX_FILES + ' archivos. Borra los que no uses en Tus datos.';
-  if (used.bytes + add > limit) return 'No cabe: tu cuenta tiene ' + megas(limit) + ' para archivos, llevas ' + megas(used.bytes) + ' y este ocupa ' + megas(add) + '. Borra los que no uses en Tus datos.';
-  return null;
-}
-
-/** Lo que hay que escribir para borrar la cuenta (evita un borrado por un clic de más). */
-export const DELETE_PHRASE = 'BORRAR MI CUENTA';
-/** Todas las tablas con datos de una persona (columna `user`). Al añadir una tabla, apuntarla aquí. */
-export const USER_TABLES = [
-  'records', 'steam_connections', 'game_activity', 'steam_achievements',
-  'anime_library', 'anime_settings', 'anime_shelves', 'anime_shelf_items', 'anime_characters', 'anime_activity', 'anime_migrations', 'anime_series',
-  'story_chapters', 'writing_log', 'profiles', 'bunker_links', 'bunker_snapshots', 'accounts',
-] as const;
 
 export const missingTable = (e: unknown) => /no such table/i.test(String((e as Error)?.message || e));
