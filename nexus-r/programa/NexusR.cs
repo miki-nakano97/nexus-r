@@ -6,13 +6,17 @@
 //  - pone la cookie con la clave del bloqueo «solo el programa» (build/mobile-access.ts), así que ningún
 //    navegador ni otra aplicación de este PC puede abrir NEXUS;
 //  - al cerrar la ventana se queda en la bandeja (el móvil y las copias siguen); «Salir» apaga NEXUS;
-//  - vigila el servidor: si se cae, lo vuelve a arrancar.
+//  - vigila el servidor: si se cae, lo vuelve a arrancar;
+//  - «siempre encendido» (--bandeja, lo llama la tarea de Windows «NEXUS-R siempre encendido» al iniciar
+//    sesión y cada 5 minutos): arranca NEXUS sin enseñar la ventana ni avisos. Si el usuario eligió «Salir»,
+//    no vuelve hasta que lo abra él o inicie sesión de nuevo.
 //
 // Se compila con el compilador de C# que trae Windows (scripts\instalar-programa.ps1), igual que
 // Bunker Diario: por eso el código es C# 5 (sin interpolación de cadenas ni acceso condicional).
 //
 // Parámetros (pruebas): --raiz <carpeta de NEXUS> --puerto <n> --datos <carpeta> --captura <png>
 // --salir-tras <segundos> (cierra la ventana sola; con --apagar, además apaga NEXUS como hace «Salir»)
+// --bandeja (arranca sin enseñar la ventana; es lo que usa «siempre encendido»)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -38,6 +42,7 @@ namespace NexusR
         public string Capture = "";
         public int ExitAfter = 0;
         public bool ExitStops = false;
+        public bool Tray = false;
 
         public static Options Read(string[] args)
         {
@@ -63,6 +68,7 @@ namespace NexusR
                 else if (args[i] == "--captura") { o.Capture = next; i++; }
                 else if (args[i] == "--salir-tras") { o.ExitAfter = int.Parse(next); i++; }
                 else if (args[i] == "--apagar") o.ExitStops = true;
+                else if (args[i] == "--bandeja") o.Tray = true;
             }
             if (o.Root == "" || !File.Exists(Path.Combine(o.Root, "scripts", "abrir-nexus.ps1")))
                 throw new InvalidOperationException("No encuentro NEXUS" + (o.Root == "" ? "." : " en " + o.Root + ".") + "\n\nEjecuta scripts\\instalar-programa.ps1 desde la carpeta de NEXUS para volver a instalar el programa.");
@@ -82,6 +88,42 @@ namespace NexusR
         public static string Write(Dictionary<string, object> data) { return new JavaScriptSerializer().Serialize(data); }
     }
 
+    /// <summary>«Salir» apaga NEXUS hasta que el usuario lo abra o vuelva a iniciar sesión en Windows.</summary>
+    internal static class Session
+    {
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool GetTokenInformation(IntPtr token, int kind, IntPtr info, int length, out int needed);
+
+        /// <summary>Identificador del inicio de sesión de Windows en curso: es otro cada vez que el usuario entra.</summary>
+        public static string Id()
+        {
+            try
+            {
+                using (System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent())
+                {
+                    int size;
+                    GetTokenInformation(me.Token, 10, IntPtr.Zero, 0, out size); // 10 = TokenStatistics
+                    if (size < 16) return "";
+                    IntPtr buffer = Marshal.AllocHGlobal(size);
+                    try { return GetTokenInformation(me.Token, 10, buffer, size, out size) ? Marshal.ReadInt64(buffer, 8).ToString("x") : ""; }
+                    finally { Marshal.FreeHGlobal(buffer); }
+                }
+            }
+            catch { return ""; }
+        }
+
+        public static string OffFile(Options o) { return Path.Combine(o.Data, "apagado-a-mano"); }
+
+        public static bool IsOff(Options o)
+        {
+            try { string id = Id(); return id != "" && File.Exists(OffFile(o)) && File.ReadAllText(OffFile(o)).Trim() == id; }
+            catch { return false; }
+        }
+
+        public static void TurnOff(Options o) { try { File.WriteAllText(OffFile(o), Id()); } catch { } }
+        public static void TurnOn(Options o) { try { File.Delete(OffFile(o)); } catch { } }
+    }
+
     internal static class Program
     {
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
@@ -96,6 +138,11 @@ namespace NexusR
             try { options = Options.Read(args); }
             catch (Exception e) { MessageBox.Show(e.Message, "NEXUS-R", MessageBoxButtons.OK, MessageBoxIcon.Error); return 2; }
 
+            // Siempre encendido: la tarea de Windows no lo resucita si el usuario eligió «Salir» en esta sesión;
+            // abrirlo él mismo lo vuelve a dejar encendido.
+            if (options.Tray) { if (Session.IsOff(options)) return 0; }
+            else Session.TurnOn(options);
+
             // Una sola ventana por NEXUS: abrirlo otra vez trae la que ya hay.
             string wakeName = "Local\\NEXUS-R-Programa-Abrir-" + options.Port;
             bool first;
@@ -103,7 +150,8 @@ namespace NexusR
             {
                 if (!first)
                 {
-                    try { using (EventWaitHandle other = EventWaitHandle.OpenExisting(wakeName)) other.Set(); } catch { }
+                    // La comprobación de «siempre encendido» no trae la ventana al frente: ya está encendido.
+                    if (!options.Tray) { try { using (EventWaitHandle other = EventWaitHandle.OpenExisting(wakeName)) other.Set(); } catch { } }
                     return 0;
                 }
                 try { SetCurrentProcessExplicitAppUserModelID("NEXUSR.Programa." + options.Port); } catch { }
@@ -186,7 +234,9 @@ namespace NexusR
         private readonly object logLock = new object();
         private RegisteredWaitHandle wakeWait;
         private bool webReady, busy, quitting, hinted, splashOn = true, retried403, captured, checking;
-        private int failures;
+        private bool startHidden, started, needsPage;
+        private int failures, failedStarts;
+        private DateTime nextTry = DateTime.MinValue;
         private string lastKey = "";
         private FormBorderStyle borderBefore;
         private FormWindowState stateBefore;
@@ -204,6 +254,7 @@ namespace NexusR
             MinimumSize = new Size(480, 520);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             LoadBounds();
+            startHidden = o.Tray;
 
             web.Dock = DockStyle.Fill;
             web.DefaultBackgroundColor = Color.FromArgb(12, 12, 15);
@@ -212,7 +263,7 @@ namespace NexusR
             Controls.Add(splash);
             splash.BringToFront();
             splash.Set("Abriendo NEXUS-R…", false);
-            splash.Retry.Click += delegate { Start(false); };
+            splash.Retry.Click += delegate { Start(false, false); };
 
             tray.Icon = Icon;
             tray.Text = "NEXUS-R";
@@ -222,7 +273,7 @@ namespace NexusR
             ToolStripItem open = menu.Items.Add("Abrir NEXUS-R");
             open.Font = new Font(open.Font, FontStyle.Bold);
             open.Click += delegate { ShowWindow(); };
-            menu.Items.Add("Reiniciar NEXUS").Click += delegate { ShowWindow(); Start(true); };
+            menu.Items.Add("Reiniciar NEXUS").Click += delegate { needsPage = false; splash.Retry.Visible = false; ShowWindow(); Start(true, false); };
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Salir (apaga NEXUS)").Click += delegate { Quit(true); };
             tray.ContextMenuStrip = menu;
@@ -230,8 +281,22 @@ namespace NexusR
             wakeWait = ThreadPool.RegisterWaitForSingleObject(wake, delegate { try { BeginInvoke((MethodInvoker)ShowWindow); } catch { } }, null, -1, false);
             watchdog.Interval = 20000;
             watchdog.Tick += delegate { Watch(); };
-            Shown += delegate { Start(false); };
-            Log("Programa abierto (NEXUS en " + options.Root + ", puerto " + options.Port + ")");
+            Shown += delegate { if (!started) Start(false, false); };
+            Log("Programa abierto (NEXUS en " + options.Root + ", puerto " + options.Port + (o.Tray ? ", en la bandeja" : "") + ")");
+        }
+
+        // Con --bandeja la ventana no se enseña al arrancar: solo el icono junto al reloj, y NEXUS encendido.
+        protected override void SetVisibleCore(bool value)
+        {
+            if (value && startHidden)
+            {
+                startHidden = false;
+                if (!IsHandleCreated) CreateHandle();
+                BeginInvoke((MethodInvoker)delegate { Start(false, true); });
+                base.SetVisibleCore(false);
+                return;
+            }
+            base.SetVisibleCore(value);
         }
 
         [DllImport("dwmapi.dll")]
@@ -373,8 +438,9 @@ namespace NexusR
             }
         }
 
-        /// <summary>Deja NEXUS encendido y con el bloqueo que toca. Devuelve null si todo va bien, o el aviso.</summary>
-        private string Prepare(bool restart)
+        /// <summary>Deja NEXUS encendido y con el bloqueo que toca. Devuelve null si todo va bien, o el aviso.
+        /// Con quiet (arranque en la bandeja, vigía) el lanzador trabaja sin ventana de progreso ni avisos.</summary>
+        private string Prepare(bool restart, bool quiet)
         {
             bool healthy = Healthy();
             bool stale = false;
@@ -388,8 +454,10 @@ namespace NexusR
             }
             if (!healthy || restart || stale)
             {
-                int code = RunLauncher("-NoOpen" + (healthy ? " -Restart" : ""), 0);
-                if (code != 0) return "NEXUS-R no ha podido arrancar.\nEl aviso que acaba de salir explica por qué; el detalle está en .sites-runtime\\launcher.log.";
+                int code = RunLauncher((quiet ? "-NoBrowser" : "-NoOpen") + (healthy ? " -Restart" : ""), 0);
+                if (code != 0) return quiet
+                    ? "NEXUS-R no ha podido arrancar solo.\nPulsa Reintentar para ver qué pasa; el detalle está en .sites-runtime\\launcher.log."
+                    : "NEXUS-R no ha podido arrancar.\nEl aviso que acaba de salir explica por qué; el detalle está en .sites-runtime\\launcher.log.";
                 if (!Healthy()) return "NEXUS-R ha arrancado pero no responde. Pulsa Reintentar.";
             }
             LockState(); // hace que el servidor escriba la clave si acaba de activarse el bloqueo
@@ -414,13 +482,26 @@ namespace NexusR
             web.Focus();
         }
 
-        private async void Start(bool restart)
+        private async void Start(bool restart, bool quiet)
         {
             if (busy) return;
             busy = true;
+            started = true;
             watchdog.Stop();
             ShowSplash(restart ? "Reiniciando NEXUS-R…" : "Abriendo NEXUS-R…", false);
-            string error = await Task.Run(() => Prepare(restart));
+            string error = await Task.Run(() => Prepare(restart, quiet));
+            if (error == null && !Visible && !webReady)
+            {
+                // En la bandeja y sin haber abierto la ventana: NEXUS queda encendido (móvil y copias) y el motor
+                // de la ventana no se crea hasta que haga falta.
+                needsPage = true;
+                failures = 0; failedStarts = 0;
+                busy = false;
+                watchdog.Start();
+                Log("NEXUS encendido, con la ventana en la bandeja");
+                if (options.ExitAfter > 0) { await Task.Delay(options.ExitAfter * 1000); Quit(options.ExitStops); }
+                return;
+            }
             if (error == null)
             {
                 try { await EnsureWeb(); }
@@ -432,12 +513,16 @@ namespace NexusR
                 Log("ERROR: " + error.Replace("\n", " "));
                 ShowSplash(error, true);
                 busy = false;
+                // El vigía lo sigue intentando, sin avisos y cada vez más espaciado (30 s, 1 min… hasta 10 min).
+                failedStarts++;
+                nextTry = DateTime.Now.AddSeconds(Math.Min(600, 15 * (1 << Math.Min(failedStarts, 6))));
                 watchdog.Start();
                 return;
             }
             ApplyKey();
+            needsPage = false;
             retried403 = false;
-            failures = 0;
+            failures = 0; failedStarts = 0;
             // El inicio de sesión local pone su cookie y vuelve a la portada: en este PC no hay contraseña.
             web.CoreWebView2.Navigate(baseUrl + "/signin-with-chatgpt?return_to=%2F");
             busy = false;
@@ -593,13 +678,13 @@ namespace NexusR
             if (healthy)
             {
                 failures = 0;
-                if (webReady && LockWanted && ReadKey() != lastKey) { ApplyKey(); if (splashOn && !splash.Retry.Visible) Start(false); }
+                if (webReady && LockWanted && ReadKey() != lastKey) { ApplyKey(); if (splashOn && !splash.Retry.Visible) Start(false, true); }
                 return;
             }
             failures++;
-            if (failures < 2) return;
+            if (failures < 2 || DateTime.Now < nextTry) return;
             Log("NEXUS no responde: se vuelve a arrancar");
-            Start(false);
+            Start(false, true);
         }
 
         private void ShowWindow()
@@ -614,7 +699,7 @@ namespace NexusR
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
             BringToFront();
-            if (splashOn && splash.Retry.Visible && !busy) Start(false);
+            if ((needsPage || (splashOn && splash.Retry.Visible)) && !busy) Start(false, false);
         }
 
         protected override async void OnFormClosing(FormClosingEventArgs e)
@@ -649,6 +734,7 @@ namespace NexusR
             if (wakeWait != null) wakeWait.Unregister(null);
             if (stop)
             {
+                Session.TurnOff(options); // «siempre encendido» no lo vuelve a arrancar en esta sesión
                 try { RunLauncher("-Stop", 40000); } catch (Exception e) { Log("No se pudo apagar NEXUS: " + e.Message); }
             }
             Log(stop ? "Programa cerrado y NEXUS apagado" : "Programa cerrado (NEXUS sigue encendido)");
