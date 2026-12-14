@@ -82,7 +82,7 @@ async function fetchBunker():Promise<BunkerRead|null>{
  try{const r=await fetch('/api/bunker',{signal:AbortSignal.timeout(6000),cache:'no-store'});if(r.ok){const j=await r.json() as {data?:unknown;live?:boolean};const d=parseBunker(j.data);if(d)return {data:d,live:!!j.live,cloud:true};}}catch{/* sin conexión */}
  return null;
 }
-type Profile={name:string;psn:string;email:string;cloud:boolean;saved?:boolean;provider?:'google'|'access'|null;owner?:boolean};
+type Profile={name:string;psn:string;email:string;cloud:boolean;saved?:boolean};
 export default function Nexus({signedIn}:{signedIn:boolean}){
 const [section,setSection]=useState<Section>('home'),[entries,setEntries]=useState<Entry[]>([]),[loading,setLoading]=useState(signedIn),[message,setMessage]=useState(''),[error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('Todos'),[platform,setPlatform]=useState('Todas'),[editor,setEditor]=useState<Entry|null>(null),[detail,setDetail]=useState<Entry|null>(null),[connections,setConnections]=useState(false),[busy,setBusy]=useState(false),[key,setKey]=useState(''),[steamId,setSteamId]=useState('');
 const [steamConfigured,setSteamConfigured]=useState(false),[steamLoaded,setSteamLoaded]=useState(false),[lastSync,setLastSync]=useState<string|null>(null),[steamSyncing,setSteamSyncing]=useState(false),[steamError,setSteamError]=useState('');

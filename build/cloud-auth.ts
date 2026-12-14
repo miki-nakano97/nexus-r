@@ -6,24 +6,16 @@
 // aplicación no cambia: cada email es un usuario distinto y todo filtra por `user`.
 //
 // Modos (variable NEXUS_AUTH del Worker):
-// - "google" (14/12/2026): «Entrar con Google», abierto a cualquiera; cada cuenta de Google es un
-//   NEXUS nuevo y vacío. Todo en build/google-auth.ts. Sin sus tres claves responde 503.
 // - "access": lo anterior. Sin ACCESS_TEAM o ACCESS_AUD responde 503 (nunca abre sin control).
 // - "sites": confía en las cabeceras (solo detrás de ChatGPT Sites, que las pone él).
 // - sin definir: en localhost confía (simulador local, `npm start`); en cualquier otro host quita
 //   las cabeceras, así que un despliegue sin configurar no deja entrar a nadie.
 
-import { googleAuthenticate } from "./google-auth";
-
 export type AccessClaims = { email: string; sub: string; aud: string[]; iss: string; exp: number };
 type Jwk = JsonWebKey & { kid?: string };
-export type AuthEnv = {
-  NEXUS_AUTH?: string; ACCESS_TEAM?: string; ACCESS_AUD?: string;
-  GOOGLE_CLIENT_ID?: string; GOOGLE_CLIENT_SECRET?: string; SESSION_SECRET?: string; NEXUS_MAX_ACCOUNTS?: string;
-  DB?: unknown;
-};
+type AuthEnv = { NEXUS_AUTH?: string; ACCESS_TEAM?: string; ACCESS_AUD?: string };
 
-export const IDENTITY = ["oai-authenticated-user-id", "oai-authenticated-user-email", "oai-authenticated-user-full-name", "oai-authenticated-user-full-name-encoding"];
+const IDENTITY = ["oai-authenticated-user-id", "oai-authenticated-user-email", "oai-authenticated-user-full-name", "oai-authenticated-user-full-name-encoding"];
 const LOCAL = new Set(["localhost", "127.0.0.1", "[::1]"]);
 /** Bunker Diario envía su resumen con su propia clave, sin sesión de navegador (Access lo deja pasar). */
 export const BUNKER_SYNC_PATH = "/api/bunker/sync";
@@ -34,54 +26,45 @@ export function teamOrigin(team: string) {
   return "https://" + (t.endsWith(".cloudflareaccess.com") ? t : t + ".cloudflareaccess.com");
 }
 
-export const b64url = (s: string) => {
+const b64url = (s: string) => {
   const b = atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "="));
   return Uint8Array.from(b, c => c.charCodeAt(0));
 };
 const jsonPart = (s: string) => JSON.parse(new TextDecoder().decode(b64url(s)));
 
 // Solo valores ya resueltos entre peticiones (regla del Worker): nunca una promesa compartida.
-const keyCache = new Map<string, { at: number; keys: Jwk[] }>();
-export function resetKeyCache() { keyCache.clear(); }
+let keyCache: { origin: string; at: number; keys: Jwk[] } | null = null;
+export function resetKeyCache() { keyCache = null; }
 
-async function signingKeys(certs: string, fetcher: typeof fetch, now: number, force = false) {
-  // Un kid desconocido fuerza una recarga, pero como mucho una por minuto (no se puede usar para martillear al emisor).
-  const hit = keyCache.get(certs);
-  if (hit && now - hit.at < (force ? 60_000 : 3600_000)) return hit.keys;
-  const r = await fetcher(certs, { headers: { accept: "application/json" } });
-  if (!r.ok) throw new Error("No se pudieron leer las claves de firma");
+async function accessKeys(origin: string, fetcher: typeof fetch, now: number, force = false) {
+  // Un kid desconocido fuerza una recarga, pero como mucho una por minuto (no se puede usar para martillear a Access).
+  if (keyCache && keyCache.origin === origin && now - keyCache.at < (force ? 60_000 : 3600_000)) return keyCache.keys;
+  const r = await fetcher(origin + "/cdn-cgi/access/certs", { headers: { accept: "application/json" } });
+  if (!r.ok) throw new Error("No se pudieron leer las claves de Access");
   const data = await r.json() as { keys?: Jwk[] };
   const keys = Array.isArray(data.keys) ? data.keys : [];
-  keyCache.set(certs, { at: now, keys });
+  keyCache = { origin, at: now, keys };
   return keys;
-}
-
-/**
- * El contenido de un JWT firmado con RS256 por una de las claves publicadas en `certs`, o null.
- * Solo comprueba la firma: emisor, audiencia y caducidad los mira quien llama.
- */
-export async function verifiedPayload(token: string, certs: string, opts: { now: number; fetcher: typeof fetch }): Promise<Record<string, unknown> | null> {
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  let header: { alg?: string; kid?: string }, payload: Record<string, unknown>;
-  try { header = jsonPart(parts[0]); payload = jsonPart(parts[1]); } catch { return null; }
-  if (header.alg !== "RS256" || !header.kid || !payload || typeof payload !== "object") return null;
-  let jwk = (await signingKeys(certs, opts.fetcher, opts.now)).find(k => k.kid === header.kid);
-  if (!jwk) jwk = (await signingKeys(certs, opts.fetcher, opts.now, true)).find(k => k.kid === header.kid);
-  if (!jwk) return null;
-  try {
-    const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    const ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
-    return ok ? payload : null;
-  } catch { return null; }
 }
 
 /** Devuelve las afirmaciones del JWT de Access si es válido para este equipo y esta aplicación. */
 export async function verifyAccessJwt(token: string, opts: { team: string; aud: string; now?: number; fetcher?: typeof fetch }): Promise<AccessClaims | null> {
   const now = opts.now ?? Date.now(), fetcher = opts.fetcher ?? fetch;
+  const parts = token.split(".");
+  if (parts.length !== 3) return null;
+  let header: { alg?: string; kid?: string }, payload: Record<string, unknown>;
+  try { header = jsonPart(parts[0]); payload = jsonPart(parts[1]); } catch { return null; }
+  if (header.alg !== "RS256" || !header.kid) return null;
   const origin = teamOrigin(opts.team);
-  const payload = await verifiedPayload(token, origin + "/cdn-cgi/access/certs", { now, fetcher });
-  if (!payload) return null;
+  let jwk = (await accessKeys(origin, fetcher, now)).find(k => k.kid === header.kid);
+  if (!jwk) jwk = (await accessKeys(origin, fetcher, now, true)).find(k => k.kid === header.kid);
+  if (!jwk) return null;
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey("jwk", { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    ok = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+  } catch { return null; }
+  if (!ok) return null;
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   const sec = Math.floor(now / 1000);
   if (payload.iss !== origin || !aud.includes(opts.aud)) return null;
@@ -97,36 +80,31 @@ export async function cloudUserId(email: string) {
   return "cf_" + Array.from(bytes.slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function readCookie(header: string | null, name: string) {
+function readCookie(header: string | null, name: string) {
   for (const part of (header ?? "").split(";")) {
     const [k, ...v] = part.trim().split("=");
     if (k === name) return v.join("=");
   }
   return null;
 }
-export function safeReturn(value: string | null) {
+function safeReturn(value: string | null) {
   if (!value?.startsWith("/") || value.startsWith("//")) return "/";
   try { const u = new URL(value, "http://x"); return u.pathname.startsWith("/signin-with-chatgpt") ? "/" : u.pathname + u.search + u.hash; }
   catch { return "/"; }
 }
-export const redirect = (to: string, cookies: string[] = []) => {
-  const headers = new Headers({ Location: to, "Cache-Control": "private, no-store" });
-  for (const c of cookies) headers.append("Set-Cookie", c);
-  return new Response(null, { status: 302, headers });
-};
+const redirect = (to: string) => new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "private, no-store" } });
 
 /**
  * Prepara la petición antes de pasarla a la aplicación: o una Request con la identidad verificada
  * (o sin ninguna), o directamente una Response (redirección o error de configuración).
  */
-export async function authenticate(request: Request, env: AuthEnv, opts: { dev?: boolean; now?: number; fetcher?: typeof fetch; random?: (n: number) => Uint8Array } = {}): Promise<Request | Response> {
+export async function authenticate(request: Request, env: AuthEnv, opts: { dev?: boolean; now?: number; fetcher?: typeof fetch } = {}): Promise<Request | Response> {
   if (opts.dev) return request; // `vite dev`: el portero y el simulador local ya decidieron
   const url = new URL(request.url);
   const mode = env.NEXUS_AUTH;
   if (mode === "sites") return request;
   const headers = new Headers(request.headers);
   for (const name of IDENTITY) headers.delete(name);
-  if (mode === "google") return googleAuthenticate(request, env, headers, opts);
   if (mode !== "access") return LOCAL.has(url.hostname) ? request : new Request(request, { headers });
 
   if (!env.ACCESS_TEAM || !env.ACCESS_AUD)

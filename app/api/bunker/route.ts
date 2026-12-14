@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { authorize, failure, HttpError, readJson } from '../../lib/server';
-import { isCloud, linkKey, missingTable, newToken, photoKey, safePhoto, sha256, snapshotLive } from '../../lib/cloud';
+import { linkKey, missingTable, newToken, photoKey, safePhoto, sha256, snapshotLive } from '../../lib/cloud';
 import { parseBunker } from '../../lib/bunker';
 
 /**
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
         'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox",
       } });
     }
-    const cloud = isCloud(env.NEXUS_AUTH);
+    const cloud = env.NEXUS_AUTH === 'access';
     try {
       const link = await env.DB!.prepare('SELECT created,last_sync FROM bunker_links WHERE user=?').bind(user).first<{ created: string; last_sync: string | null }>();
       const snap = await env.DB!.prepare('SELECT data,updated FROM bunker_snapshots WHERE user=?').bind(user).first<{ data: string; updated: string }>();
@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const user = await authorize(req);
     const body = await readJson(req, 1000) as { action?: string };
     if (body?.action === 'link') {
-      if (!isCloud(env.NEXUS_AUTH)) throw new HttpError(409, 'El búnker se vincula desde NEXUS en internet. En este PC, NEXUS ya lo lee directamente.');
+      if (env.NEXUS_AUTH !== 'access') throw new HttpError(409, 'El búnker se vincula desde NEXUS en internet. En este PC, NEXUS ya lo lee directamente.');
       const token = newToken();
       await env.DB!.batch([
         env.DB!.prepare('DELETE FROM bunker_links WHERE user=?').bind(user),
