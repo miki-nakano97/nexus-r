@@ -6,7 +6,8 @@ Portfolio personal de Miki. Proyecto activo en la carpeta NEXUS del escritorio.
 Desde el 14/12/2026 NEXUS-R es un **programa**: haz doble clic en el icono NEXUS-R del escritorio y se abre en su propia ventana, sin navegador. Si ya está encendido, trae la ventana que hay.
 
 - **Cerrar la ventana no lo apaga**: se queda en la bandeja, junto al reloj, para que el móvil y las copias sigan funcionando. Un clic en su icono vuelve a abrir la ventana.
-- **Apagarlo del todo**: clic derecho en el icono de la bandeja → «Salir (apaga NEXUS)». Ahí está también «Reiniciar NEXUS».
+- **Siempre encendido** (desde el 14/12/2026): NEXUS arranca solo al iniciar sesión en Windows, con su icono junto al reloj y sin abrir la ventana, y si se cierra por su cuenta vuelve en 5 minutos como mucho. Lo hace la tarea de Windows «NEXUS-R siempre encendido». Se quita con `scripts\instalar-programa.ps1 -SinSiempreEncendido` y se pone con `-SiempreEncendido`.
+- **Apagarlo del todo**: clic derecho en el icono de la bandeja → «Salir (apaga NEXUS)». Se queda apagado hasta que lo abras tú con el icono del escritorio o vuelvas a iniciar sesión en Windows. Ahí está también «Reiniciar NEXUS».
 - **Solo el programa**: ningún navegador ni otra aplicación de este PC puede abrir NEXUS; verían «NEXUS-R solo se abre desde su programa». Tus móviles emparejados siguen entrando como antes.
 - Los enlaces a otras webs (Steam, Discord, Kitsu…) se abren en tu navegador de siempre.
 - Si el servidor se cae con el programa abierto, el programa lo vuelve a arrancar solo.
