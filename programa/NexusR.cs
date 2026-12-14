@@ -11,7 +11,8 @@
 // Se compila con el compilador de C# que trae Windows (scripts\instalar-programa.ps1), igual que
 // Bunker Diario: por eso el código es C# 5 (sin interpolación de cadenas ni acceso condicional).
 //
-// Parámetros (pruebas): --raiz <carpeta de NEXUS> --puerto <n> --datos <carpeta> --captura <png> --salir-tras <segundos>
+// Parámetros (pruebas): --raiz <carpeta de NEXUS> --puerto <n> --datos <carpeta> --captura <png>
+// --salir-tras <segundos> (cierra la ventana sola; con --apagar, además apaga NEXUS como hace «Salir»)
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -36,6 +37,7 @@ namespace NexusR
         public string Data = "";
         public string Capture = "";
         public int ExitAfter = 0;
+        public bool ExitStops = false;
 
         public static Options Read(string[] args)
         {
@@ -60,6 +62,7 @@ namespace NexusR
                 else if (args[i] == "--datos") { o.Data = next; i++; }
                 else if (args[i] == "--captura") { o.Capture = next; i++; }
                 else if (args[i] == "--salir-tras") { o.ExitAfter = int.Parse(next); i++; }
+                else if (args[i] == "--apagar") o.ExitStops = true;
             }
             if (o.Root == "" || !File.Exists(Path.Combine(o.Root, "scripts", "abrir-nexus.ps1")))
                 throw new InvalidOperationException("No encuentro NEXUS" + (o.Root == "" ? "." : " en " + o.Root + ".") + "\n\nEjecuta scripts\\instalar-programa.ps1 desde la carpeta de NEXUS para volver a instalar el programa.");
@@ -538,7 +541,7 @@ namespace NexusR
             if (options.ExitAfter > 0)
             {
                 await Task.Delay(options.ExitAfter * 1000);
-                Quit(false);
+                Quit(options.ExitStops);
             }
         }
 
