@@ -12,8 +12,13 @@
 //   el móvil no puede alcanzar. El búnker sigue escuchando solo en loopback.
 // - `/__nexus/bot/v1/resumen`: lo mismo para Nexus-R, el bot de Discord (127.0.0.1:47914): su
 //   estado y sus recuentos, de solo lectura y sin datos de jugadores.
+// - Solo el programa (14/12/2026): con la marca `.sites-runtime/solo-programa`, este PC tampoco
+//   entra «como siempre». Solo pasa quien trae la cookie `nexus_programa` con la clave de
+//   `.sites-runtime/programa.clave`, que el servidor crea en cada arranque y que pone la ventana
+//   del programa NEXUS-R (programa/NexusR.cs). Un navegador recibe un 403 con una explicación.
+//   Sin clave solo responden `/api/health` y `/__nexus/programa/estado` (para el lanzador).
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { request as httpRequest } from "node:http";
 import { networkInterfaces } from "node:os";
@@ -21,6 +26,9 @@ import { dirname, resolve } from "node:path";
 import type { Plugin } from "vite";
 
 export const COOKIE = "nexus_movil";
+export const PROGRAM_COOKIE = "nexus_programa";
+export const PROGRAM_MARK = "solo-programa";
+export const PROGRAM_KEY_FILE = "programa.clave";
 export const CODE_TTL = 5 * 60_000;
 export const MAX_DEVICES = 8;
 const MAX_FAILURES = 20;
@@ -180,6 +188,60 @@ function withoutCookie(request: IncomingMessage, name = COOKIE) {
   }
 }
 
+/**
+ * El bloqueo «solo el programa». La marca se mira como mucho cada 2 s, así que ponerla o quitarla
+ * (scripts/instalar-programa.ps1) surte efecto sin reiniciar. La clave vive en memoria y en un
+ * archivo que solo leen el programa y el lanzador; es nueva en cada arranque del servidor.
+ */
+export class ProgramLock {
+  private checked = -Infinity;
+  private key: string | null = null;
+  private active = false;
+  private problem: string | null = null;
+  constructor(private readonly dir: string, private readonly now: () => number = Date.now) {}
+
+  /** La clave que hay que traer, o null si el bloqueo está quitado. */
+  current(): string | null {
+    const t = this.now();
+    if (t - this.checked < 2000) return this.active ? this.key : null;
+    this.checked = t;
+    this.active = existsSync(resolve(this.dir, PROGRAM_MARK));
+    if (!this.active) return null;
+    if (!this.key) this.key = randomBytes(32).toString("base64url");
+    const file = resolve(this.dir, PROGRAM_KEY_FILE);
+    try {
+      let saved = "";
+      try { saved = readFileSync(file, "utf8").trim(); } catch { /* todavía no existe */ }
+      if (saved !== this.key) writeFileSync(file, this.key, { mode: 0o600 });
+      this.problem = null;
+    } catch (error) {
+      // Sin archivo el programa no puede leer la clave: el bloqueo sigue (nadie entra) y se avisa.
+      this.problem = error instanceof Error ? error.message : String(error);
+    }
+    return this.key;
+  }
+  status() {
+    const key = this.current();
+    return { programa: true, bloqueo: key !== null, ...(this.problem ? { error: "No se pudo guardar la clave del programa: " + this.problem } : {}) };
+  }
+  /** Si la petición trae la clave. Comparación en tiempo constante. */
+  allows(cookieHeader: string | undefined) {
+    const key = this.current();
+    if (key === null) return true;
+    const given = readCookie(cookieHeader, PROGRAM_COOKIE);
+    return Boolean(given) && sameHex(sha256(given!), sha256(key));
+  }
+}
+
+/** Lo que ve un navegador de este PC con el bloqueo puesto. */
+export function programOnlyPage() {
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0c0c0f"><title>NEXUS-R · Solo desde su programa</title><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c0c0f;color:#f2eef0;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;padding:16px;box-sizing:border-box}
+main{max-width:460px;width:100%;border:1px solid #2a262b;border-top:3px solid #ff263f;background:#131216;padding:24px}
+h1{font-size:28px;line-height:1.1;margin:0 0 12px}h1 b{color:#ff263f}p{color:#c9c4cc;margin:0 0 14px}code{font:13px ui-monospace,Consolas,monospace;color:#f2eef0;background:#0c0c0f;padding:2px 5px}
+</style></head><body><main><h1>NEXUS<b>-R</b></h1><p><b>NEXUS-R solo se abre desde su programa.</b></p><p>Ábrelo con el icono NEXUS-R del escritorio. Desde un navegador no se puede entrar: tu archivo no se enseña a ninguna otra aplicación de este PC.</p><p>Para volver a permitir el navegador: <code>scripts\\instalar-programa.ps1 -SinBloqueo</code>.</p></main></body></html>`;
+}
+
 /** Si la petición viene de un móvil emparejado (la marca el portero, nunca una cabecera). */
 export const isPairedRequest = (request: IncomingMessage) => Boolean((request as Req).nexusDevice);
 
@@ -260,10 +322,12 @@ export type GateOptions = {
   tailscale?: () => string | null;
   bunker?: (path: string, response: ServerResponse) => void;
   bot?: (path: string, response: ServerResponse) => void;
+  /** El bloqueo «solo el programa». Sin él, este PC entra como siempre. */
+  lock?: ProgramLock;
 };
 
 /** El portero: va antes que Vite, vinext y el simulador de inicio de sesión. */
-export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker, bot = proxyBot }: GateOptions) {
+export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker, bot = proxyBot, lock }: GateOptions) {
   function reachable() {
     const a = address();
     if (!a) return false;
@@ -300,6 +364,17 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
     const remote = request.socket.remoteAddress;
 
     if (isLoopback(remote)) {
+      if (lock) {
+        if (pathname === "/__nexus/programa/estado")
+          return request.method === "GET" && localHosts.has(hostName(request)) ? json(response, 200, lock.status()) : json(response, 404, { error: "No existe." });
+        const open = pathname === "/api/health" && (request.method === "GET" || request.method === "HEAD");
+        if (!open && !lock.allows(request.headers.cookie)) {
+          const page = (request.headers.accept ?? "").includes("text/html");
+          return page ? send(response, 403, programOnlyPage(), "text/html; charset=utf-8")
+            : json(response, 403, { error: "NEXUS-R solo se abre desde su programa." });
+        }
+        withoutCookie(request, PROGRAM_COOKIE);
+      }
       if (pathname.startsWith("/__nexus/movil/")) return manage(request, response, pathname, url.searchParams);
       if (pathname.startsWith("/__nexus/bunker/")) {
         const target = request.method === "GET" && localHosts.has(hostName(request)) ? bunkerTarget(pathname) : null;
@@ -357,8 +432,11 @@ export function mobile(): Plugin {
     enforce: "pre",
     configureServer(server) {
       const store = new DeviceStore(resolve(server.config.root, ".sites-runtime", "movil.json"));
+      const lock = new ProgramLock(resolve(server.config.root, ".sites-runtime"));
+      lock.current();
       const gate = createGate({
         store,
+        lock,
         address: () => {
           const a = server.httpServer?.address();
           return a && typeof a === "object" ? { host: a.address, port: a.port } : null;
