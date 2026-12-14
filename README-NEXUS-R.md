@@ -3,7 +3,17 @@
 Portfolio personal de Miki. Proyecto activo en la carpeta NEXUS del escritorio.
 
 ## Abrir
-Haz doble clic en el acceso directo NEXUS-R del escritorio. Inicia el servidor en http://127.0.0.1:5173 y abre la sesión local. Si ya está ejecutándose, lo reutiliza.
+Desde el 14/12/2026 NEXUS-R es un **programa**: haz doble clic en el icono NEXUS-R del escritorio y se abre en su propia ventana, sin navegador. Si ya está encendido, trae la ventana que hay.
+
+- **Cerrar la ventana no lo apaga**: se queda en la bandeja, junto al reloj, para que el móvil y las copias sigan funcionando. Un clic en su icono vuelve a abrir la ventana.
+- **Apagarlo del todo**: clic derecho en el icono de la bandeja → «Salir (apaga NEXUS)». Ahí está también «Reiniciar NEXUS».
+- **Solo el programa**: ningún navegador ni otra aplicación de este PC puede abrir NEXUS; verían «NEXUS-R solo se abre desde su programa». Tus móviles emparejados siguen entrando como antes.
+- Los enlaces a otras webs (Steam, Discord, Kitsu…) se abren en tu navegador de siempre.
+- Si el servidor se cae con el programa abierto, el programa lo vuelve a arrancar solo.
+- El programa está en `Documentos\NEXUS-R-programa` (fuera de OneDrive); tus datos siguen donde estaban. Se instala o se actualiza con `scripts\instalar-programa.ps1`; con `-SinBloqueo` deja entrar también al navegador y con `-Quitar` vuelve a ser una página (nada de esto toca tus datos).
+- Lo que el navegador recordaba por su cuenta (tu lista de campeones de la Ruleta LoL, el objetivo de palabras, el sonido, la guía ya vista) empieza de cero en el programa.
+
+Por dentro sigue siendo el mismo NEXUS: el programa arranca su servidor en este PC (http://127.0.0.1:5173) y lo enseña en su ventana.
 
 ### Si algo falla, se arregla solo
 El acceso directo comprueba NEXUS antes de abrirlo y repara lo que encuentre. Mientras trabaja, se ve una ventanita roja con lo que está haciendo:

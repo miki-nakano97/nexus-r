@@ -234,6 +234,23 @@ namespace NexusR
             Log("Programa abierto (NEXUS en " + options.Root + ", puerto " + options.Port + ")");
         }
 
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+
+        // Barra de título oscura, del negro de NEXUS (Windows 11; en Windows 10 solo el modo oscuro).
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int dark = 1, caption = 0x000F0C0C, text = 0x00F0EEF2;
+                DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+                DwmSetWindowAttribute(Handle, 35, ref caption, 4);
+                DwmSetWindowAttribute(Handle, 36, ref text, 4);
+            }
+            catch { }
+        }
+
         // ---------- registro y ajustes de la ventana ----------
         private void Log(string text)
         {
