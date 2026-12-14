@@ -39,7 +39,9 @@ const QUEUE_ORDER = ['RANKED_SOLO_5x5', 'RANKED_FLEX_SR'];
 export function formatRank(rank: RankEntry): string {
   const tier = TIERS[rank.tier] ?? rank.tier;
   const division = APEX.has(rank.tier) ? '' : ` ${rank.division}`;
-  return `${tier}${division} · ${rank.lp} PL`;
+  const games = rank.wins + rank.losses;
+  const record = games ? ` · ${rank.wins} V / ${rank.losses} D (${Math.round((rank.wins / games) * 100)} %)` : '';
+  return `${tier}${division} · ${rank.lp} PL${record}`;
 }
 
 /** Una línea por cola conocida; «Sin clasificar» si no hay ninguna. */
@@ -63,6 +65,12 @@ export function riotErrorMessage(kind: RiotErrorKind): string {
 /** Aviso que Riot exige mostrar en todo producto que use su API (texto oficial, en inglés). */
 export const legalNotice = (botName: string) =>
   `${botName} isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`;
+
+/** 12345678 → «12 345 678» (con espacio fino, como pide el español). */
+export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+
+/** 95 → «1 h 35 min». */
+export const minutesLabel = (minutes: number) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60 ? `${minutes % 60} min` : ''}`.trim() : `${minutes} min`);
 
 /** Marca de tiempo relativa de Discord: «dentro de 9 minutos». */
 export const relativeTime = (iso: string) => `<t:${Math.floor(Date.parse(iso) / 1000)}:R>`;

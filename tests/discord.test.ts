@@ -19,7 +19,7 @@ const command = (name: string) => COMMANDS.find((c) => c.data.name === name)!;
 
 test('los comandos tienen definiciones válidas para Discord y nombres únicos', () => {
   const names = COMMANDS.map((c) => c.data.toJSON().name);
-  assert.deepEqual(names, ['partida', 'perfil', 'ranking', 'historial', 'vincular', 'desvincular', 'admin', 'invitar', 'ayuda']);
+  assert.deepEqual(names, ['partida', 'perfil', 'ranking', 'historial', 'versus', 'estadisticas', 'vincular', 'desvincular', 'admin', 'invitar', 'ayuda']);
   assert.equal(new Set(names).size, names.length);
   for (const command of COMMANDS) {
     const json = command.data.toJSON();
@@ -201,7 +201,7 @@ test('/perfil separa League of Legends de la comunidad, propio y ajeno', async (
   await handleInteraction(mine.interaction, ctx, registry);
   assert.equal(mine.sent[0]!.ephemeral, false, 'el perfil es público');
   const fields = mine.last().embeds[0]!.fields!;
-  assert.deepEqual(fields.map((f) => f.name), ['League of Legends', 'Comunidad']);
+  assert.deepEqual(fields.map((f) => f.name), ['League of Legends', 'Comunidad · este servidor']);
   assert.match(fields[0]!.value, /Miki#EUW/);
   assert.match(fields[0]!.value, /Solo\/Dúo:\*\* Oro II · 40 PL/);
 
@@ -257,13 +257,14 @@ test('si un comando lanza un error, el usuario recibe un aviso y el bot sigue', 
 });
 
 test('formato de la clasificación', () => {
-  assert.equal(formatRank({ queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'IV', lp: 7, wins: 1, losses: 1 }), 'Esmeralda IV · 7 PL');
-  assert.equal(formatRank({ queue: 'RANKED_SOLO_5x5', tier: 'MASTER', division: 'I', lp: 312, wins: 1, losses: 1 }), 'Maestro · 312 PL');
+  assert.equal(formatRank({ queue: 'RANKED_SOLO_5x5', tier: 'EMERALD', division: 'IV', lp: 7, wins: 1, losses: 1 }), 'Esmeralda IV · 7 PL · 1 V / 1 D (50 %)');
+  assert.equal(formatRank({ queue: 'RANKED_SOLO_5x5', tier: 'MASTER', division: 'I', lp: 312, wins: 1, losses: 1 }), 'Maestro · 312 PL · 1 V / 1 D (50 %)');
+  assert.equal(formatRank({ queue: 'RANKED_SOLO_5x5', tier: 'IRON', division: 'II', lp: 0, wins: 0, losses: 0 }), 'Hierro II · 0 PL', 'sin partidas no hay balance');
   assert.equal(formatRanks([]), 'Sin clasificar');
   const both = formatRanks([
     { queue: 'RANKED_FLEX_SR', tier: 'SILVER', division: 'I', lp: 0, wins: 1, losses: 1 },
     { queue: 'RANKED_SOLO_5x5', tier: 'GOLD', division: 'II', lp: 40, wins: 1, losses: 1 },
     { queue: 'RANKED_TFT', tier: 'GOLD', division: 'II', lp: 40, wins: 1, losses: 1 },
   ]);
-  assert.equal(both, '**Solo/Dúo:** Oro II · 40 PL\n**Flexible:** Plata I · 0 PL');
+  assert.equal(both, '**Solo/Dúo:** Oro II · 40 PL · 1 V / 1 D (50 %)\n**Flexible:** Plata I · 0 PL · 1 V / 1 D (50 %)');
 });

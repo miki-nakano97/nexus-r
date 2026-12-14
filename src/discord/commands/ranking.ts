@@ -5,7 +5,7 @@ import { RANKING_ORDERS, type RankingOrder } from '../../domain/stats/stats-serv
 import type { Command } from '../types.ts';
 import { rankingView } from '../views/stats-views.ts';
 
-const ORDER_LABEL: Record<RankingOrder, string> = { wins: 'Victorias', winrate: 'Porcentaje de victorias', played: 'Partidas jugadas' };
+const ORDER_LABEL: Record<RankingOrder, string> = { wins: 'Victorias', winrate: 'Porcentaje de victorias', played: 'Partidas jugadas', streak: 'Mejor racha de victorias' };
 const isOrder = (value: string | null): value is RankingOrder => (RANKING_ORDERS as readonly string[]).includes(value ?? '');
 
 export const ranking: Command = {
@@ -24,6 +24,7 @@ export const ranking: Command = {
   async execute(interaction, ctx) {
     const chosen = interaction.options.getString('orden');
     const order: RankingOrder = isOrder(chosen) ? chosen : 'wins';
-    await interaction.reply(rankingView(ctx.stats.ranking(interaction.guildId ?? '', order, interaction.options.getInteger('pagina') ?? 1), order));
+    const guildId = interaction.guildId ?? '';
+    await interaction.reply(rankingView(ctx.stats.ranking(guildId, order, interaction.options.getInteger('pagina') ?? 1), order, ctx.stats.standing(guildId, interaction.user.id, order)));
   },
 };

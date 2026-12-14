@@ -3,7 +3,7 @@
 import { openDatabase, type Db } from '../src/db/database.ts';
 import { migrate } from '../src/db/migrate.ts';
 import type { RiotGateway } from '../src/domain/players/linking-service.ts';
-import { RiotApiError, type RankEntry } from '../src/riot/client.ts';
+import { RiotApiError, type Mastery, type RankEntry } from '../src/riot/client.ts';
 import type { Clock } from '../src/riot/rate-limiter.ts';
 import type { Platform } from '../src/riot/routing.ts';
 
@@ -27,12 +27,12 @@ export function fakeClock(start = 1_000_000): Clock & { t: number; sleeps: numbe
   return clock;
 }
 
-export type FakeRiotAccount = { puuid: string; gameName: string; tagLine: string; platform: Platform | null; iconId: number; ranks?: RankEntry[] };
+export type FakeRiotAccount = { puuid: string; gameName: string; tagLine: string; platform: Platform | null; iconId: number; ranks?: RankEntry[]; level?: number; masteries?: Mastery[] };
 
 /** Riot de mentira: cuentas en memoria, con contador de llamadas y fallos programables. */
 export function fakeRiot(accounts: FakeRiotAccount[]) {
   const calls: string[] = [];
-  const state = { failWith: null as RiotApiError | null, failRanks: false };
+  const state = { failWith: null as RiotApiError | null, failRanks: false, failMasteries: false };
   const byPuuid = (puuid: string) => {
     const account = accounts.find((a) => a.puuid === puuid);
     if (!account) throw new RiotApiError('not_found', 'no existe', 404);
@@ -57,12 +57,17 @@ export function fakeRiot(accounts: FakeRiotAccount[]) {
       guard(`summoner:${puuid}@${platform}`);
       const account = byPuuid(puuid);
       if (account.platform !== platform) throw new RiotApiError('not_found', 'sin invocador', 404);
-      return { puuid, profileIconId: account.iconId, summonerLevel: 100 };
+      return { puuid, profileIconId: account.iconId, summonerLevel: account.level ?? 100 };
     },
     async getRanks(puuid) {
       guard(`ranks:${puuid}`);
       if (state.failRanks) throw new RiotApiError('unavailable', 'caído', 503);
       return byPuuid(puuid).ranks ?? [];
+    },
+    async getTopMasteries(puuid, _platform, count = 3) {
+      guard(`masteries:${puuid}`);
+      if (state.failMasteries) throw new RiotApiError('unavailable', 'caído', 503);
+      return (byPuuid(puuid).masteries ?? []).slice(0, count);
     },
   };
   return { gateway, calls, state, accounts };

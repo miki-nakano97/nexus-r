@@ -258,7 +258,7 @@ test('reinicio de verdad: el bot se cae a mitad de una partida y sigue donde est
 
   const first = boot();
   apps.push(first);
-  assert.deepEqual(first.migrationsApplied.length, 3);
+  assert.deepEqual(first.migrationsApplied.length, 4);
   const { matchId, blue, red } = await playing(first, 4);
   await run(first, 'button', `partida:gana:${matchId}:blue`, {}, blue[0]!);
   const open = await partida(first, 'crear', { formato: 2 }, '20');

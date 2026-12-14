@@ -13,7 +13,7 @@ Documento vivo: se actualiza al cerrar cada fase.
 ## Mapa del código
 
 ```
-migrations/            SQL numerado (0001_base.sql, 0002_matches.sql, 0003_results.sql…)
+migrations/            SQL numerado (0001_base.sql, 0002_matches.sql, 0003_results.sql, 0004_riot_profile.sql…)
 src/
   index.ts             arranque: configuración → app → conexión a Discord
   app.ts               monta el contexto (base de datos, Riot, servicios, comandos)
@@ -96,6 +96,10 @@ SQLite en un archivo (`data/bot.sqlite`), modo WAL, claves foráneas activas, ta
 
 No hay tabla de estadísticas: se calculan en cada consulta a partir de las partidas terminadas.
 
+### Perfil de Riot (migración 0004)
+
+`riot_accounts.profile`: JSON con el nivel de invocador, el icono y los tres campeones con más maestría (`{level, iconId, masteries, updatedAt}`). Es una caché de Riot, como `ranks`: se rellena al vincular y se rehace al consultar `/perfil` si tiene más de 30 minutos. Vacía (`{}`) significa «todavía no se ha pedido»; un valor ilegible se trata como vacío.
+
 ## Partidas
 
 ```
@@ -128,14 +132,17 @@ in_progress ──un jugador indica el ganador──▶ awaiting_result ──co
 - **Sin duplicados:** una sola propuesta pendiente por partida (índice único), una confirmación por jugador (clave primaria) y el paso a `finished` es un `UPDATE` condicionado al estado. Un clic tardío recibe «ya no se puede» y el mensaje actualizado.
 - **Estadísticas:** `StatsService` cuenta solo partidas `finished` con ganador, por servidor. Corregir un resultado o anular una partida cambia las cifras al instante, sin recalcular nada. Corregir conserva `finished_at`, así que el historial no cambia de orden.
 - **Ranking:** por victorias (por defecto), por porcentaje (mínimo 3 partidas) o por partidas jugadas. Es un recuento de victorias de las partidas del bot, no una puntuación de habilidad: no usa datos de Riot ni calcula elo.
-- **Separación:** `/perfil` enseña dos bloques que no se mezclan, «League of Legends» (lo que dice Riot) y «Comunidad» (lo del bot).
+- **Separación:** `/perfil` enseña dos bloques que no se mezclan, «League of Legends» (lo que dice Riot: nivel, clasificación y maestría) y «Comunidad» (lo del bot).
+- **Detalle** (`domain/stats/insights.ts`, funciones puras sobre las partidas terminadas del servidor): resultados por lado y por formato, mejor y peor racha, últimos 30 días, compañeros y rivales (`relations`: mejor dúo, con quien más juega, bestia negra y víctima, con un mínimo de 2 partidas juntos o enfrentados), cara a cara (`versus`), tabla de jugadores con racha en curso (`playerTable`, de ahí sale el ranking) y cifras del servidor (`guildInsights`: lados, formatos, duración, actividad y récords). Siguen siendo recuentos de las partidas del bot: nada de esto usa datos de Riot ni puntúa la habilidad.
+- **Duración:** va de `started_at` al resultado confirmado (`finished_at`), no al final real de la partida de LoL. Solo cuenta entre 1 y 180 minutos: si el resultado se confirma al día siguiente, esa partida no tiene duración y no entra en la media.
+- **Rendimiento:** cada consulta de detalle lee todas las participaciones terminadas del servidor (una fila por jugador y partida) y calcula en memoria. Con miles de partidas sigue siendo una consulta indexada y un recorrido; si un servidor llegara a decenas de miles, habría que guardar agregados.
 
 ## Bot público y unión con NEXUS
 
 - **Público:** cualquiera puede añadir Nexus-R a su servidor con `/invitar`, el botón de `/ayuda` o el de NEXUS. El enlace (`discord/invite.ts`) pide solo ver canales, enviar mensajes e insertar enlaces, y fuerza la instalación en un servidor.
 - **Comandos globales y solo de servidor:** `commandPayload` publica todos con `contexts: [Guild]` e `integration_types: [GuildInstall]`. No aparecen en mensajes directos ni como aplicación personal: todo lo que hace el bot pertenece a un servidor.
 - **Aislamiento entre servidores:** toda consulta de partidas, ranking e historial filtra por `guild_id`; la numeración es por servidor. Lo único global es el jugador y su cuenta de Riot. `tests/public.test.ts` lo comprueba con dos servidores a la vez.
-- **API local** (`api/`): `GET http://127.0.0.1:47914/v1/resumen` (`LOCAL_API_PORT`; 0 la apaga). Solo escucha en 127.0.0.1, rechaza cualquier `Host` que no sea local, no da CORS y solo admite GET. Devuelve el estado del bot, recuentos, los servidores donde está y las últimas partidas (número, formato, estado). **Nunca datos de jugadores.** Si el puerto está ocupado, el bot arranca sin ella. NEXUS la lee desde su servidor (`/__nexus/bot/v1/resumen`), igual que la de Bunker Diario.
+- **API local** (`api/`): `GET http://127.0.0.1:47914/v1/resumen` (`LOCAL_API_PORT`; 0 la apaga). Solo escucha en 127.0.0.1, rechaza cualquier `Host` que no sea local, no da CORS y solo admite GET. Devuelve el estado del bot, recuentos, los servidores donde está y las últimas partidas (número, formato, estado, cuántos jugadores y cuánto duró), más el bloque `detalle` de las partidas terminadas (victorias por lado, formatos, duración media, partidas por día de los últimos 14 días y cuántos jugadores distintos ha habido en 30 días). Añadir campos no cambia `version`: NEXUS trata como opcional todo lo posterior a la versión 1. **Nunca datos de jugadores.** Si el puerto está ocupado, el bot arranca sin ella. NEXUS la lee desde su servidor (`/__nexus/bot/v1/resumen`), igual que la de Bunker Diario.
 - **Riot:** con el bot abierto al público, Riot exige una **clave de producción**; la personal es solo para el desarrollador o una comunidad privada pequeña (ver DESPLIEGUE.md).
 
 ## Estabilidad
@@ -176,6 +183,7 @@ Verificado en la documentación oficial el 14/12/2026.
 | Riot ID → PUUID | `account-v1` (hosts `americas`, `asia`, `europe`) |
 | Icono y nivel | `summoner-v4 by-puuid` (ya no existen `summonerId` ni `accountId`) |
 | Clasificación | `league-v4 entries/by-puuid` |
+| Maestría | `champion-mastery-v4 champion-masteries/by-puuid/{puuid}/top?count=3` (probado con la clave real el 14/12/2026). Devuelve la clave numérica del campeón; el nombre en español sale de Data Dragon (`champion.json`), sin clave |
 | Partidas | `match-v5` por PUUID. **Las partidas personalizadas no aparecen**: por eso los resultados se confirmarán a mano |
 | Códigos de torneo | Darían resultados automáticos, pero piden clave de producción y las normas de torneo exigen 20 participantes |
 | RSO | Solo con clave de producción |
@@ -196,5 +204,6 @@ Políticas que nos afectan:
 | 3 | Crear partida, inscripción con botones, cierre, sorteo de equipos | Hecha y probada en un servidor real (14/12/2026) |
 | 4 | Resultado con confirmación, estadísticas en `/perfil`, `/historial`, `/ranking`, `/admin` con registro | Hecha y probada en un servidor real (14/12/2026) |
 | 5 | Pruebas de carga y estabilidad, copias automáticas, vigía y guía de despliegue | Hecha. El vigía está probado en Windows; los pasos de Linux y el arranque automático, no |
+| — | Bot público (Nexus-R), unión con NEXUS y estadísticas detalladas (`/versus`, `/estadisticas`, perfil con nivel y maestría) | Hecha el 14/12/2026. Lo nuevo de Discord está probado con pruebas automáticas, no a mano en un servidor |
 
 Preparado para después (sin construir): temporadas, torneos, elo interno, MVP, estadísticas por campeón, equilibrio automático de equipos (la interfaz `TeamStrategy` ya existe).

@@ -5,14 +5,16 @@ import type { ButtonHandler, Command, Registry } from '../types.ts';
 import { admin, adminButtons } from './admin.ts';
 import { ayuda } from './ayuda.ts';
 import { desvincular, desvincularButtons } from './desvincular.ts';
+import { estadisticas } from './estadisticas.ts';
 import { historial } from './historial.ts';
 import { invitar } from './invitar.ts';
 import { partida, partidaButtons } from './partida.ts';
 import { perfil } from './perfil.ts';
 import { ranking } from './ranking.ts';
+import { versus } from './versus.ts';
 import { vincular, vincularButtons } from './vincular.ts';
 
-export const COMMANDS: readonly Command[] = [partida, perfil, ranking, historial, vincular, desvincular, admin, invitar, ayuda];
+export const COMMANDS: readonly Command[] = [partida, perfil, ranking, historial, versus, estadisticas, vincular, desvincular, admin, invitar, ayuda];
 export const BUTTONS: readonly ButtonHandler[] = [partidaButtons, vincularButtons, desvincularButtons, adminButtons];
 
 export function buildRegistry(commands: readonly Command[] = COMMANDS, buttons: readonly ButtonHandler[] = BUTTONS): Registry {

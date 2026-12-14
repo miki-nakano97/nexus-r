@@ -4,8 +4,9 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, escapeMarkd
 import type { MatchDetails, MatchStatus, Participant } from '../../domain/matches/match-repository.ts';
 import type { MatchResult } from '../../domain/matches/match-service.ts';
 import { teamsPending } from '../../domain/matches/result-service.ts';
+import { durationMinutes } from '../../domain/stats/insights.ts';
 import type { TeamSide } from '../../domain/teams/strategy.ts';
-import { COLORS, errorEmbed, infoEmbed, successEmbed, view, type View } from '../ui.ts';
+import { COLORS, errorEmbed, infoEmbed, minutesLabel, relativeTime, successEmbed, view, type View } from '../ui.ts';
 
 export const MATCH_SCOPE = 'partida';
 
@@ -39,6 +40,13 @@ const line = (p: Participant, index: number) => `${index + 1}. <@${p.discordId}>
 const playerList = (list: Participant[]) => (list.length ? list.map(line).join('\n') : 'Nadie todavía.');
 const teamOf = (match: MatchDetails, side: 'blue' | 'red') => match.participants.filter((p) => p.team === side).sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
 
+/** Cuánto duró y cuándo terminó una partida ya cerrada. */
+function finishedDetail(match: MatchDetails): string {
+  if (!match.finishedAt) return '';
+  const minutes = durationMinutes(match.startedAt, match.finishedAt);
+  return `\n${minutes ? `⏱️ ${minutesLabel(minutes)} · ` : ''}Terminó ${relativeTime(match.finishedAt)}`;
+}
+
 function statusLine(match: MatchDetails): string {
   const capacity = match.teamSize * 2;
   const missing = capacity - match.participants.length;
@@ -63,7 +71,7 @@ function statusLine(match: MatchDetails): string {
       return `⏳ <@${proposal.proposedBy}> indica que **ganó el ${TEAM_NAME[proposal.winner]}**.\nFalta que lo confirme un jugador del ${pending.join(' y otro del ')}.${confirmed}`;
     }
     case 'finished':
-      return match.winner ? `${STATUS_SHORT.finished} · 🏆 **Ganó el ${TEAM_NAME[match.winner]}**${match.resultSource === 'admin' ? ' · resultado fijado por un administrador' : ''}` : STATUS_SHORT.finished;
+      return match.winner ? `${STATUS_SHORT.finished} · 🏆 **Ganó el ${TEAM_NAME[match.winner]}**${match.resultSource === 'admin' ? ' · resultado fijado por un administrador' : ''}${finishedDetail(match)}` : STATUS_SHORT.finished;
     default:
       return STATUS_SHORT[match.status];
   }

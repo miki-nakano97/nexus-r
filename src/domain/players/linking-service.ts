@@ -10,9 +10,9 @@
 
 import { recordAudit } from '../../audit/audit-log.ts';
 import { isUniqueViolation, transaction, type Db } from '../../db/database.ts';
-import { isRiotError, type RankEntry, type RiotAccountDto, type RiotErrorKind, type SummonerDto } from '../../riot/client.ts';
+import { isRiotError, type Mastery, type RankEntry, type RiotAccountDto, type RiotErrorKind, type SummonerDto } from '../../riot/client.ts';
 import { accountRegionOf, parseRiotId, type AccountRegion, type Platform } from '../../riot/routing.ts';
-import { PlayerRepository, type LinkChallenge, type RiotAccount } from './player-repository.ts';
+import { PlayerRepository, type LinkChallenge, type RiotAccount, type RiotProfile } from './player-repository.ts';
 
 /** Lo que esta capa necesita de Riot. `RiotClient` lo cumple; las pruebas usan uno falso. */
 export type RiotGateway = {
@@ -20,7 +20,11 @@ export type RiotGateway = {
   getLolPlatform(puuid: string, region: AccountRegion): Promise<Platform | null>;
   getSummoner(puuid: string, platform: Platform): Promise<SummonerDto>;
   getRanks(puuid: string, platform: Platform): Promise<RankEntry[]>;
+  getTopMasteries(puuid: string, platform: Platform, count?: number): Promise<Mastery[]>;
 };
+
+/** Cuántos campeones con más maestría se guardan de cada cuenta. */
+export const TOP_MASTERIES = 3;
 
 /** Iconos básicos que tienen todas las cuentas (0–28). */
 export const STARTER_ICONS: readonly number[] = Array.from({ length: 29 }, (_, i) => i);
@@ -159,11 +163,14 @@ export class LinkingService {
     }
 
     let ranks: RankEntry[];
+    let profile: RiotProfile;
     try {
       const summoner = await this.riot.getSummoner(challenge.puuid, challenge.platform);
       if (summoner.profileIconId !== challenge.requiredIconId) return { ok: false, error: 'icon_mismatch', challenge, currentIconId: summoner.profileIconId };
-      // El rango es un extra: si Riot falla aquí, la vinculación sigue adelante.
-      ranks = await this.riot.getRanks(challenge.puuid, challenge.platform).catch(() => []);
+      // El rango y la maestría son extras: si Riot falla aquí, la vinculación sigue adelante.
+      const [ranked, masteries] = await Promise.all([this.riot.getRanks(challenge.puuid, challenge.platform).catch(() => []), this.riot.getTopMasteries(challenge.puuid, challenge.platform, TOP_MASTERIES).catch(() => [])]);
+      ranks = ranked;
+      profile = { level: summoner.summonerLevel, iconId: summoner.profileIconId, masteries, updatedAt: this.now().toISOString() };
     } catch (error) {
       if (isRiotError(error)) return { ok: false, error: 'riot_error', kind: error.kind };
       throw error;
@@ -176,7 +183,7 @@ export class LinkingService {
         const mine = this.repo.getActiveAccount(discordId);
         if (mine) return { ok: false, error: 'already_linked', account: mine };
         if (!this.repo.deleteChallenge(discordId)) return { ok: false, error: 'no_challenge' };
-        const account = this.repo.insertAccount({ discordId, puuid: challenge.puuid, gameName: challenge.gameName, tagLine: challenge.tagLine, platform: challenge.platform, verification: 'icon', ranks }, now);
+        const account = this.repo.insertAccount({ discordId, puuid: challenge.puuid, gameName: challenge.gameName, tagLine: challenge.tagLine, platform: challenge.platform, verification: 'icon', ranks, profile }, now);
         recordAudit(this.db, { actorId: discordId, action: 'riot_account.link', entityType: 'riot_account', entityId: String(account.id), after: { puuid: account.puuid, riotId: `${account.gameName}#${account.tagLine}`, platform: account.platform }, at: now });
         return { ok: true, account };
       });
@@ -228,16 +235,30 @@ export class LinkingService {
   async getAccountWithFreshRanks(discordId: string): Promise<RiotAccount | null> {
     const account = this.repo.getActiveAccount(discordId);
     if (!account || !this.riot) return account;
-    const age = account.ranksUpdatedAt ? this.now().getTime() - Date.parse(account.ranksUpdatedAt) : Infinity;
-    if (age < RANKS_MAX_AGE_MS) return account;
-    try {
-      const ranks = await this.riot.getRanks(account.puuid, account.platform);
-      const now = this.now();
-      this.repo.updateRanks(account.id, ranks, now);
-      return { ...account, ranks, ranksUpdatedAt: now.toISOString() };
-    } catch (error) {
-      if (isRiotError(error)) return account;
-      throw error;
-    }
+    const age = (iso: string | null) => (iso ? this.now().getTime() - Date.parse(iso) : Infinity);
+    if (age(account.ranksUpdatedAt) < RANKS_MAX_AGE_MS && age(account.profile.updatedAt) < RANKS_MAX_AGE_MS) return account;
+
+    // Las tres consultas son independientes: lo que falle se queda con su valor anterior.
+    const [ranks, summoner, masteries] = await Promise.allSettled([
+      this.riot.getRanks(account.puuid, account.platform),
+      this.riot.getSummoner(account.puuid, account.platform),
+      this.riot.getTopMasteries(account.puuid, account.platform, TOP_MASTERIES),
+    ]);
+    for (const result of [ranks, summoner, masteries]) if (result.status === 'rejected' && !isRiotError(result.reason)) throw result.reason;
+    if (ranks.status === 'rejected' && summoner.status === 'rejected' && masteries.status === 'rejected') return account;
+
+    const at = this.now().toISOString();
+    const fresh = {
+      ranks: ranks.status === 'fulfilled' ? ranks.value : account.ranks,
+      ranksUpdatedAt: ranks.status === 'fulfilled' ? at : account.ranksUpdatedAt,
+      profile: {
+        level: summoner.status === 'fulfilled' ? summoner.value.summonerLevel : account.profile.level,
+        iconId: summoner.status === 'fulfilled' ? summoner.value.profileIconId : account.profile.iconId,
+        masteries: masteries.status === 'fulfilled' ? masteries.value : account.profile.masteries,
+        updatedAt: summoner.status === 'fulfilled' || masteries.status === 'fulfilled' ? at : account.profile.updatedAt,
+      },
+    };
+    this.repo.updateRiotData(account.id, fresh);
+    return { ...account, ...fresh };
   }
 }

@@ -31,7 +31,7 @@ test('resultado: lo indica un jugador, un compañero no basta, y lo cierra el ot
   assert.deepEqual(mentions(description(mate).split('Confirmado por:')[1]!), [blue[0], blue[1]]);
 
   const rival = await press(app, 'confirmar', matchId, red[0]!);
-  assert.match(description(rival), /🏁 Finalizada · 🏆 \*\*Ganó el Equipo Azul\*\*$/);
+  assert.match(description(rival), /🏁 Finalizada · 🏆 \*\*Ganó el Equipo Azul\*\*\n(⏱️ \d+ min · )?Terminó <t:\d+:R>$/);
   assert.equal(field(rival.last(), /Equipo Azul/).name, '🔵 Equipo Azul 🏆');
   assert.equal(field(rival.last(), /Equipo Rojo/).name, '🔴 Equipo Rojo');
   assert.deepEqual(rival.last().buttons, [], 'una partida terminada no tiene botones');
@@ -103,7 +103,8 @@ test('/perfil enseña las estadísticas de la comunidad aparte de las de League 
   assert.match(community, new RegExp(`\\*\\*Partidas:\\*\\* 2 · \\*\\*Victorias:\\*\\* ${mine.wins} · \\*\\*Derrotas:\\*\\* ${mine.losses}`));
   assert.match(community, new RegExp(`\\*\\*Porcentaje de victorias:\\*\\* ${Math.round((mine.wins / 2) * 100)} %`));
   assert.match(community, /\*\*Racha:\*\* \d (victoria|derrota)/);
-  assert.match(community, /\*\*Últimas:\*\* (✅|❌) (✅|❌)$/);
+  assert.match(community, /\*\*Últimas:\*\* (✅|❌) (✅|❌)$/m);
+  assert.match(community, /\*\*Puesto:\*\* \d\.º de \d+ \(por victorias\)/);
   assert.match(field(profile.last(), /League of Legends/).value, /Sin cuenta vinculada/, 'el bloque de Riot no se mezcla');
   assert.match(profile.last().embeds[0]!.footer!.text, /solo cuentan partidas organizadas con este bot/);
 

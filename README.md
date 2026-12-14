@@ -14,9 +14,11 @@ Cada servidor tiene sus propias partidas, su ranking y su historial; la cuenta d
 | `/partida apuntarse` · `/partida abandonar` | Lo mismo que los botones, por si el mensaje queda lejos. |
 | `/partida ver` · `/partida lista` | Vuelve a mostrar una partida con sus botones, o lista las que hay en marcha. |
 | Botones de resultado | Cuando la partida está en juego, un jugador pulsa quién ha ganado y otro del equipo contrario lo confirma. Hasta entonces no cuenta. |
-| `/perfil [usuario]` | Cuenta de Riot y clasificación de un jugador y, aparte, sus partidas, victorias, derrotas y rachas en la comunidad. |
-| `/ranking [orden]` | Clasificación de la comunidad por victorias, porcentaje o partidas jugadas. Solo cuentan las partidas organizadas con el bot. |
-| `/historial [usuario]` | Partidas terminadas de la comunidad o de un jugador. |
+| `/perfil [usuario]` | De Riot: cuenta, nivel, clasificación con su balance y los tres campeones con más maestría. Aparte, de la comunidad: puesto en el ranking, partidas, rachas, últimos 30 días, resultados por lado y por formato, y compañeros y rivales (mejor dúo, bestia negra…). |
+| `/ranking [orden]` | Clasificación de la comunidad por victorias, porcentaje, partidas jugadas o mejor racha, con la racha en curso de cada uno (🔥/🧊) y tu puesto si no sales en la página. Solo cuentan las partidas organizadas con el bot. |
+| `/historial [usuario]` | Partidas terminadas de la comunidad o de un jugador, con lo que duró cada una. |
+| `/versus usuario [otro]` | Dos jugadores cara a cara: cuántas veces se han enfrentado y quién manda, cuánto ganan juntos y sus últimas coincidencias. |
+| `/estadisticas` | Las cifras del servidor: partidas, victorias por lado, formatos, duración media, récords (más victorias, mejor racha, en racha ahora…) y fechas. |
 | `/admin resultado` · `/admin anular` · `/admin registro` | Solo con el permiso «Gestionar servidor»: fijar o corregir un resultado, anular una partida y ver qué se ha cambiado a mano. Cada cambio pide motivo y confirmación. |
 | `/vincular riot_id:Nombre#TAG` | Une tu Discord con tu cuenta de Riot. Para demostrar que es tuya, el bot te pide ponerte un icono de perfil concreto y lo comprueba. |
 | `/desvincular` | Separa tu Discord de tu cuenta de Riot (pide confirmación). |

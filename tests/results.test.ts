@@ -20,7 +20,7 @@ function setup() {
   const tick = () => (time.now = new Date(time.now.getTime() + 60_000));
   const matches = new MatchService({ db, now: () => time.now, strategy: byOrder });
   const results = new ResultService({ db, now: () => time.now });
-  const stats = new StatsService({ db });
+  const stats = new StatsService({ db, now: () => time.now });
 
   /** Partida en juego con esos jugadores: el primero la crea; azul = primera mitad, rojo = segunda. */
   const playing = (players: number[], guild = GUILD) => {
@@ -229,7 +229,10 @@ test('administración: anular quita la partida de las estadísticas y no se pued
 test('estadísticas: partidas, victorias, derrotas, porcentaje, rachas y últimos resultados', () => {
   const { stats, played, playing, results } = setup();
   const empty = stats.player('g1', '1');
-  assert.deepEqual(empty, { played: 0, wins: 0, losses: 0, winRate: null, streak: null, bestWinStreak: 0, recent: [] });
+  assert.deepEqual(
+    { played: empty.played, wins: empty.wins, losses: empty.losses, winRate: empty.winRate, streak: empty.streak, bestWinStreak: empty.bestWinStreak, recent: empty.recent },
+    { played: 0, wins: 0, losses: 0, winRate: null, streak: null, bestWinStreak: 0, recent: [] },
+  );
 
   // Jugador 1 siempre en el azul: gana, gana, gana, pierde, gana, gana.
   for (const winner of ['blue', 'blue', 'blue', 'red', 'blue', 'blue'] as const) played([1, 2], winner);
@@ -238,7 +241,7 @@ test('estadísticas: partidas, victorias, derrotas, porcentaje, rachas y último
   assert.ok(Math.abs(one.winRate! - 5 / 6) < 1e-9);
   assert.deepEqual(one.streak, { kind: 'win', length: 2 });
   assert.equal(one.bestWinStreak, 3);
-  assert.deepEqual(one.recent, ['win', 'win', 'loss', 'win', 'win']);
+  assert.deepEqual(one.recent, ['win', 'win', 'loss', 'win', 'win', 'win'], 'hasta diez, del más reciente al más antiguo');
 
   const two = stats.player('g1', '2');
   assert.deepEqual([two.played, two.wins, two.losses], [6, 1, 5]);

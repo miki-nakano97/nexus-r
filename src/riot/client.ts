@@ -3,6 +3,7 @@
 //                /riot/account/v1/region/by-game/lol/by-puuid/{puuid}
 //   summoner-v4  /lol/summoner/v4/summoners/by-puuid/{puuid}
 //   league-v4    /lol/league/v4/entries/by-puuid/{puuid}
+//   champion-mastery-v4  /lol/champion-mastery/v4/champion-masteries/by-puuid/{puuid}/top
 // Respeta los límites (RateLimiter por host), obedece Retry-After en los 429 y valida cada respuesta.
 
 import { z } from 'zod';
@@ -27,6 +28,8 @@ export const isRiotError = (error: unknown, kind?: RiotErrorKind): error is Riot
 
 export type RiotAccountDto = { puuid: string; gameName: string; tagLine: string };
 export type SummonerDto = { puuid: string; profileIconId: number; summonerLevel: number };
+/** Maestría con un campeón. `championId` es la clave numérica de Data Dragon. */
+export type Mastery = { championId: number; level: number; points: number };
 export type RankEntry = { queue: string; tier: string; division: string; lp: number; wins: number; losses: number };
 
 const accountSchema = z.object({ puuid: z.string().min(1), gameName: z.string().optional(), tagLine: z.string().optional() });
@@ -42,6 +45,8 @@ const leagueEntriesSchema = z.array(
     losses: z.number().default(0),
   }),
 );
+
+const masteriesSchema = z.array(z.object({ championId: z.number().int(), championLevel: z.number().int(), championPoints: z.number() }));
 
 type FetchLike = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ status: number; headers: { get(name: string): string | null }; json(): Promise<unknown> }>;
 
@@ -106,6 +111,12 @@ export class RiotClient {
   async getRanks(puuid: string, platform: Platform): Promise<RankEntry[]> {
     const entries = await this.request(platform, `/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`, leagueEntriesSchema);
     return entries.flatMap((e) => (e.tier && e.rank ? [{ queue: e.queueType, tier: e.tier, division: e.rank, lp: e.leaguePoints, wins: e.wins, losses: e.losses }] : []));
+  }
+
+  /** Los campeones con más maestría de la cuenta, del primero al último. Sin partidas = lista vacía. */
+  async getTopMasteries(puuid: string, platform: Platform, count = 3): Promise<Mastery[]> {
+    const entries = await this.request(platform, `/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/top?count=${Math.min(Math.max(Math.trunc(count), 1), 10)}`, masteriesSchema);
+    return entries.map((e) => ({ championId: e.championId, level: e.championLevel, points: e.championPoints }));
   }
 
   private limiterFor(host: string): RateLimiter {

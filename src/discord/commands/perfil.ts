@@ -1,5 +1,5 @@
-// /perfil: cuenta de Riot y clasificación de un jugador, y aparte sus estadísticas en las
-// partidas organizadas con el bot en este servidor.
+// /perfil: cuenta de Riot de un jugador (nivel, clasificación y maestría) y, aparte, sus
+// estadísticas en las partidas organizadas con el bot en este servidor.
 
 import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 import type { Command } from '../types.ts';
@@ -16,7 +16,10 @@ export const perfil: Command = {
     const target = interaction.options.getUser('usuario') ?? interaction.user;
     await interaction.deferReply();
     const account = await ctx.linking.getAccountWithFreshRanks(target.id);
-    const stats = interaction.guildId ? ctx.stats.player(interaction.guildId, target.id) : null;
-    await interaction.editReply(profileView({ displayName: target.displayName, avatarUrl: target.displayAvatarURL(), account, stats, isSelf: target.id === interaction.user.id }));
+    const profile = interaction.guildId ? ctx.stats.profile(interaction.guildId, target.id) : null;
+    // Los nombres de los campeones y el icono salen de Data Dragon: si falla, el perfil sale igual.
+    const champions = account?.profile.masteries.length ? await ctx.ddragon.championNames() : undefined;
+    const riotIconUrl = account && account.profile.iconId !== null ? await ctx.ddragon.profileIconUrl(account.profile.iconId) : null;
+    await interaction.editReply(profileView({ displayName: target.displayName, avatarUrl: target.displayAvatarURL(), account, profile, champions, riotIconUrl, isSelf: target.id === interaction.user.id }));
   },
 };
