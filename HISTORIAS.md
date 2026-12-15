@@ -8,6 +8,18 @@
 - **Carta de personaje**: desde la ficha de cada personaje, una carta PNG lista para descargar. Las imágenes subidas a NEXUS-R aparecen en ella; las de enlaces externos no se pueden exportar.
 - Borrar una historia borra también sus capítulos. Tus datos → Copia completa incluye los capítulos y el historial de escritura.
 
+## El álbum (15/12/2026)
+
+Las pestañas Personajes y Antagonistas son ahora una sola, **Álbum**, con nueve secciones: Personajes principales, Aliados y personajes secundarios, Antagonistas, Demonios y posesiones, Participantes del torneo regional, Transformaciones y variantes, Criaturas e invocaciones, Objetos, símbolos y reliquias, y Escenarios y localizaciones. Arriba hay un chip por sección con su recuento (pulsa uno para ver solo esa sección) y una búsqueda que lee nombres, descripciones y formas, sin tildes ni mayúsculas.
+
+- Cada ficha elige su sección en Editar historia → Álbum de la historia (selector «Sección»). Para añadir una, elige la sección junto a «+ Añadir ficha». Caben 300 fichas por historia.
+- «Transformaciones y variantes» reúne todas las formas de todas las fichas (al pulsar una se abre la ficha de su dueño en esa forma) y las variantes sueltas.
+- Las fichas sin imagen llevan el icono de su sección. La carta PNG usa el color de su sección.
+- Solo los seres (principales, aliados, antagonistas, demonios, participantes y criaturas) cuentan como personajes en el nivel, la insignia Creador, el Recap, el Informe y la galaxia. Los objetos, lugares y variantes dan su propia XP (40 cada uno). Las relaciones y la cronología solo enlazan seres.
+- Las fichas anteriores sin sección siguen siendo personajes principales. Los enlaces antiguos `?tab=characters` y `?tab=antagonists` abren el álbum; `?tab=album&section=demon` abre una sección.
+
+«Cuando el Cielo Olvidó Nuestro Nombre» se indexó el 15/12/2026 a partir de su PDF (1209 páginas). Tiene 51 capítulos en La Forja, con 167.280 palabras (41 Terminados y 42–51 en Borrador). Su álbum tiene 130 fichas y 64 relaciones. Las 7 fichas y las 11 relaciones que ya existían se conservan tal cual, con el texto de la novela añadido debajo. La ficha anterior está en `Documents\NEXUS-copias\2026-12-15_album-cielo`.
+
 ## Fichas de personajes y transformaciones
 
 La pestaña Antagonistas reúne sus fichas por separado. En Editar historia puedes usar Añadir antagonista o cambiar la Sección de un personaje existente; conserva su descripción, imágenes y transformaciones. Los personajes anteriores permanecen en Personajes hasta que elijas cambiarlos. Verificación: TypeScript, compilación y 63 pruebas de regresión superadas.
