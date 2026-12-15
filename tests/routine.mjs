@@ -149,6 +149,62 @@ await test('screen: the consent card says what it does before anything is watche
  assert.deepEqual(L.lines(' a.exe\n\nA.EXE\nb\nKeePass.exe\n',true),['a.exe','keepass.exe'],'trimmed, lower case, no repeats, no one-letter lines');
 });
 
+await test('two screens and the AI at once: each screen named and cropped, the old ones still read, and it says so',()=>{
+ // Dos pantallas de lado (3200×900): izquierda y derecha, la de la ventana en uso marcada.
+ const two={t:600,k:'0',ti:'',tx:'',largo:0,img:true,sc:[[0,0,0.5,1],[0.5,0,0.5,1]],f:1,ar:3.5556};
+ const parsed=L.parseDay({...day(),capturas:[two]}).capturas[0];
+ assert.deepEqual(parsed.sc,[[0,0,0.5,1],[0.5,0,0.5,1]]);
+ assert.deepEqual(L.screensOf(parsed).map(x=>[x.name,x.front]),[['Izquierda',false],['Derecha',true]]);
+ assert.deepEqual(L.screensOf({...two,sc:[[0,0,0.5,0.5],[0.5,0.5,0.5,0.5],[0,0.5,0.5,0.5]],f:0}).map(x=>x.name),['Pantalla 1','Pantalla 2','Pantalla 3'],'not side by side: numbered');
+ assert.deepEqual(L.screensOf({t:1}),[],'one screen: nothing to choose');
+ // Lo raro no se cree: fuera de 0–1, una sola pantalla o sin proporción, la captura se lee entera.
+ for(const bad of [[[0,0,2,1],[0.5,0,0.5,1]],[[0,0,1,1]],'x'])assert.equal(L.parseDay({...day(),capturas:[{...two,sc:bad}]}).capturas[0].sc,undefined,JSON.stringify(bad));
+ assert.deepEqual(L.screensOf(L.parseDay({...day(),capturas:[{...two,ar:undefined}]}).capturas[0]),[]);
+ // La galería enseña la de en uso con su marca; el visor deja elegir.
+ const g=renderToStaticMarkup(createElement(V.Gallery,{day:'2026-12-14',model:L.dayModel(L.parseDay({...day(),capturas:[{...two,a:'Jugando',c:'jugar'}]}))}));
+ assert.ok(g.includes('2 pantallas')&&g.includes('rt-crop'),'the gallery crops the screen in use and says there are two');
+ assert.match(g,/left:-100\.000%/,'the right half is shown');
+ // Al momento: el estado lo dice, y un observador anterior sin el ajuste se sigue leyendo.
+ const now=L.parseStatus(status({ajustes:{...status().ajustes,iaAlMomento:true,pantallas:'todas'},ia:{estado:'lista',modelo:'gemma4:12b',pendientes:0,error:'',ultima:'',cargada:true}}));
+ assert.equal(L.aiText(now).text,'IA local lista (gemma4:12b) · lee cada captura al momento, ya cargada en la gráfica · todo leído.');
+ assert.equal(L.aiText({...now,ia:{...now.ia,estado:'leyendo'}}).text,'La IA está leyendo la última captura (gemma4:12b).');
+ assert.equal(L.parseStatus(status()).ajustes.iaAlMomento,false,'an older observer reads in batches');
+ const consent=renderToStaticMarkup(createElement(V.Consent,{status:{...now,activo:false},turnOn:()=>{},busy:false}));
+ for(const text of ['de todas tus pantallas, cada una a tamaño completo','lee cada captura al momento','el de hoy, cada hora','salen tapadas en negro'])assert.ok(consent.includes(text),text);
+});
+
+await test('observer: two screens captured apart with private windows blacked out, and the AI reads each capture at once and leaves the graphics card to games',()=>{
+ const cs=readFileSync('programa/Observador.cs','utf8');
+ // Cada pantalla por separado y a tamaño completo: «ancho» es por pantalla.
+ assert.match(cs,/double scale = Math\.Min\(1\.0, width \/ \(double\)Math\.Max\(1, parts\.Count == 0 \? area\.Width : parts\.Max\(p => p\.Width\)\)\);/);
+ assert.match(cs,/record\["sc"\] = PartsText\(stored\); record\["f"\] = frontIndex;/);
+ assert.match(cs,/using \(Bitmap screen = full\.Clone\(parts\[index\], PixelFormat\.Format32bppPArgb\)\) read = ScreenReader\.Read\(screen\);/,'the reader goes screen by screen');
+ // Lo privado y NEXUS se tapan en cualquier pantalla, mirado antes y después de copiar, solo lo que se ve.
+ assert.match(cs,/secret = exe == "nexus-r\.exe" \|\| IsPrivate\(exe, Clean\(w\.Title, 300\)\);/);
+ assert.match(cs,/using \(Region hide = SensitiveRegion\(\)\)\s*\{\s*using \(Graphics g = Graphics\.FromImage\(full\)\) g\.CopyFromScreen[^\n]*\n\s*using \(Region after = SensitiveRegion\(\)\) hide\.Union\(after\);[^]*?g\.FillRegion\(Brushes\.Black, hide\);/);
+ assert.ok(cs.indexOf('g.FillRegion(Brushes.Black, hide)')<cs.indexOf('ulong[] hash = Fingerprint(full);'),'blacked out before anything reads or stores the image');
+ assert.match(cs,/bool seeThrough = \(ex & \(0x80000 \| 0x20\)\) != 0;/,'a see-through window on top does not hide what is under it');
+ assert.match(cs,/if \(DwmGetWindowAttribute\(w, 14, out cloaked, 4\) == 0 && cloaked != 0\) continue;/);
+ // La IA: una imagen por pantalla, la de en uso primero, y sin comentar lo tapado.
+ assert.match(cs,/foreach \(int index in FrontFirst\(shot\.Parts\.Count, shot\.Front\)\)/);
+ assert.match(cs,/Las zonas negras son ventanas privadas tapadas a propósito: no las comentes\./);
+ // Al momento: cada captura despierta a la IA; el modelo se queda cargado 5 min y se descarga al jugar, con batería, en pausa o al salir.
+ assert.match(cs,/\(settings\.AiNow && newShot && !Paused\(now\)\)/);
+ assert.match(cs,/request\["keep_alive"\] = light \? "2m" : now \? "5m" : "3m";/);
+ assert.match(cs,/if \(game && bigWarm\) CoolDown\("hay un juego delante"\);/,'a game takes the graphics card back at once');
+ assert.match(cs,/if \(!warmWanted\) CoolDown\([^)]*\);\s*else if \(SystemInformation\.PowerStatus\.PowerLineStatus == PowerLineStatus\.Offline\) CoolDown\("con batería"\);/);
+ assert.match(cs,/if \(busyNow != Free && bigWarm\) UnloadBig\(model, /);
+ assert.match(cs,/bigWarm = false;\s*if \(LoadedVram\(model\) < 0\) return;/,'never asks to unload a model that is not loaded (that would load it)');
+ assert.match(cs,/if \(LoadedVram\(model\) >= 0\) return use >= 40 \? GpuInUse : Free;/,'its own loaded model fits by definition: only someone else working the card counts (Ollama under-reports what it reserves)');
+ assert.match(cs,/if \(!now\) UnloadBig\(model, null\);/,'in batches it still unloads at the end');
+ assert.match(cs,/if \(since >= 0 && since < 3000\) Thread\.Sleep\(\(int\)\(3000 - since\)\);/,'the card is measured 3 s after its own last read, not during it');
+ // El resumen de hoy, cada hora y solo con algo nuevo; hoy nunca queda marcado como vacío.
+ assert.match(cs,/now && readToday > 0 && \(DateTime\.Now - lastTodaySummary\)\.TotalMinutes >= 60/);
+ assert.match(cs,/else if \(day != today && error\.StartsWith\("Ese día"\)\)/);
+ // Mientras juegas, el modelo pequeño no se carga con cada captura: como mucho cada 5 minutos (o con 5 esperando).
+ assert.match(cs,/if \(!test && waiting < 5 && \(DateTime\.Now - lastLight\)\.TotalMinutes < 5\) return;/);
+});
+
 // ---------- el portero ----------
 const PC='127.0.0.1',TS='100.101.102.103';
 function req({remote=PC,url='/',method='GET',host='127.0.0.1:5173',headers={}}={}){
@@ -299,7 +355,7 @@ await test('observer: C# 5, local only, encrypted with this Windows user, never 
  assert.match(cs,/if \(!forced && Busy\(false\) != Free\) \{ aiState = "esperando"; break; \}/,'mid-batch only a game or the battery stop it: its own model is not "someone else using the graphics card"');
  assert.ok(!/done % 5 == 0 && GpuBusy/.test(cs),'the old check that stopped every 5 captures is gone');
  assert.match(cs,/finally \{ lightReading = false; StopLight\(\); \}/,'the light server never outlives a batch');
- assert.match(cs,/public bool Active = false, [^;]*AiWhilePlaying = true;/);
+ assert.match(cs,/public bool Active = false, [^;]*AllScreens = true, [^;]*AiWhilePlaying = true, AiNow = true;/,'all screens and the AI at once by default (the user asked for both)');
  assert.match(cs,/"\^\[A-Za-z0-9\]\[A-Za-z0-9\._:\/-\]\{0,79\}\\\\z"/,'the model name is checked to the end');
  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)[a-z]/i.test(cs.replace(/\/\/[^\n]*/g,'')),'no address outside this PC');
  const program=readFileSync('programa/NexusR.cs','utf8');

@@ -125,6 +125,12 @@
 .rt-shot:hover,.rt-shot:focus-visible{border-color:var(--red)}
 .rt-shot-image{display:grid;place-items:center;aspect-ratio:16/9;background:#0a090c;overflow:hidden;border-bottom:1px solid var(--line)}
 .rt-shot-image img{width:100%;height:100%;object-fit:cover}
+.rt-shot-image{position:relative}
+.rt-shot-image .rt-crop img{height:auto;object-fit:fill}
+.rt-shot-screens{position:absolute;right:6px;bottom:6px;font:9px 'IBM Plex Mono',monospace;font-style:normal;letter-spacing:1px;text-transform:uppercase;color:#ddd5df;background:rgba(5,5,6,.78);border:1px solid #3c2939;padding:2px 6px}
+/* Una pantalla de una captura de varias: la imagen entera, movida dentro de una caja con la forma de esa pantalla */
+.rt-crop{position:relative;display:block;overflow:hidden;max-width:100%}
+.rt-crop img{position:absolute;max-width:none;max-height:none;height:auto;display:block}
 .rt-shot-image em{font:9px 'IBM Plex Mono',monospace;color:#6f6975;font-style:normal;letter-spacing:1px;text-transform:uppercase}
 .rt-shot-meta{display:flex;align-items:baseline;gap:8px;padding:9px 11px 2px;min-width:0}
 .rt-shot-meta b{font:600 12px 'IBM Plex Mono',monospace;color:var(--red);flex:none}
@@ -143,6 +149,9 @@
 .rt-viewer-box header .mono{font-size:10px;color:#8d8592}
 .rt-viewer-image{position:relative;background:#050506;display:grid;place-items:center;min-height:200px;overflow:hidden;flex:1 1 auto}
 .rt-viewer-image img{max-width:100%;max-height:calc(100vh - 280px);object-fit:contain;display:block}
+.rt-viewer-image .rt-crop img{max-width:none;max-height:none}
+.rt-viewer-info .rt-screens{margin:0}
+.rt-viewer-info .rt-screens small{color:#8d8592;font-size:inherit}
 .rt-viewer-image p{color:#8d8592;padding:40px;text-align:center}
 .rt-viewer-nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;display:grid;place-items:center;background:#0009;color:var(--text);border:1px solid #ffffff22}
 .rt-viewer-nav:hover{background:var(--red);color:#14060a}

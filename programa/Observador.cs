@@ -279,6 +279,14 @@ namespace NexusR
         [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
         private delegate bool EnumProc(IntPtr window, IntPtr param);
         [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr param);
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr param);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr window);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int GetWindowLong(IntPtr window, int index);
+        [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out RECT rect);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+        [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")] private static extern int DwmGetWindowBounds(IntPtr window, int attribute, out RECT value, int size);
 
         private static string ProcessPath(uint pid)
         {
@@ -298,9 +306,57 @@ namespace NexusR
         {
             window = GetForegroundWindow(); path = ""; title = "";
             if (window == IntPtr.Zero) return;
+            title = WindowTitle(window);
+            path = WindowPath(window);
+        }
+
+        private static string WindowTitle(IntPtr window)
+        {
             StringBuilder text = new StringBuilder(600);
             GetWindowText(window, text, 600);
-            title = text.ToString();
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// Las ventanas que se ven ahora, de la de delante a la de detrás. Outer: su rectángulo entero (con los bordes invisibles,
+        /// para tapar de más); Inner: lo que de verdad pinta (para tapar lo de debajo, de menos). Opaque: no deja ver lo de debajo
+        /// (las capas transparentes y las superpuestas siempre encima, como las de los juegos, no cuentan como tapa).
+        /// </summary>
+        public static List<VisibleWindow> VisibleWindows()
+        {
+            List<IntPtr> handles = new List<IntPtr>();
+            EnumWindows(delegate(IntPtr w, IntPtr param) { handles.Add(w); return true; }, IntPtr.Zero);
+            List<VisibleWindow> list = new List<VisibleWindow>();
+            foreach (IntPtr w in handles)
+            {
+                if (!IsWindowVisible(w) || IsIconic(w)) continue;
+                int cloaked;
+                if (DwmGetWindowAttribute(w, 14, out cloaked, 4) == 0 && cloaked != 0) continue; // DWMWA_CLOAKED: en otro escritorio o escondida
+                RECT r;
+                if (!GetWindowRect(w, out r)) continue;
+                Rectangle outer = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
+                if (outer.Width <= 0 || outer.Height <= 0) continue;
+                Rectangle inner = outer;
+                RECT frame;
+                if (DwmGetWindowBounds(w, 9, out frame, 16) == 0) // DWMWA_EXTENDED_FRAME_BOUNDS
+                {
+                    Rectangle drawn = Rectangle.FromLTRB(frame.Left, frame.Top, frame.Right, frame.Bottom);
+                    if (drawn.Width > 0 && drawn.Height > 0 && outer.Contains(drawn)) inner = drawn;
+                }
+                int ex = GetWindowLong(w, -20); // GWL_EXSTYLE
+                bool seeThrough = (ex & (0x80000 | 0x20)) != 0;                     // WS_EX_LAYERED, WS_EX_TRANSPARENT
+                bool overlay = (ex & 0x8) != 0 && (ex & (0x200000 | 0x80)) != 0;     // WS_EX_TOPMOST con NOREDIRECTIONBITMAP o TOOLWINDOW
+                VisibleWindow v = new VisibleWindow();
+                v.Outer = outer; v.Inner = inner; v.Opaque = !seeThrough && !overlay;
+                v.Title = WindowTitle(w); v.Path = WindowPath(w);
+                list.Add(v);
+            }
+            return list;
+        }
+
+        /// <summary>La ruta del programa de una ventana (las de la Tienda, la del programa de dentro de su marco).</summary>
+        public static string WindowPath(IntPtr window)
+        {
             uint pid;
             GetWindowThreadProcessId(window, out pid);
             string found = ProcessPath(pid);
@@ -318,7 +374,7 @@ namespace NexusR
                 string inner = ProcessPath(real);
                 if (inner != "") found = inner;
             }
-            path = found;
+            return found;
         }
 
         public static int IdleSeconds()
@@ -433,7 +489,7 @@ namespace NexusR
 
     internal sealed class RoutineSettings
     {
-        public bool Active = false, Captures = true, Reader = true, Ai = true, AllScreens = false, PausedForever = false, AiWhilePlaying = true;
+        public bool Active = false, Captures = true, Reader = true, Ai = true, AllScreens = true, PausedForever = false, AiWhilePlaying = true, AiNow = true;
         public int Interval = 60, Width = 1600, AiEvery = 10, CaptureDays = 14, LogDays = 0, AwayAfter = 180;
         public string Model = "gemma4:12b", LightModel = "gemma3:4b";
         public DateTime PausedUntil = DateTime.MinValue;
@@ -474,6 +530,7 @@ namespace NexusR
             string model = Observer.Clean(J.S(j, "modelo", Model), 80);
             if (Regex.IsMatch(model, "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\\z")) Model = model;
             AiWhilePlaying = J.B(j, "iaJugando", AiWhilePlaying);
+            AiNow = J.B(j, "iaAlMomento", AiNow);
             string light = Observer.Clean(J.S(j, "modeloLigero", LightModel), 80);
             if (Regex.IsMatch(light, "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\\z")) LightModel = light;
             List<string> list = J.L(j, "privadoApps"); if (list != null) PrivateApps = Tidy(list, true);
@@ -493,7 +550,7 @@ namespace NexusR
             j["activo"] = Active; j["capturas"] = Captures; j["lector"] = Reader; j["ia"] = Ai;
             j["pantallas"] = AllScreens ? "todas" : "activa";
             j["intervalo"] = Interval; j["ancho"] = Width; j["iaCada"] = AiEvery; j["diasCapturas"] = CaptureDays; j["diasRegistro"] = LogDays; j["ausenteTras"] = AwayAfter;
-            j["modelo"] = Model; j["iaJugando"] = AiWhilePlaying; j["modeloLigero"] = LightModel;
+            j["modelo"] = Model; j["iaJugando"] = AiWhilePlaying; j["modeloLigero"] = LightModel; j["iaAlMomento"] = AiNow;
             j["privadoApps"] = PrivateApps; j["privadoTitulos"] = PrivateTitles; j["juegos"] = Games;
             j["pausaIndefinida"] = PausedForever;
             j["pausaHasta"] = PausedUntil == DateTime.MinValue ? "" : PausedUntil.ToString("s");
@@ -519,7 +576,15 @@ namespace NexusR
     internal sealed class Shot
     {
         public string Day = "", Exe = "", Title = "", Text = "";
-        public int T, Tries;
+        public int T, Tries, Front;
+        public List<Rectangle> Parts = new List<Rectangle>(); // con varias pantallas: dónde está cada una dentro de la imagen
+    }
+
+    internal sealed class VisibleWindow
+    {
+        public Rectangle Outer, Inner;
+        public string Path = "", Title = "";
+        public bool Opaque;
     }
 
     internal sealed class Observer : IDisposable
@@ -562,6 +627,9 @@ namespace NexusR
         private IntPtr lightJob = IntPtr.Zero;
         private volatile bool lightReading;
         private volatile bool locked, capturing, reading, disposed;
+        private volatile bool newShot, bigWarm, cooling;   // captura nueva por leer; el modelo grande sigue cargado; se está descargando
+        private DateTime lastLight = DateTime.MinValue, lastTodaySummary = DateTime.MinValue, lastBigUse = DateTime.MinValue;
+        private int readToday;                             // capturas de hoy leídas desde el último resumen de hoy
         private Dictionary<string, object> apps = new Dictionary<string, object>();
 
         public Observer(string folder, string runtimeDir, int apiPort, Action<string> logger)
@@ -662,6 +730,20 @@ namespace NexusR
             StopLight();
             lock (gate) CloseOpen(DateTime.Now);
             try { File.Delete(runtimeFile); } catch { }
+            if (bigWarm)
+            {
+                // Al salir de NEXUS-R, el modelo no se queda en la gráfica (como mucho 3 s esperando a Ollama).
+                try
+                {
+                    string model;
+                    lock (gate) model = settings.Model;
+                    Dictionary<string, object> unload = new Dictionary<string, object>();
+                    unload["model"] = model; unload["keep_alive"] = 0;
+                    int status;
+                    if (LoadedVram(model) >= 0) Http("POST", Ollama + "/api/generate", J.Write(unload), 3000, out status);
+                }
+                catch { }
+            }
         }
 
         private void OnSession(object sender, Microsoft.Win32.SessionSwitchEventArgs e)
@@ -1022,6 +1104,7 @@ namespace NexusR
                 }
             }
             if (fresh) SaveIcon(exe, path);
+            if (game && bigWarm) CoolDown("hay un juego delante"); // empieza una partida: la gráfica, para el juego, ya
             if (due)
             {
                 capturing = true;
@@ -1036,8 +1119,19 @@ namespace NexusR
         private void Upkeep(DateTime now)
         {
             if ((now - lastPrune).TotalHours >= 6) { lastPrune = now; Task.Run(delegate { Prune(); }); }
-            bool wanted;
-            lock (gate) wanted = settings.Active && settings.Ai && (now - lastAi).TotalMinutes >= settings.AiEvery;
+            bool wanted, warmWanted;
+            lock (gate)
+            {
+                // Al momento: en cuanto hay una captura nueva. Si no (o para lo que se quedó sin leer), cada «iaCada» minutos.
+                wanted = settings.Active && settings.Ai && ((now - lastAi).TotalMinutes >= settings.AiEvery || (settings.AiNow && newShot && !Paused(now)));
+                warmWanted = settings.Active && settings.Ai && settings.AiNow && !Paused(now);
+            }
+            // El modelo grande no se queda en la gráfica si la IA ya no lee al momento, en pausa o con batería.
+            if (bigWarm && !reading)
+            {
+                if (!warmWanted) CoolDown("en pausa, apagada o leyendo por tandas");
+                else if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) CoolDown("con batería");
+            }
             if (wanted && !reading) StartReading(false, null, false);
         }
 
@@ -1089,37 +1183,111 @@ namespace NexusR
             }
         }
 
-        private static byte[] Thumbnail(byte[] jpeg, int width)
+        private static byte[] Thumbnail(byte[] jpeg, int width) { return Thumbnail(jpeg, width, false); }
+
+        /// <summary>perScreen: una imagen de varias pantallas puestas de lado (más ancha que 16:9) se reduce a «width» por pantalla.</summary>
+        private static byte[] Thumbnail(byte[] jpeg, int width, bool perScreen)
         {
             try
             {
                 using (MemoryStream input = new MemoryStream(jpeg))
                 using (Bitmap full = new Bitmap(input))
+                {
+                    if (perScreen) width *= Math.Max(1, Math.Min(4, (int)Math.Round(full.Width / (double)Math.Max(1, full.Height) / (16.0 / 9.0))));
                     return full.Width <= width ? jpeg : Jpeg(full, width);
+                }
             }
             catch { return jpeg; }
         }
 
+        /// <summary>
+        /// Lo que hay que tapar en la captura: las ventanas privadas (las mismas reglas que la de delante) y la de NEXUS-R,
+        /// estén en la pantalla que estén. Solo su parte visible: lo que tiene encima una ventana opaca se ve normal.
+        /// </summary>
+        private Region SensitiveRegion()
+        {
+            Region hide = new Region();
+            hide.MakeEmpty();
+            using (Region covered = new Region())
+            {
+                covered.MakeEmpty();
+                foreach (VisibleWindow w in Native.VisibleWindows())
+                {
+                    string exe = w.Path == "" ? "" : Path.GetFileName(w.Path).ToLowerInvariant();
+                    bool secret;
+                    lock (gate) secret = exe == "nexus-r.exe" || IsPrivate(exe, Clean(w.Title, 300));
+                    if (secret) using (Region part = new Region(w.Outer)) { part.Exclude(covered); hide.Union(part); }
+                    if (w.Opaque) covered.Union(w.Inner);
+                }
+            }
+            return hide;
+        }
+
+        /// <summary>Con varias pantallas, cada una por separado y a tamaño completo: la imagen guarda todas, una al lado de otra, como están en la mesa.</summary>
         private void Capture(IntPtr window, string exe, string title, DateTime at)
         {
             try
             {
                 bool allScreens, reader; int width;
                 lock (gate) { allScreens = settings.AllScreens; reader = settings.Reader; width = settings.Width; }
-                Rectangle area = allScreens ? SystemInformation.VirtualScreen : Screen.FromHandle(window).Bounds;
+                Screen front = Screen.FromHandle(window);
+                Rectangle area = allScreens ? SystemInformation.VirtualScreen : front.Bounds;
+                List<Rectangle> parts = new List<Rectangle>();
+                foreach (Screen screen in allScreens ? Screen.AllScreens : new Screen[] { front })
+                {
+                    Rectangle part = Rectangle.Intersect(screen.Bounds, area);
+                    if (part.Width > 0 && part.Height > 0) parts.Add(new Rectangle(part.X - area.X, part.Y - area.Y, part.Width, part.Height));
+                }
+                parts = parts.OrderBy(p => p.X).ThenBy(p => p.Y).ToList();
+                Rectangle frontPart = new Rectangle(front.Bounds.X - area.X, front.Bounds.Y - area.Y, front.Bounds.Width, front.Bounds.Height);
+                int frontIndex = Math.Max(0, parts.FindIndex(p => p.IntersectsWith(frontPart)));
                 using (Bitmap full = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb))
                 {
-                    using (Graphics g = Graphics.FromImage(full)) g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                    // Lo privado se mira antes y después de copiar la pantalla, por si una ventana se mueve justo entonces.
+                    using (Region hide = SensitiveRegion())
+                    {
+                        using (Graphics g = Graphics.FromImage(full)) g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                        using (Region after = SensitiveRegion()) hide.Union(after);
+                        hide.Translate(-area.X, -area.Y);
+                        using (Graphics g = Graphics.FromImage(full)) g.FillRegion(Brushes.Black, hide);
+                    }
                     ulong[] hash = Fingerprint(full);
                     // Si la pantalla sigue igual que en la última captura, no se guarda otra (como mucho, una cada 5 minutos).
                     if (exe == lastShotExe && title == lastShotTitle && Distance(hash, lastHash) <= 4 && (at - lastStored).TotalSeconds < 300) return;
                     string text = "";
-                    if (reader) { try { text = ScreenReader.Read(full); } catch (Exception e) { Problem("El lector de Windows ha fallado: " + e.Message); } }
-                    byte[] jpeg = Jpeg(full, width);
+                    if (reader)
+                    {
+                        // El lector, pantalla por pantalla y la de delante primero.
+                        try
+                        {
+                            List<string> pieces = new List<string>();
+                            foreach (int index in FrontFirst(parts.Count, frontIndex))
+                            {
+                                string read;
+                                using (Bitmap screen = full.Clone(parts[index], PixelFormat.Format32bppPArgb)) read = ScreenReader.Read(screen);
+                                if (parts.Count > 1 && read != "") read = (index == frontIndex ? "[Pantalla de delante]\n" : "[Otra pantalla]\n") + read;
+                                if (read != "") pieces.Add(read);
+                            }
+                            text = string.Join("\n\n", pieces.ToArray());
+                        }
+                        catch (Exception e) { Problem("El lector de Windows ha fallado: " + e.Message); }
+                    }
+                    // Cada pantalla, hasta «ancho» px: con dos, la imagen mide el doble.
+                    double scale = Math.Min(1.0, width / (double)Math.Max(1, parts.Count == 0 ? area.Width : parts.Max(p => p.Width)));
+                    int imageWidth = Math.Max(1, Math.Min(area.Width, (int)Math.Round(area.Width * scale)));
+                    byte[] jpeg = Jpeg(full, imageWidth);
                     string day = at.ToString("yyyy-MM-dd");
                     int second = (int)at.TimeOfDay.TotalSeconds;
                     Dictionary<string, object> record = new Dictionary<string, object>();
                     record["t"] = second; record["e"] = exe; record["k"] = KeyFor(exe, title); record["ti"] = title; record["tx"] = text;
+                    List<Rectangle> stored = new List<Rectangle>();
+                    if (parts.Count > 1)
+                    {
+                        double ratio = imageWidth / (double)area.Width;
+                        foreach (Rectangle p in parts) stored.Add(Rectangle.FromLTRB((int)Math.Round(p.Left * ratio), (int)Math.Round(p.Top * ratio), (int)Math.Round(p.Right * ratio), (int)Math.Round(p.Bottom * ratio)));
+                        record["sc"] = PartsText(stored); record["f"] = frontIndex;
+                        record["iw"] = imageWidth; record["ih"] = (int)Math.Round(area.Height * ratio);
+                    }
                     lock (gate)
                     {
                         // Si entretanto se ha pausado, apagado o esa ventana ha pasado a ser privada, no se guarda.
@@ -1132,9 +1300,10 @@ namespace NexusR
                         usageBytes += sealedShot.Length; // el recuento completo se rehace cada 5 minutos
                         if (newDay) usageDays++;
                         Shot shot = new Shot();
-                        shot.Day = day; shot.T = second; shot.Exe = exe; shot.Title = title; shot.Text = text;
+                        shot.Day = day; shot.T = second; shot.Exe = exe; shot.Title = title; shot.Text = text; shot.Parts = stored; shot.Front = parts.Count > 1 ? frontIndex : 0;
                         pending.Add(shot);
                         if (pending.Count > 600) pending.RemoveAt(0);
+                        newShot = true; // con la IA al momento, se lee ya
                         if (todayShotsDay != day) { todayShotsDay = day; todayShots = 0; }
                         todayShots++;
                     }
@@ -1143,6 +1312,30 @@ namespace NexusR
             }
             catch (Exception e) { Problem("No se pudo capturar la pantalla: " + e.Message); }
             finally { capturing = false; }
+        }
+
+        private static IEnumerable<int> FrontFirst(int count, int front)
+        {
+            if (front >= 0 && front < count) yield return front;
+            for (int i = 0; i < count; i++) if (i != front) yield return i;
+        }
+
+        private static string PartsText(List<Rectangle> parts)
+        {
+            return string.Join(";", parts.Select(p => p.X + "," + p.Y + "," + p.Width + "," + p.Height).ToArray());
+        }
+
+        private static List<Rectangle> ParseParts(string text)
+        {
+            List<Rectangle> parts = new List<Rectangle>();
+            foreach (string piece in (text ?? "").Split(';'))
+            {
+                string[] n = piece.Split(',');
+                int x, y, w, h;
+                if (n.Length == 4 && int.TryParse(n[0], out x) && int.TryParse(n[1], out y) && int.TryParse(n[2], out w) && int.TryParse(n[3], out h) && x >= 0 && y >= 0 && w > 0 && h > 0)
+                    parts.Add(new Rectangle(x, y, w, h));
+            }
+            return parts.Count > 1 ? parts : new List<Rectangle>();
         }
 
         /// <summary>Las capturas de ayer y de hoy que la IA todavía no ha leído.</summary>
@@ -1163,6 +1356,7 @@ namespace NexusR
                         if (t < 0 || read.Contains(t) || !File.Exists(Path.Combine(DayDir(day), t.ToString("00000") + ".cap"))) continue;
                         Shot shot = new Shot();
                         shot.Day = day; shot.T = t; shot.Exe = J.S(r, "e", ""); shot.Title = J.S(r, "ti", ""); shot.Text = J.S(r, "tx", "");
+                        shot.Parts = ParseParts(J.S(r, "sc", "")); shot.Front = J.I(r, "f", 0);
                         pending.Add(shot);
                     }
                 }
@@ -1364,6 +1558,15 @@ namespace NexusR
                 shot["t"] = t; shot["k"] = J.S(r, "k", J.S(r, "e", "")); shot["ti"] = J.S(r, "ti", "");
                 shot["tx"] = Clean(text, 220); shot["largo"] = text.Length;
                 shot["img"] = File.Exists(Path.Combine(DayDir(day), t.ToString("00000") + ".cap"));
+                List<Rectangle> parts = ParseParts(J.S(r, "sc", ""));
+                if (parts.Count > 1)
+                {
+                    // En fracciones de la imagen, para recortar cada pantalla en la página.
+                    double iw = Math.Max(1, J.I(r, "iw", parts.Max(p => p.Right))), ih = Math.Max(1, J.I(r, "ih", parts.Max(p => p.Bottom)));
+                    List<object> screens = new List<object>();
+                    foreach (Rectangle p in parts) screens.Add(new double[] { Math.Round(p.X / iw, 4), Math.Round(p.Y / ih, 4), Math.Round(p.Width / iw, 4), Math.Round(p.Height / ih, 4) });
+                    shot["sc"] = screens; shot["f"] = Math.Max(0, Math.Min(parts.Count - 1, J.I(r, "f", 0))); shot["ar"] = Math.Round(iw / ih, 4);
+                }
                 Dictionary<string, object> ai;
                 if (seen.TryGetValue(t, out ai)) { shot["a"] = J.S(ai, "a", ""); shot["c"] = J.S(ai, "c", "otros"); shot["d"] = J.S(ai, "d", ""); if (J.I(ai, "l", 0) == 1) shot["l"] = true; }
                 shots.Add(shot);
@@ -1424,6 +1627,7 @@ namespace NexusR
                 light["activo"] = settings.AiWhilePlaying; light["modelo"] = settings.LightModel; light["hilos"] = LightThreads; light["procesador"] = LightCpuPercent;
                 ai["ligero"] = light;
                 ai["modelo"] = settings.Model; ai["pendientes"] = pending.Count; ai["error"] = aiError;
+                ai["cargada"] = bigWarm; // el modelo grande sigue en la gráfica, listo para la siguiente captura
                 ai["ultima"] = aiDone == DateTime.MinValue ? "" : aiDone.ToString("s");
                 status["ia"] = ai;
                 Dictionary<string, object> disk = new Dictionary<string, object>();
@@ -1569,6 +1773,53 @@ namespace NexusR
             return "";
         }
 
+        /// <summary>Bytes que el modelo ocupa en la gráfica si está cargado en el Ollama normal; -1 si no está cargado (o Ollama no responde).</summary>
+        private long LoadedVram(string model)
+        {
+            int status;
+            Dictionary<string, object> ps = J.Read(Http("GET", Ollama + "/api/ps", null, 3000, out status));
+            object list;
+            if (status != 200 || ps == null || !ps.TryGetValue("models", out list) || !(list is System.Collections.IEnumerable)) return -1;
+            foreach (object item in (System.Collections.IEnumerable)list)
+            {
+                Dictionary<string, object> entry = item as Dictionary<string, object>;
+                string name = J.S(entry, "name", J.S(entry, "model", ""));
+                if (name != model && name != model + ":latest") continue;
+                object bytes;
+                long vram = 0;
+                if (entry.TryGetValue("size_vram", out bytes)) { try { vram = Convert.ToInt64(bytes, CultureInfo.InvariantCulture); } catch { } }
+                return vram;
+            }
+            return -1;
+        }
+
+        /// <summary>Saca el modelo grande de la gráfica. Solo si está cargado: pedirlo con el modelo fuera lo cargaría. why: por qué, para el registro.</summary>
+        private void UnloadBig(string model, string why)
+        {
+            bigWarm = false;
+            if (LoadedVram(model) < 0) return;
+            Dictionary<string, object> unload = new Dictionary<string, object>();
+            unload["model"] = model; unload["keep_alive"] = 0;
+            int status;
+            Http("POST", Ollama + "/api/generate", J.Write(unload), 15000, out status);
+            if (why != null) log("Observador: la IA suelta la gráfica (" + why + ")");
+        }
+
+        /// <summary>En segundo plano y una sola vez a la vez: al empezar una partida, con batería o al apagar la IA.</summary>
+        private void CoolDown(string why)
+        {
+            if (cooling) return;
+            cooling = true;
+            string model;
+            lock (gate) model = settings.Model;
+            Task.Run(delegate
+            {
+                try { UnloadBig(model, why); }
+                catch { }
+                finally { cooling = false; }
+            });
+        }
+
         private const int Free = 0, Playing = 1, OnBattery = 2, GpuInUse = 3;
 
         /// <summary>
@@ -1592,6 +1843,9 @@ namespace NexusR
             {
                 string smi = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
                 if (!File.Exists(smi)) return Free;
+                // El uso que da nvidia-smi es el del último instante: justo después de leer una captura sería el de la propia IA.
+                double since = (DateTime.Now - lastBigUse).TotalMilliseconds;
+                if (since >= 0 && since < 3000) Thread.Sleep((int)(3000 - since));
                 ProcessStartInfo info = new ProcessStartInfo(smi, "--query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits");
                 info.UseShellExecute = false; info.CreateNoWindow = true; info.RedirectStandardOutput = true;
                 using (Process process = Process.Start(info))
@@ -1602,24 +1856,34 @@ namespace NexusR
                     if (parts.Length < 3) return Free;
                     int use = int.Parse(parts[0].Trim()), used = int.Parse(parts[1].Trim()), total = int.Parse(parts[2].Trim());
                     long needed = modelBytes > 0 ? modelBytes / 1048576 * 115 / 100 + 1024 : 6000;
+                    // Si el modelo ya está cargado (la IA al momento), cabe: solo cuenta que otro programa esté trabajando con la gráfica.
+                    // (Ollama dice que ocupa menos de lo que reserva de verdad: restarlo hacía creer que la gráfica estaba llena.)
+                    string model;
+                    lock (gate) model = settings.Model;
+                    if (LoadedVram(model) >= 0) return use >= 40 ? GpuInUse : Free;
                     return use >= 40 || total - used < needed ? GpuInUse : Free;
                 }
             }
             catch { return Free; }
         }
 
-        private string Ask(string host, string model, string prompt, string image, Dictionary<string, object> schema, int tokens, bool light, out string error)
+        private string Ask(string host, string model, string prompt, string[] images, Dictionary<string, object> schema, int tokens, bool light, out string error)
         {
             error = "";
+            bool now;
+            lock (gate) now = settings.AiNow;
             Dictionary<string, object> message = new Dictionary<string, object>();
             message["role"] = "user"; message["content"] = prompt;
-            if (image != null) message["images"] = new string[] { image };
+            if (images != null && images.Length > 0) message["images"] = images;
             Dictionary<string, object> options = new Dictionary<string, object>();
             options["temperature"] = 0.1; options["num_predict"] = tokens; options["num_ctx"] = light ? 4096 : 8192;
             if (light) { options["num_gpu"] = 0; options["num_thread"] = LightThreads; } // nada en la gráfica, y pocos hilos
             Dictionary<string, object> request = new Dictionary<string, object>();
             request["model"] = model; request["messages"] = new object[] { message }; request["stream"] = false; request["think"] = false;
-            request["format"] = schema; request["options"] = options; request["keep_alive"] = light ? "2m" : "3m";
+            request["format"] = schema; request["options"] = options;
+            // Al momento, el grande se queda cargado 5 minutos entre captura y captura (sin capturas, porque no estás, se descarga solo).
+            request["keep_alive"] = light ? "2m" : now ? "5m" : "3m";
+            if (!light) bigWarm = true;
             int status, wait = light ? 300000 : 240000;
             string body = Http("POST", host + "/api/chat", J.Write(request), wait, out status);
             if (status == 400 && body.IndexOf("think", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -1628,6 +1892,7 @@ namespace NexusR
                 request.Remove("think");
                 body = Http("POST", host + "/api/chat", J.Write(request), wait, out status);
             }
+            if (!light) lastBigUse = DateTime.Now;
             Dictionary<string, object> answer = J.Read(body);
             if (status != 200 || answer == null) { error = status == 0 ? "Ollama no responde." : "Ollama ha respondido " + status + ": " + Clean(J.S(answer, "error", body), 200); return null; }
             return J.S(J.D(answer, "message"), "content", "");
@@ -1660,15 +1925,41 @@ namespace NexusR
                 name = J.S(J.D(known, shot.Exe), "n", shot.Exe);
             }
             if (jpeg == null) return true; // ya no existe: no hay nada que leer
-            if (light) jpeg = Thumbnail(jpeg, 1024); // el modelo pequeño la reduce de todas formas: menos trabajo para el procesador
+            // El modelo pequeño reduce las imágenes de todas formas: más pequeñas, menos trabajo para el procesador.
+            List<string> images = new List<string>();
+            if (shot.Parts.Count > 1)
+            {
+                try
+                {
+                    using (MemoryStream input = new MemoryStream(jpeg))
+                    using (Bitmap whole = new Bitmap(input))
+                    {
+                        foreach (int index in FrontFirst(shot.Parts.Count, shot.Front))
+                        {
+                            Rectangle part = Rectangle.Intersect(shot.Parts[index], new Rectangle(0, 0, whole.Width, whole.Height));
+                            if (part.Width < 16 || part.Height < 16) continue;
+                            using (Bitmap screen = whole.Clone(part, PixelFormat.Format24bppRgb)) images.Add(Convert.ToBase64String(Jpeg(screen, light ? 1024 : 1600)));
+                        }
+                    }
+                }
+                catch { images.Clear(); }
+            }
+            if (images.Count == 0) images.Add(Convert.ToBase64String(light ? Thumbnail(jpeg, 1024) : jpeg));
             StringBuilder prompt = new StringBuilder();
-            prompt.Append("Eres el observador de NEXUS-R. Esta es una captura de la pantalla del PC de una persona, tomada para su diario personal. Di qué está haciendo.\n");
+            if (images.Count > 1)
+            {
+                prompt.Append("Eres el observador de NEXUS-R. Son capturas de las ").Append(images.Count).Append(" pantallas del PC de una persona, tomadas a la vez para su diario personal. Di qué está haciendo.\n");
+                prompt.Append("La primera imagen es la pantalla donde está la ventana que usa; la otra es lo que tiene a la vista en la otra pantalla.\n");
+            }
+            else prompt.Append("Eres el observador de NEXUS-R. Esta es una captura de la pantalla del PC de una persona, tomada para su diario personal. Di qué está haciendo.\n");
+            prompt.Append("Las zonas negras son ventanas privadas tapadas a propósito: no las comentes.\n");
             prompt.Append("Programa: ").Append(name).Append(" (").Append(shot.Exe).Append("). Título de la ventana: ").Append(shot.Title == "" ? "(sin título)" : shot.Title).Append(".\n");
             int keep = light ? 700 : 1500;
-            if (shot.Text != "") prompt.Append("Texto leído en la pantalla (puede tener erratas):\n").Append(shot.Text.Length > keep ? shot.Text.Substring(0, keep) : shot.Text).Append("\n");
+            if (shot.Text != "") prompt.Append(images.Count > 1 ? "Texto leído en las pantallas (puede tener erratas):\n" : "Texto leído en la pantalla (puede tener erratas):\n").Append(shot.Text.Length > keep ? shot.Text.Substring(0, keep) : shot.Text).Append("\n");
             prompt.Append("\nResponde en español con un JSON:\n");
             prompt.Append("- actividad: qué hace, en una frase corta que empiece por un gerundio (por ejemplo «Jugando una partida de…», «Viendo un vídeo sobre…»).\n");
             prompt.Append("- detalle: lo más concreto que se vea: el nombre del juego, del vídeo, de la serie, del documento, de la web o del tema. No copies contraseñas, números de cuenta ni mensajes privados de otras personas.\n");
+            if (images.Count > 1) prompt.Append("  Si en la otra pantalla pasa algo distinto (un vídeo, un directo, un chat, una guía), añádelo al detalle.\n");
             prompt.Append("- categoria: una de jugar (videojuegos), ver (vídeo, series, anime, directos, música), navegar (webs, leer, comprar), crear (escribir, diseñar, editar), programar, comunicar (chat, correo, llamadas), sistema (archivos, ajustes, instalaciones), otros.");
             Dictionary<string, object> properties = new Dictionary<string, object>();
             properties["actividad"] = Property("string", "Qué hace la persona, en una frase corta.");
@@ -1676,7 +1967,7 @@ namespace NexusR
             Dictionary<string, object> category = Property("string", "La categoría.");
             category["enum"] = Categories;
             properties["categoria"] = category;
-            string content = Ask(host, model, prompt.ToString(), Convert.ToBase64String(jpeg), Schema(properties), 300, light, out error);
+            string content = Ask(host, model, prompt.ToString(), images.ToArray(), Schema(properties), 300, light, out error);
             if (content == null) return false;
             Dictionary<string, object> answer = J.Read(content);
             string activity = Clean(J.S(answer, "actividad", ""), 200);
@@ -1690,6 +1981,7 @@ namespace NexusR
             {
                 if (!Directory.Exists(DayDir(shot.Day))) return true; // el usuario ha borrado ese día mientras tanto
                 AppendLine(shot.Day, "ia.log", record);
+                if (shot.Day == DateTime.Now.ToString("yyyy-MM-dd")) readToday++;
             }
             return true;
         }
@@ -1813,6 +2105,7 @@ namespace NexusR
         {
             if (reading) return;
             reading = true;
+            newShot = false;
             lastAi = DateTime.Now;
             Task.Run(delegate
             {
@@ -1824,9 +2117,10 @@ namespace NexusR
 
         private void ReadBatch(bool forced, string summaryDay)
         {
-            string model;
-            lock (gate) model = settings.Model;
+            string model; bool now;
+            lock (gate) { model = settings.Model; now = settings.AiNow; }
             int busyNow = forced ? Free : Busy();
+            if (busyNow != Free && bigWarm) UnloadBig(model, busyNow == Playing ? "hay un juego delante" : busyNow == OnBattery ? "con batería" : "otro programa está usando la gráfica");
             if (busyNow == OnBattery) { aiState = "esperando"; return; }
             if (busyNow != Free) { ReadLight(false); return; } // jugando o con la gráfica ocupada: solo el modo ligero
             string missing = ProbeOllama(model);
@@ -1842,9 +2136,14 @@ namespace NexusR
                 lock (gate) written = ReadSealed(Path.Combine(DayDir(day), "dia.dat"));
                 if (written == null || J.B(written, "parcial", false)) summaries.Add(day);
             }
+            // Al momento, el resumen de hoy se rehace solo cada hora, si la IA ha leído algo nuevo de hoy.
+            string today = DateTime.Now.ToString("yyyy-MM-dd");
+            int newToday;
+            lock (gate) newToday = readToday;
+            bool todayDue = now && newToday > 0 && (DateTime.Now - lastTodaySummary).TotalMinutes >= 60;
             int waiting;
             lock (gate) waiting = pending.Count;
-            if (waiting == 0 && summaries.Count == 0) { aiState = "lista"; return; }
+            if (waiting == 0 && summaries.Count == 0 && !todayDue) { aiState = "lista"; return; }
             aiState = "lista"; aiError = "";
             int done = 0;
             string error = "";
@@ -1870,21 +2169,21 @@ namespace NexusR
                 else done++;
                 if (!forced && Busy(false) != Free) { aiState = "esperando"; break; } // ha empezado una partida: se suelta la gráfica ya
             }
+            lock (gate) if (!summaries.Contains(today) && now && readToday > 0 && (DateTime.Now - lastTodaySummary).TotalMinutes >= 60) summaries.Add(today);
             foreach (string day in summaries)
             {
                 if (disposed || (!forced && Busy(false) != Free)) break;
+                if (day == today) { lastTodaySummary = DateTime.Now; lock (gate) readToday = 0; }
                 if (!Summarize(model, day, out error))
                 {
                     if (day == summaryDay) aiError = error;
-                    // Un día casi vacío no se vuelve a intentar cada diez minutos.
-                    else if (error.StartsWith("Ese día")) { try { File.WriteAllText(Path.Combine(DayDir(day), "sin-resumen"), ""); } catch { } }
+                    // Un día ya terminado y casi vacío no se vuelve a intentar cada diez minutos (hoy todavía puede llenarse).
+                    else if (day != today && error.StartsWith("Ese día")) { try { File.WriteAllText(Path.Combine(DayDir(day), "sin-resumen"), ""); } catch { } }
                 }
             }
-            // La gráfica queda libre: el modelo se descarga de la memoria al terminar.
-            Dictionary<string, object> unload = new Dictionary<string, object>();
-            unload["model"] = model; unload["keep_alive"] = 0;
-            int status;
-            Http("POST", Ollama + "/api/generate", J.Write(unload), 15000, out status);
+            // Por tandas, la gráfica queda libre al terminar. Al momento, el modelo se queda cargado mientras sigas delante (5 minutos sin capturas y
+            // se descarga solo) y se saca en cuanto empieza una partida.
+            if (!now) UnloadBig(model, null);
             aiDone = DateTime.Now;
             if (done > 0) log("Observador: la IA ha leído " + done + " capturas");
         }
@@ -1903,7 +2202,9 @@ namespace NexusR
             lock (gate) waiting = pending.Count;
             if (waiting == 0) { aiState = "lista"; return; }
             aiState = "esperando";
+            if (!test && waiting < 5 && (DateTime.Now - lastLight).TotalMinutes < 5) return; // cargar el modelo pequeño cuesta: como mucho cada 5 min
             if (Native.CpuLoad(3000) > 0.75) return; // el juego necesita el procesador: otra vez será
+            lastLight = DateTime.Now;
             string missing = StartLight(model);
             if (missing != "") { aiState = missing == "sin-modelo-ligero" ? missing : "esperando"; StopLight(); return; }
             lightReading = true;
@@ -2092,7 +2393,7 @@ namespace NexusR
                         string file = Path.Combine(DayDir(day), t.ToString("00000") + ".cap");
                         lock (gate) { if (File.Exists(file)) jpeg = vault.Open(File.ReadAllBytes(file)); }
                         if (jpeg == null) { SendError(stream, 404, "Esa captura ya no está."); return; }
-                        if (Query(query, "mini") == "1") jpeg = Thumbnail(jpeg, 480); // la galería pide miniaturas de 480 px
+                        if (Query(query, "mini") == "1") jpeg = Thumbnail(jpeg, 480, true); // la galería pide miniaturas de 480 px (por pantalla)
                         Send(stream, 200, "image/jpeg", jpeg);
                         return;
                     }

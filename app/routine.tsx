@@ -2,8 +2,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {ScanEye,Pause,Play,Power,ChevronLeft,ChevronRight,Camera,Sparkles,Trash2,Settings2,X,Brain,RefreshCw,Monitor,ShieldCheck,LoaderCircle} from 'lucide-react';
 import ColumnChart from './column-chart';
-import {ROUTINE_API,ROUTINE_PREFS,CATEGORIES,categoryLabel,parseStatus,parseDay,parseDigests,dayModel,routineModel,timeWindow,clock,duration,formatBytes,dayKey,shiftDay,dayLabel,WEEKDAYS,appLabel,splitKey,aiText,stateText,lines,q,
- type RoutineStatus,type RoutineSettings,type DayView,type Digest,type DayModel,type Bar,type Category,type CaptureRow,type RoutineModel} from './lib/routine';
+import {ROUTINE_API,ROUTINE_PREFS,CATEGORIES,categoryLabel,parseStatus,parseDay,parseDigests,dayModel,routineModel,timeWindow,clock,duration,formatBytes,dayKey,shiftDay,dayLabel,WEEKDAYS,appLabel,splitKey,aiText,stateText,lines,q,screensOf,
+ type ScreenRect,type RoutineStatus,type RoutineSettings,type DayView,type Digest,type DayModel,type Bar,type Category,type CaptureRow,type RoutineModel} from './lib/routine';
 
 /**
  * Rutina (/?s=routine): lo que el observador del programa NEXUS-R ha visto en este PC. El observador
@@ -42,10 +42,10 @@ export function Consent({status,turnOn,busy}:{status:RoutineStatus;turnOn:()=>vo
   <p>El observador va dentro del programa NEXUS-R y mira lo que haces en este PC para contarte tu rutina: cuándo empiezas, a qué dedicas las horas y cómo es tu semana.</p>
   <ul className="rt-facts">
    <li><Monitor size={17}/><span><b>Cada 5 segundos</b> apunta qué programa tienes delante y si estás usando el PC, mirando algo o fuera. Nunca qué teclas pulsas.</span></li>
-   <li><Camera size={17}/><span><b>{s.intervalo===60?'Cada minuto':'Cada '+(s.intervalo>60?Math.round(s.intervalo/60)+' min':s.intervalo+' s')}</b> guarda una captura de la pantalla y lee su texto con el lector que trae Windows{status.lector.disponible?' ('+status.lector.idioma+')':''}.</span></li>
-   <li><Brain size={17}/><span><b>Una IA en tu propio PC</b> ({s.modelo}, con Ollama) describe las capturas y escribe el resumen de cada día. Mientras juegas no toca la gráfica: {s.iaJugando?<>lee con un modelo pequeño ({s.modeloLigero}) solo en el procesador, con la prioridad mínima y como mucho el 25 %</>:'espera a que termines'}.</span></li>
+   <li><Camera size={17}/><span><b>{s.intervalo===60?'Cada minuto':'Cada '+(s.intervalo>60?Math.round(s.intervalo/60)+' min':s.intervalo+' s')}</b> guarda una captura {s.pantallas==='todas'?'de todas tus pantallas, cada una a tamaño completo,':'de la pantalla que usas'} y lee su texto con el lector que trae Windows{status.lector.disponible?' ('+status.lector.idioma+')':''}.</span></li>
+   <li><Brain size={17}/><span><b>Una IA en tu propio PC</b> ({s.modelo}, con Ollama) {s.iaAlMomento?'lee cada captura al momento y escribe el resumen de cada día (el de hoy, cada hora)':'describe las capturas y escribe el resumen de cada día'}. Mientras juegas no toca la gráfica: {s.iaJugando?<>lee con un modelo pequeño ({s.modeloLigero}) solo en el procesador, con la prioridad mínima y como mucho el 25 %</>:'espera a que termines'}.</span></li>
    <li><ShieldCheck size={17}/><span><b>Nada sale de este PC.</b> Todo se guarda cifrado en la carpeta del programa, fuera de OneDrive. Las capturas se borran solas a los {s.diasCapturas} días; lo demás se queda.</span></li>
-   <li><Pause size={17}/><span><b>No captura</b> ventanas privadas (incógnito, contraseñas, bancos), ni la ventana de NEXUS. Lo pausas desde aquí o desde el icono junto al reloj, y lo borras cuando quieras.</span></li>
+   <li><Pause size={17}/><span><b>No captura</b> ventanas privadas (incógnito, contraseñas, bancos) ni la de NEXUS: si están en otra pantalla, salen tapadas en negro. Lo pausas desde aquí o desde el icono junto al reloj, y lo borras cuando quieras.</span></li>
   </ul>
   <button className="primary" onClick={turnOn} disabled={busy}>{busy?<LoaderCircle size={17} className="spin"/>:<Power size={17}/>} ENCENDER EL OBSERVADOR</button>
  </section>;
@@ -123,9 +123,18 @@ export function AppList({model,setCategory}:{model:DayModel;setCategory:(key:str
  </div>;
 }
 
+/** Una pantalla recortada de una captura de varias: la imagen entera, desplazada dentro de una caja con la forma de esa pantalla. */
+function Crop({src,rect,ar,alt,limit,lazy}:{src:string;rect:ScreenRect;ar:number;alt:string;limit?:string;lazy?:boolean}){
+ const [x,y,w,h]=rect,ratio=w*ar/h;
+ return <span className="rt-crop" style={{aspectRatio:ratio.toFixed(4),width:limit?'min(100%, calc('+limit+' * '+ratio.toFixed(4)+'))':'100%'}}>
+  <img src={src} alt={alt} loading={lazy?'lazy':undefined} decoding="async" style={{width:(100/w).toFixed(3)+'%',left:(-x/w*100).toFixed(3)+'%',top:(-y/h*100).toFixed(3)+'%'}}/>
+ </span>;
+}
+
 function Viewer({day,list,index,setIndex,close}:{day:string;list:CaptureRow[];index:number;setIndex:(n:number)=>void;close:()=>void}){
  const c=list[index];
  const [text,setText]=useState<{t:number;value:string}|null>(null);
+ const [part,setPart]=useState<number|null>(null); // null: todas las pantallas a la vez
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
@@ -137,15 +146,20 @@ function Viewer({day,list,index,setIndex,close}:{day:string;list:CaptureRow[];in
  const dialog=useRef<HTMLDivElement>(null);
  useEffect(()=>{const previous=document.activeElement as HTMLElement|null;dialog.current?.focus();const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old;previous?.focus();};},[]);
  if(!c)return null;
+ const screens=screensOf(c),shown=part!==null&&part<screens.length?screens[part]:null;
  const loadText=()=>{if(text?.t===c.t)return;void getJson('/texto?d='+day+'&t='+c.t).then(r=>{const v=r.json&&typeof r.json==='object'?(r.json as {texto?:unknown}).texto:null;setText({t:c.t,value:typeof v==='string'&&v?v:'No se leyó texto en esta captura.'});});};
  return <div className="overlay rt-viewer" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
   <div className="modal rt-viewer-box" role="dialog" aria-modal="true" aria-label={'Captura de las '+clock(c.t)} tabIndex={-1} ref={dialog}>
    <header><div><b>{clock(c.t)} · {c.name}</b><small>{c.ti||' '}</small></div><span className="mono">{index+1} / {list.length}</span><button className="close" aria-label="Cerrar" onClick={close}><X size={20}/></button></header>
-   <div className="rt-viewer-image">{c.img?<img src={capUrl(day,c.t,false)} alt={'Captura de pantalla de las '+clock(c.t)+(c.a?': '+c.a:'')}/>:<p>Esta captura ya ha caducado. Queda lo que la IA vio en ella.</p>}
+   <div className="rt-viewer-image">{c.img?(shown&&c.ar?<Crop src={capUrl(day,c.t,false)} rect={shown.rect} ar={c.ar} limit="(100vh - 320px)" alt={'Pantalla '+shown.name.toLowerCase()+' a las '+clock(c.t)+(c.a?': '+c.a:'')}/>:<img src={capUrl(day,c.t,false)} alt={(screens.length?'Captura de las '+screens.length+' pantallas a las ':'Captura de pantalla de las ')+clock(c.t)+(c.a?': '+c.a:'')}/>):<p>Esta captura ya ha caducado. Queda lo que la IA vio en ella.</p>}
     {index>0&&<button className="rt-viewer-nav prev" aria-label="Captura anterior" onClick={()=>setIndex(index-1)}><ChevronLeft size={26}/></button>}
     {index<list.length-1&&<button className="rt-viewer-nav next" aria-label="Captura siguiente" onClick={()=>setIndex(index+1)}><ChevronRight size={26}/></button>}
    </div>
    <div className="rt-viewer-info">
+    {c.img&&screens.length>0&&<div className="pills rt-pills rt-screens" role="group" aria-label="Qué pantalla ver">
+     <button className={shown?'':'selected'} aria-pressed={!shown} onClick={()=>setPart(null)}>{screens.length===2?'Las dos':'Todas'}</button>
+     {screens.map((x,i)=><button key={i} className={shown===x?'selected':''} aria-pressed={shown===x} onClick={()=>setPart(i)}>{x.name}{x.front&&<small> · en uso</small>}</button>)}
+    </div>}
     <span className="tag">{categoryLabel[c.cat]}</span>
     {c.a?<p><b>{c.a}</b>{c.d?<> · {c.d}</>:null}{c.l&&<small className="rt-muted"> · leída en modo ligero, mientras jugabas</small>}</p>:<p className="rt-muted">La IA todavía no ha leído esta captura.</p>}
     {c.largo>0&&<details key={c.t} onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)loadText();}}><summary>Texto leído en la pantalla · {c.largo.toLocaleString('es-ES')} caracteres</summary><pre>{text?.t===c.t?text.value:'Cargando…'}</pre></details>}
@@ -165,7 +179,8 @@ export function Gallery({day,model}:{day:string;model:DayModel}){
   {!model.captures.length?<p className="rt-empty-line"><Camera size={15}/> Sin capturas este día.</p>:<>
    {present.length>1&&<div className="pills rt-pills" role="group" aria-label="Filtrar capturas">{(['todas',...present] as const).map(c=><button key={c} className={filter===c?'selected':''} aria-pressed={filter===c} onClick={()=>setFilter(c)}>{c==='todas'?'Todas':categoryLabel[c]}</button>)}</div>}
    <div className="rt-shots">{newest.slice(0,shown).map(c=><button key={c.t} className="rt-shot" onClick={()=>setOpen(list.indexOf(c))} aria-label={clock(c.t)+' · '+c.name+' · '+(c.a||'sin leer todavía')}>
-    <span className="rt-shot-image">{c.img?<img src={capUrl(day,c.t,true)} alt="" loading="lazy" decoding="async"/>:<em>Caducada</em>}</span>
+    <span className="rt-shot-image">{c.img?(()=>{const sc=screensOf(c),front=sc.find(x=>x.front);
+     return front&&c.ar?<><Crop src={capUrl(day,c.t,true)} rect={front.rect} ar={c.ar} alt="" lazy/><i className="rt-shot-screens">{sc.length} pantallas</i></>:<img src={capUrl(day,c.t,true)} alt="" loading="lazy" decoding="async"/>;})():<em>Caducada</em>}</span>
     <span className="rt-shot-meta"><b>{clock(c.t)}</b><small>{c.name}</small></span>
     <span className={'rt-shot-ai'+(c.a?'':' pending')}>{c.a||'Sin leer todavía'}</span>
    </button>)}</div>
@@ -216,8 +231,8 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
  const [saved,setSaved]=useState(false);
  const set=<K extends keyof typeof draft>(k:K,v:(typeof draft)[K])=>{setDraft(d=>({...d,[k]:v}));setSaved(false);};
  // Solo lo que se edita aquí: encender, apagar y pausar van por su lado y un formulario abierto no debe deshacerlo.
- const submit=async(e:React.FormEvent)=>{e.preventDefault();const {capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo,iaJugando,modeloLigero}=draft;
-  const ok=await save({capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo:modelo.trim(),iaJugando,modeloLigero:modeloLigero.trim(),privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();const {capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo,iaJugando,modeloLigero,iaAlMomento}=draft;
+  const ok=await save({capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo:modelo.trim(),iaJugando,modeloLigero:modeloLigero.trim(),iaAlMomento,privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
  const choice=(k:'intervalo'|'ausenteTras'|'diasCapturas'|'diasRegistro'|'iaCada',label:string,options:[number,string][])=><label>{label}<select value={draft[k]} onChange={e=>set(k,Number(e.target.value))}>{(options.some(([v])=>v===draft[k])?options:[...options,[draft[k],String(draft[k])] as [number,string]]).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
  return <details className="rt-panel rt-settings">
   <summary><Settings2 size={17}/> Ajustes del observador <small>{formatBytes(status.disco.bytes)} en {status.disco.dias} {status.disco.dias===1?'día':'días'}</small></summary>
@@ -226,15 +241,16 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
     <label className="rt-check"><input type="checkbox" checked={draft.capturas} onChange={e=>set('capturas',e.target.checked)}/> Guardar capturas de la pantalla</label>
     <label className="rt-check"><input type="checkbox" checked={draft.lector} onChange={e=>set('lector',e.target.checked)} disabled={!status.lector.disponible}/> Leer el texto de las capturas {status.lector.disponible?'(lector de Windows, '+status.lector.idioma+')':'(este Windows no tiene lector)'}</label>
     <label className="rt-check"><input type="checkbox" checked={draft.ia} onChange={e=>set('ia',e.target.checked)}/> IA local: describir las capturas y escribir el resumen del día</label>
+    <label className="rt-check"><input type="checkbox" checked={draft.iaAlMomento} onChange={e=>set('iaAlMomento',e.target.checked)} disabled={!draft.ia}/> Leer cada captura al momento: la IA se queda cargada en la gráfica mientras usas el PC y la suelta en cuanto empiezas a jugar</label>
     <label className="rt-check"><input type="checkbox" checked={draft.iaJugando} onChange={e=>set('iaJugando',e.target.checked)} disabled={!draft.ia}/> Leer también mientras juegas, en modo ligero: un modelo pequeño solo en el procesador ({status.ia.ligero?.hilos??4} hilos, como mucho el {status.ia.ligero?.procesador??25} %, prioridad mínima), sin tocar la gráfica</label>
-    <label>Qué pantalla<select value={draft.pantallas} onChange={e=>set('pantallas',e.target.value as RoutineSettings['pantallas'])}><option value="activa">La de la ventana que usas</option><option value="todas">Todas las pantallas</option></select></label>
+    <label>Qué pantalla<select value={draft.pantallas} onChange={e=>set('pantallas',e.target.value as RoutineSettings['pantallas'])}><option value="activa">La de la ventana que usas</option><option value="todas">Todas, cada una a tamaño completo</option></select></label>
     {choice('intervalo','Una captura cada',[[30,'30 segundos'],[60,'minuto'],[120,'2 minutos'],[300,'5 minutos'],[600,'10 minutos']])}
     {choice('ausenteTras','Fuera tras',[[120,'2 min sin teclado ni ratón'],[180,'3 min sin teclado ni ratón'],[300,'5 min sin teclado ni ratón'],[600,'10 min sin teclado ni ratón']])}
    </fieldset>
    <fieldset><legend>Cuánto tiempo</legend>
     {choice('diasCapturas','Las capturas se borran a los',[[3,'3 días'],[7,'7 días'],[14,'14 días'],[30,'30 días'],[90,'90 días']])}
     {choice('diasRegistro','El registro y los resúmenes',[[0,'se guardan siempre'],[365,'un año'],[90,'90 días'],[30,'30 días']])}
-    {choice('iaCada','La IA se pone en marcha cada',[[5,'5 minutos'],[10,'10 minutos'],[30,'30 minutos'],[60,'hora']])}
+    {choice('iaCada',draft.iaAlMomento?'Repasa lo que quede sin leer cada':'La IA se pone en marcha cada',[[5,'5 minutos'],[10,'10 minutos'],[30,'30 minutos'],[60,'hora']])}
     <label>Modelo de la IA (Ollama)<input value={draft.modelo} onChange={e=>set('modelo',e.target.value)} spellCheck={false} maxLength={80}/></label>
     <label>Modelo ligero, mientras juegas<input value={draft.modeloLigero} onChange={e=>set('modeloLigero',e.target.value)} spellCheck={false} maxLength={80} disabled={!draft.ia||!draft.iaJugando}/></label>
    </fieldset>
@@ -346,8 +362,8 @@ export default function Routine(){
       {status.ajustes.ia&&model.present>=600&&<button className="text-link" onClick={()=>read(day)} disabled={busy||reading}>{reading?<><LoaderCircle size={13} className="spin"/> La IA está trabajando…</>:view?.resumen?'Volver a escribirlo':'Escribirlo ahora'}</button>}</div>
      {view?.resumen?<><h3 id="rt-summary-title">{view.resumen.titular||'Tu día'}</h3><p>{view.resumen.resumen}</p>
       {view.resumen.momentos.length>0&&<ol className="rt-moments">{view.resumen.momentos.map((m,i)=><li key={i}><b>{m.hora}</b><span>{m.texto}</span></li>)}</ol>}</>
-     :<><h3 id="rt-summary-title">{model.present<600?'Todavía es pronto para contarlo.':day===today?'El resumen de hoy llegará mañana.':'Este día aún no tiene resumen.'}</h3>
-      <p>{!status.ajustes.ia?'La IA está apagada en los ajustes: solo se guardan las capturas y su texto.':model.present<600?'Cuando haya algo más que contar, la IA escribirá aquí el resumen.':day===today?'La IA escribe sola el resumen de cada día cuando termina. Si quieres uno de lo que llevas, pulsa «Escribirlo ahora».':'La IA lo escribe sola en cuanto la gráfica esté libre.'}</p></>}
+     :<><h3 id="rt-summary-title">{model.present<600?'Todavía es pronto para contarlo.':day===today?(status.ajustes.iaAlMomento?'El resumen de hoy está en camino.':'El resumen de hoy llegará mañana.'):'Este día aún no tiene resumen.'}</h3>
+      <p>{!status.ajustes.ia?'La IA está apagada en los ajustes: solo se guardan las capturas y su texto.':model.present<600?'Cuando haya algo más que contar, la IA escribirá aquí el resumen.':day===today?(status.ajustes.iaAlMomento?'La IA lo escribe sola cada hora, a medida que lee las capturas de hoy. Si lo quieres ya, pulsa «Escribirlo ahora».':'La IA escribe sola el resumen de cada día cuando termina. Si quieres uno de lo que llevas, pulsa «Escribirlo ahora».'):'La IA lo escribe sola en cuanto la gráfica esté libre.'}</p></>}
     </section>
     <Tiles model={model} shots={model.captures.length}/>
     <Timeline model={model} apps={view!.apps} now={nowSec}/>
