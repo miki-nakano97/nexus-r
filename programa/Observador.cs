@@ -629,6 +629,9 @@ namespace NexusR
         private volatile bool locked, capturing, reading, disposed;
         private volatile bool newShot, bigWarm, cooling;   // captura nueva por leer; el modelo grande sigue cargado; se está descargando
         private DateTime lastLight = DateTime.MinValue, lastTodaySummary = DateTime.MinValue, lastBigUse = DateTime.MinValue;
+        /// <summary>Juegos vistos delante (nombre del .exe sin extensión) y cuándo, para no cargar el modelo grande con la partida abierta detrás.</summary>
+        private readonly Dictionary<string, DateTime> gamesSeen = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private const int GameBehindMinutes = 10;
         private int readToday;                             // capturas de hoy leídas desde el último resumen de hoy
         private Dictionary<string, object> apps = new Dictionary<string, object>();
 
@@ -1050,6 +1053,7 @@ namespace NexusR
                 else presence = 2;
 
                 game = presence != 2 && IsGame(exe, path, screen);
+                if (game && exe != "") gamesSeen[Path.GetFileNameWithoutExtension(exe)] = now;
                 hidden = presence != 2 && IsPrivate(exe, title);
                 if (presence == 2) { exe = ""; title = ""; path = ""; }
                 else if (hidden) { exe = "privado"; title = ""; path = ""; }
@@ -1823,6 +1827,34 @@ namespace NexusR
         private const int Free = 0, Playing = 1, OnBattery = 2, GpuInUse = 3;
 
         /// <summary>
+        /// Un juego que estuvo delante hace poco y sigue abierto detrás (un alt-tab a mitad de partida) sigue contando como «jugando»:
+        /// cargar el modelo grande ahí quitaría memoria de la gráfica a la partida. Pasados GameBehindMinutes sin volver a él, ya no
+        /// (así un programa de una carpeta de juegos que se queda siempre abierto, como un fondo de pantalla animado, no la bloquea).
+        /// </summary>
+        private bool GameBehind()
+        {
+            List<string> names = new List<string>();
+            lock (gate)
+            {
+                List<string> old = new List<string>();
+                foreach (KeyValuePair<string, DateTime> seen in gamesSeen)
+                {
+                    if ((DateTime.Now - seen.Value).TotalMinutes < GameBehindMinutes) names.Add(seen.Key);
+                    else old.Add(seen.Key);
+                }
+                foreach (string name in old) gamesSeen.Remove(name);
+            }
+            foreach (string name in names)
+            {
+                Process[] found = Process.GetProcessesByName(name);
+                bool open = found.Length > 0;
+                foreach (Process p in found) p.Dispose();
+                if (open) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// No se molesta a quien juega: con un juego delante o la gráfica ocupada o sin memoria libre, el modelo grande no se usa
         /// (Playing, GpuInUse: solo el modo ligero); con batería, nada (OnBattery).
         /// </summary>
@@ -1837,7 +1869,7 @@ namespace NexusR
             bool game;
             lock (gate) game = IsGame(path == "" ? "" : Path.GetFileName(path).ToLowerInvariant(), path, Native.ScreenState());
             if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) return OnBattery;
-            if (game) return Playing;
+            if (game || GameBehind()) return Playing;
             if (!gpu) return Free;
             try
             {

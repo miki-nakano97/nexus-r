@@ -198,6 +198,10 @@ await test('observer: two screens captured apart with private windows blacked ou
  assert.match(cs,/if \(LoadedVram\(model\) >= 0\) return use >= 40 \? GpuInUse : Free;/,'its own loaded model fits by definition: only someone else working the card counts (Ollama under-reports what it reserves)');
  assert.match(cs,/if \(!now\) UnloadBig\(model, null\);/,'in batches it still unloads at the end');
  assert.match(cs,/if \(since >= 0 && since < 3000\) Thread\.Sleep\(\(int\)\(3000 - since\)\);/,'the card is measured 3 s after its own last read, not during it');
+ assert.match(cs,/if \(game && exe != ""\) gamesSeen\[Path\.GetFileNameWithoutExtension\(exe\)\] = now;/,'every game seen in front is remembered');
+ assert.match(cs,/if \(game \|\| GameBehind\(\)\) return Playing;/,'an alt-tab out of a match does not load the big model');
+ assert.match(cs,/private const int GameBehindMinutes = 10;/);
+ assert.match(cs,/Process\.GetProcessesByName\(name\)/,'only while that game is still open');
  // El resumen de hoy, cada hora y solo con algo nuevo; hoy nunca queda marcado como vacío.
  assert.match(cs,/now && readToday > 0 && \(DateTime\.Now - lastTodaySummary\)\.TotalMinutes >= 60/);
  assert.match(cs,/else if \(day != today && error\.StartsWith\("Ese día"\)\)/);
