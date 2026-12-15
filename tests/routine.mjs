@@ -111,7 +111,7 @@ await test('routine: only finished days count, nights past midnight end the day 
  assert.equal(r.days,3);assert.equal(r.from,'2026-12-07');assert.equal(r.to,'2026-12-09');
  assert.equal(r.start,9*H);
  assert.equal(r.end,23*H,'median of 25:30 (Monday, through the night), 22:00 and 23:00');
- assert.equal(L.clock(L.routineModel(list.slice(0,2),'2026-12-14').end),'00:15','two days: halfway between 23:00 and 01:30');
+ assert.equal(L.clock(L.routineModel(list.slice(0,2),'2026-12-14').end),'23:45','two days: halfway between 22:00 (Tuesday) and 01:30 (Monday night)');
  assert.equal(r.busiest,2,'Wednesday');assert.equal(r.series.length,30);assert.equal(r.series[29].day,'2026-12-14');
  const mondayTen=r.heat[0*24+10];assert.equal(mondayTen.minutes,60);assert.equal(mondayTen.top,'code.exe');assert.equal(mondayTen.level,4);
  assert.equal(r.heat[2*24+11].top,'eldenring.exe');assert.equal(r.heat[5*24+3].level,0);
@@ -270,7 +270,7 @@ await test('observer: C# 5, local only, encrypted with this Windows user, never 
  assert.match(cs,/DataProtectionScope\.CurrentUser/);assert.match(cs,/HMACSHA256/);
  for(const api of ['SetWindowsHookEx','GetAsyncKeyState','GetKeyState','WH_KEYBOARD','GetKeyboardState','RegisterRawInputDevices'])assert.ok(!cs.includes(api),'never reads keys: '+api);
  assert.match(cs,/GetLastInputInfo/,'only when the last input was, not what it was');
- assert.match(cs,/public bool Active = false;/,'off by default');
+ assert.match(cs,/public bool Active = false,/,'off by default');
  assert.match(cs,/exe != "nexus-r\.exe"/,'never captures its own window');
  assert.match(cs,/"\^\[A-Za-z0-9\]\[A-Za-z0-9\._:\/-\]\{0,79\}\\\\z"/,'the model name is checked to the end');
  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)[a-z]/i.test(cs.replace(/\/\/[^\n]*/g,'')),'no address outside this PC');

@@ -211,7 +211,7 @@ export function timeWindow(first:number,last:number,now?:number):[number,number]
  if(first<0)return [8,24];
  let a=Math.floor(first/3600),b=Math.ceil(Math.max(last,now??0)/3600);
  b=Math.min(24,Math.max(b,a+1));
- while(b-a<6){if(a>0)a--;if(b-a<6&&b<24)b++;if(a===0&&b===24)break;}
+ while(b-a<6){if(b<24)b++;if(b-a<6&&a>0)a--;if(a===0&&b===24)break;}
  return [a,b];
 }
 

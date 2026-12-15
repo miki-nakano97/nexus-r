@@ -1010,9 +1010,13 @@ namespace NexusR
                     {
                         // Si entretanto se ha pausado, apagado o esa ventana ha pasado a ser privada, no se guarda.
                         if (disposed || !settings.Active || Paused(DateTime.Now) || !settings.Captures || IsPrivate(exe, title)) return;
+                        bool newDay = !Directory.Exists(DayDir(day));
                         Directory.CreateDirectory(DayDir(day));
-                        File.WriteAllBytes(Path.Combine(DayDir(day), second.ToString("00000") + ".cap"), vault.Seal(jpeg));
+                        byte[] sealedShot = vault.Seal(jpeg);
+                        File.WriteAllBytes(Path.Combine(DayDir(day), second.ToString("00000") + ".cap"), sealedShot);
                         AppendLine(day, "capturas.log", record);
+                        usageBytes += sealedShot.Length; // el recuento completo se rehace cada 5 minutos
+                        if (newDay) usageDays++;
                         Shot shot = new Shot();
                         shot.Day = day; shot.T = second; shot.Exe = exe; shot.Title = title; shot.Text = text;
                         pending.Add(shot);
@@ -1640,9 +1644,9 @@ namespace NexusR
             {
                 string day = DateTime.Now.AddDays(-back).ToString("yyyy-MM-dd");
                 if (summaries.Contains(day) || !File.Exists(Path.Combine(DayDir(day), "tramos.log")) || File.Exists(Path.Combine(DayDir(day), "sin-resumen"))) continue;
-                Dictionary<string, object> done;
-                lock (gate) done = ReadSealed(Path.Combine(DayDir(day), "dia.dat"));
-                if (done == null || J.B(done, "parcial", false)) summaries.Add(day);
+                Dictionary<string, object> written;
+                lock (gate) written = ReadSealed(Path.Combine(DayDir(day), "dia.dat"));
+                if (written == null || J.B(written, "parcial", false)) summaries.Add(day);
             }
             int waiting;
             lock (gate) waiting = pending.Count;

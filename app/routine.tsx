@@ -11,6 +11,7 @@ import {ROUTINE_API,ROUTINE_PREFS,CATEGORIES,categoryLabel,parseStatus,parseDay,
  * (/__nexus/rutina/v1/*, solo desde este PC). Apagado hasta que el usuario lo enciende aquí.
  */
 type Problem=''|'program'|'failed';
+const capital=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
 const capUrl=(day:string,t:number,mini:boolean)=>ROUTINE_API+'/captura?d='+day+'&t='+t+(mini?'&mini=1':'');
 const iconUrl=(exe:string)=>ROUTINE_API+'/icono?e='+q(exe);
 
@@ -41,7 +42,7 @@ export function Consent({status,turnOn,busy}:{status:RoutineStatus;turnOn:()=>vo
   <p>El observador va dentro del programa NEXUS-R y mira lo que haces en este PC para contarte tu rutina: cuándo empiezas, a qué dedicas las horas y cómo es tu semana.</p>
   <ul className="rt-facts">
    <li><Monitor size={17}/><span><b>Cada 5 segundos</b> apunta qué programa tienes delante y si estás usando el PC, mirando algo o fuera. Nunca qué teclas pulsas.</span></li>
-   <li><Camera size={17}/><span><b>Cada {s.intervalo>=60?Math.round(s.intervalo/60)+' min':s.intervalo+' s'}</b> guarda una captura de la pantalla y lee su texto con el lector que trae Windows{status.lector.disponible?' ('+status.lector.idioma+')':''}.</span></li>
+   <li><Camera size={17}/><span><b>{s.intervalo===60?'Cada minuto':'Cada '+(s.intervalo>60?Math.round(s.intervalo/60)+' min':s.intervalo+' s')}</b> guarda una captura de la pantalla y lee su texto con el lector que trae Windows{status.lector.disponible?' ('+status.lector.idioma+')':''}.</span></li>
    <li><Brain size={17}/><span><b>Una IA en tu propio PC</b> ({s.modelo}, con Ollama) describe las capturas y escribe el resumen de cada día. No la usa mientras juegas.</span></li>
    <li><ShieldCheck size={17}/><span><b>Nada sale de este PC.</b> Todo se guarda cifrado en la carpeta del programa, fuera de OneDrive. Las capturas se borran solas a los {s.diasCapturas} días; lo demás se queda.</span></li>
    <li><Pause size={17}/><span><b>No captura</b> ventanas privadas (incógnito, contraseñas, bancos), ni la ventana de NEXUS. Lo pausas desde aquí o desde el icono junto al reloj, y lo borras cuando quieras.</span></li>
@@ -154,8 +155,8 @@ function Viewer({day,list,index,setIndex,close}:{day:string;list:CaptureRow[];in
 }
 
 export function Gallery({day,model}:{day:string;model:DayModel}){
- const [filter,setFilter]=useState<Category|'todas'>('todas'),[shown,setShown]=useState(24),[open,setOpen]=useState<number|null>(null);
- useEffect(()=>{setShown(24);setOpen(null);},[day,filter]);
+ const [filter,setFilter]=useState<Category|'todas'>('todas'),[shown,setShown]=useState(12),[open,setOpen]=useState<number|null>(null);
+ useEffect(()=>{setShown(12);setOpen(null);},[day,filter]);
  const present=CATEGORIES.filter(c=>model.captures.some(x=>x.cat===c));
  const list=filter==='todas'?model.captures:model.captures.filter(x=>x.cat===filter);
  const newest=[...list].reverse();
@@ -163,14 +164,14 @@ export function Gallery({day,model}:{day:string;model:DayModel}){
   <div className="section-heading"><h2 id="rt-shots-title">Capturas<span className="rt-dot">.</span></h2><span className="mono">{model.captures.length} ESTE DÍA · CIFRADAS EN TU PC</span></div>
   {!model.captures.length?<p className="rt-empty-line"><Camera size={15}/> Sin capturas este día.</p>:<>
    {present.length>1&&<div className="pills rt-pills" role="group" aria-label="Filtrar capturas">{(['todas',...present] as const).map(c=><button key={c} className={filter===c?'selected':''} aria-pressed={filter===c} onClick={()=>setFilter(c)}>{c==='todas'?'Todas':categoryLabel[c]}</button>)}</div>}
-   <div className="rt-shots">{newest.slice(0,shown).map(c=><button key={c.t} className="rt-shot" onClick={()=>setOpen(newest.indexOf(c))} aria-label={clock(c.t)+' · '+c.name+' · '+(c.a||'sin leer todavía')}>
+   <div className="rt-shots">{newest.slice(0,shown).map(c=><button key={c.t} className="rt-shot" onClick={()=>setOpen(list.indexOf(c))} aria-label={clock(c.t)+' · '+c.name+' · '+(c.a||'sin leer todavía')}>
     <span className="rt-shot-image">{c.img?<img src={capUrl(day,c.t,true)} alt="" loading="lazy" decoding="async"/>:<em>Caducada</em>}</span>
     <span className="rt-shot-meta"><b>{clock(c.t)}</b><small>{c.name}</small></span>
     <span className={'rt-shot-ai'+(c.a?'':' pending')}>{c.a||'Sin leer todavía'}</span>
    </button>)}</div>
    {newest.length>shown&&<button className="outline rt-more" onClick={()=>setShown(n=>n+24)}>VER MÁS · QUEDAN {newest.length-shown}</button>}
   </>}
-  {open!==null&&<Viewer day={day} list={newest} index={open} setIndex={setOpen} close={()=>setOpen(null)}/>}
+  {open!==null&&<Viewer day={day} list={list} index={open} setIndex={setOpen} close={()=>setOpen(null)}/>}
  </section>;
 }
 
@@ -178,8 +179,8 @@ export function Weeks({data}:{data:RoutineModel}){
  const [tip,setTip]=useState<{i:number;x:number;y:number}|null>(null);
  const box=useRef<HTMLDivElement>(null);
  const facts:[string,string][]=[
-  ['Empiezas hacia',data.start!==null?'las '+clock(data.start):'—'],['Lo dejas hacia',data.end!==null?'las '+clock(data.end):'—'],
-  ['Media diaria',data.average!==null?duration(data.average):'—'],['Día más intenso',data.busiest!==null?WEEKDAYS[data.busiest]:'—'],
+  ['Empiezas hacia',data.start!==null?clock(data.start):'—'],['Lo dejas hacia',data.end!==null?clock(data.end):'—'],
+  ['Media diaria',data.average!==null?duration(data.average):'—'],['Día más intenso',data.busiest!==null?capital(WEEKDAYS[data.busiest]):'—'],
  ];
  const cell=tip?data.heat[tip.i]:null;
  const busyCells=data.heat.filter(c=>c.minutes>=1);
@@ -214,7 +215,9 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
  const [draft,setDraft]=useState(()=>({...s,privadoApps:s.privadoApps.join('\n'),privadoTitulos:s.privadoTitulos.join('\n'),juegos:s.juegos.join('\n')}));
  const [saved,setSaved]=useState(false);
  const set=<K extends keyof typeof draft>(k:K,v:(typeof draft)[K])=>{setDraft(d=>({...d,[k]:v}));setSaved(false);};
- const submit=async(e:React.FormEvent)=>{e.preventDefault();const ok=await save({...draft,privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
+ // Solo lo que se edita aquí: encender, apagar y pausar van por su lado y un formulario abierto no debe deshacerlo.
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();const {capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo}=draft;
+  const ok=await save({capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo:modelo.trim(),privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
  const choice=(k:'intervalo'|'ausenteTras'|'diasCapturas'|'diasRegistro'|'iaCada',label:string,options:[number,string][])=><label>{label}<select value={draft[k]} onChange={e=>set(k,Number(e.target.value))}>{(options.some(([v])=>v===draft[k])?options:[...options,[draft[k],String(draft[k])] as [number,string]]).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
  return <details className="rt-panel rt-settings">
   <summary><Settings2 size={17}/> Ajustes del observador <small>{formatBytes(status.disco.bytes)} en {status.disco.dias} {status.disco.dias===1?'día':'días'}</small></summary>
@@ -330,7 +333,7 @@ export default function Routine(){
    {status.ia.error&&status.ajustes.ia&&<p className="rt-ai-error">Último fallo de la IA: {status.ia.error}</p>}
    <div className="rt-daynav">
     <button className="rt-arrow" aria-label="Día anterior" onClick={()=>setDay(shiftDay(day,-1))}><ChevronLeft size={20}/></button>
-    <h2>{dayLabel(day,today)}{day===today&&<small>{new Date(day+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</small>}</h2>
+    <h2>{capital(dayLabel(day,today))}{day===today&&<small>{new Date(day+'T12:00:00').toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})}</small>}</h2>
     <button className="rt-arrow" aria-label="Día siguiente" disabled={day>=today} onClick={()=>setDay(shiftDay(day,1))}><ChevronRight size={20}/></button>
     <input type="date" aria-label="Elegir día" value={day} max={today} onChange={e=>{const v=e.target.value;if(/^\d{4}-\d{2}-\d{2}$/.test(v)&&v<=today)setDay(v);}}/>
     {day!==today&&<button className="text-link" onClick={()=>setDay(today)}>Volver a hoy</button>}
