@@ -43,7 +43,7 @@ export function Consent({status,turnOn,busy}:{status:RoutineStatus;turnOn:()=>vo
   <ul className="rt-facts">
    <li><Monitor size={17}/><span><b>Cada 5 segundos</b> apunta qué programa tienes delante y si estás usando el PC, mirando algo o fuera. Nunca qué teclas pulsas.</span></li>
    <li><Camera size={17}/><span><b>{s.intervalo===60?'Cada minuto':'Cada '+(s.intervalo>60?Math.round(s.intervalo/60)+' min':s.intervalo+' s')}</b> guarda una captura de la pantalla y lee su texto con el lector que trae Windows{status.lector.disponible?' ('+status.lector.idioma+')':''}.</span></li>
-   <li><Brain size={17}/><span><b>Una IA en tu propio PC</b> ({s.modelo}, con Ollama) describe las capturas y escribe el resumen de cada día. No la usa mientras juegas.</span></li>
+   <li><Brain size={17}/><span><b>Una IA en tu propio PC</b> ({s.modelo}, con Ollama) describe las capturas y escribe el resumen de cada día. Mientras juegas no toca la gráfica: {s.iaJugando?<>lee con un modelo pequeño ({s.modeloLigero}) solo en el procesador, con la prioridad mínima y como mucho el 25 %</>:'espera a que termines'}.</span></li>
    <li><ShieldCheck size={17}/><span><b>Nada sale de este PC.</b> Todo se guarda cifrado en la carpeta del programa, fuera de OneDrive. Las capturas se borran solas a los {s.diasCapturas} días; lo demás se queda.</span></li>
    <li><Pause size={17}/><span><b>No captura</b> ventanas privadas (incógnito, contraseñas, bancos), ni la ventana de NEXUS. Lo pausas desde aquí o desde el icono junto al reloj, y lo borras cuando quieras.</span></li>
   </ul>
@@ -147,7 +147,7 @@ function Viewer({day,list,index,setIndex,close}:{day:string;list:CaptureRow[];in
    </div>
    <div className="rt-viewer-info">
     <span className="tag">{categoryLabel[c.cat]}</span>
-    {c.a?<p><b>{c.a}</b>{c.d?<> · {c.d}</>:null}</p>:<p className="rt-muted">La IA todavía no ha leído esta captura.</p>}
+    {c.a?<p><b>{c.a}</b>{c.d?<> · {c.d}</>:null}{c.l&&<small className="rt-muted"> · leída en modo ligero, mientras jugabas</small>}</p>:<p className="rt-muted">La IA todavía no ha leído esta captura.</p>}
     {c.largo>0&&<details key={c.t} onToggle={e=>{if((e.currentTarget as HTMLDetailsElement).open)loadText();}}><summary>Texto leído en la pantalla · {c.largo.toLocaleString('es-ES')} caracteres</summary><pre>{text?.t===c.t?text.value:'Cargando…'}</pre></details>}
    </div>
   </div>
@@ -216,8 +216,8 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
  const [saved,setSaved]=useState(false);
  const set=<K extends keyof typeof draft>(k:K,v:(typeof draft)[K])=>{setDraft(d=>({...d,[k]:v}));setSaved(false);};
  // Solo lo que se edita aquí: encender, apagar y pausar van por su lado y un formulario abierto no debe deshacerlo.
- const submit=async(e:React.FormEvent)=>{e.preventDefault();const {capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo}=draft;
-  const ok=await save({capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo:modelo.trim(),privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();const {capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo,iaJugando,modeloLigero}=draft;
+  const ok=await save({capturas,lector,ia,pantallas,intervalo,iaCada,diasCapturas,diasRegistro,ausenteTras,modelo:modelo.trim(),iaJugando,modeloLigero:modeloLigero.trim(),privadoApps:lines(draft.privadoApps,true),privadoTitulos:lines(draft.privadoTitulos),juegos:lines(draft.juegos,true)});setSaved(ok);};
  const choice=(k:'intervalo'|'ausenteTras'|'diasCapturas'|'diasRegistro'|'iaCada',label:string,options:[number,string][])=><label>{label}<select value={draft[k]} onChange={e=>set(k,Number(e.target.value))}>{(options.some(([v])=>v===draft[k])?options:[...options,[draft[k],String(draft[k])] as [number,string]]).map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>;
  return <details className="rt-panel rt-settings">
   <summary><Settings2 size={17}/> Ajustes del observador <small>{formatBytes(status.disco.bytes)} en {status.disco.dias} {status.disco.dias===1?'día':'días'}</small></summary>
@@ -226,6 +226,7 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
     <label className="rt-check"><input type="checkbox" checked={draft.capturas} onChange={e=>set('capturas',e.target.checked)}/> Guardar capturas de la pantalla</label>
     <label className="rt-check"><input type="checkbox" checked={draft.lector} onChange={e=>set('lector',e.target.checked)} disabled={!status.lector.disponible}/> Leer el texto de las capturas {status.lector.disponible?'(lector de Windows, '+status.lector.idioma+')':'(este Windows no tiene lector)'}</label>
     <label className="rt-check"><input type="checkbox" checked={draft.ia} onChange={e=>set('ia',e.target.checked)}/> IA local: describir las capturas y escribir el resumen del día</label>
+    <label className="rt-check"><input type="checkbox" checked={draft.iaJugando} onChange={e=>set('iaJugando',e.target.checked)} disabled={!draft.ia}/> Leer también mientras juegas, en modo ligero: un modelo pequeño solo en el procesador ({status.ia.ligero?.hilos??4} hilos, como mucho el {status.ia.ligero?.procesador??25} %, prioridad mínima), sin tocar la gráfica</label>
     <label>Qué pantalla<select value={draft.pantallas} onChange={e=>set('pantallas',e.target.value as RoutineSettings['pantallas'])}><option value="activa">La de la ventana que usas</option><option value="todas">Todas las pantallas</option></select></label>
     {choice('intervalo','Una captura cada',[[30,'30 segundos'],[60,'minuto'],[120,'2 minutos'],[300,'5 minutos'],[600,'10 minutos']])}
     {choice('ausenteTras','Fuera tras',[[120,'2 min sin teclado ni ratón'],[180,'3 min sin teclado ni ratón'],[300,'5 min sin teclado ni ratón'],[600,'10 min sin teclado ni ratón']])}
@@ -235,6 +236,7 @@ export function SettingsPanel({status,save,erase,turnOff,busy,day}:{status:Routi
     {choice('diasRegistro','El registro y los resúmenes',[[0,'se guardan siempre'],[365,'un año'],[90,'90 días'],[30,'30 días']])}
     {choice('iaCada','La IA se pone en marcha cada',[[5,'5 minutos'],[10,'10 minutos'],[30,'30 minutos'],[60,'hora']])}
     <label>Modelo de la IA (Ollama)<input value={draft.modelo} onChange={e=>set('modelo',e.target.value)} spellCheck={false} maxLength={80}/></label>
+    <label>Modelo ligero, mientras juegas<input value={draft.modeloLigero} onChange={e=>set('modeloLigero',e.target.value)} spellCheck={false} maxLength={80} disabled={!draft.ia||!draft.iaJugando}/></label>
    </fieldset>
    <fieldset className="rt-lists"><legend>Privado y juegos</legend>
     <label>Programas que nunca se capturan (el nombre del .exe, uno por línea)<textarea rows={4} value={draft.privadoApps} onChange={e=>set('privadoApps',e.target.value)} spellCheck={false}/></label>
@@ -275,7 +277,7 @@ export default function Routine(){
  useEffect(()=>{if(active)void loadDigests();},[active,status?.ia.ultima]);// eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{if(active&&day===today)void loadDay(day);},[status?.ia.ultima]);// eslint-disable-line react-hooks/exhaustive-deps
  // Al día: el estado cada 15 s (5 s mientras la IA lee) y el día de hoy cada minuto, solo con la ventana a la vista.
- const reading=status?.ia.estado==='leyendo';
+ const reading=status?.ia.estado==='leyendo'||status?.ia.estado==='leyendo-ligero';
  useEffect(()=>{
   const every=reading?5000:15000;
   const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void loadStatus();},every);
@@ -328,7 +330,7 @@ export default function Routine(){
     <span className="rt-now-text">{paused?<>En pausa {status.ajustes.pausaIndefinida?'hasta que lo reanudes':until?'hasta las '+until.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}):''}. No mira ni guarda nada.</>
      :ahora&&ahoraLabel?(ahora.estado===2?<>Fuera desde las {clock(ahora.desde)}.</>:<><small>AHORA</small><b>{ahoraLabel.name}</b>{ahora.titulo&&ahora.titulo!==ahoraLabel.name?<em>{ahora.titulo}</em>:null}<small>desde las {clock(ahora.desde)} · {stateText[ahora.estado]}</small></>)
      :'Mirando… la primera lectura llega en unos segundos.'}</span>
-    {ai&&<span className={'rt-ai '+ai.tone}><Brain size={15}/> {ai.text}{status.ajustes.ia&&(status.ia.pendientes>0)&&status.ia.estado!=='leyendo'&&<button className="text-link" onClick={()=>read()} disabled={busy}>Leer ahora</button>}</span>}
+    {ai&&<span className={'rt-ai '+ai.tone}><Brain size={15}/> {ai.text}{status.ajustes.ia&&(status.ia.pendientes>0)&&!reading&&<button className="text-link" onClick={()=>read()} disabled={busy}>Leer ahora</button>}</span>}
    </div>
    {status.ia.error&&status.ajustes.ia&&<p className="rt-ai-error">Último fallo de la IA: {status.ia.error}</p>}
    <div className="rt-daynav">

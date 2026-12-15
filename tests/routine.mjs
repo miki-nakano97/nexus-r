@@ -121,7 +121,9 @@ await test('routine: only finished days count, nights past midnight end the day 
 
 await test('screen: the consent card says what it does before anything is watched; the timeline has labels, a legend and a table',()=>{
  const consent=renderToStaticMarkup(createElement(V.Consent,{status:status({activo:false}),turnOn:()=>{},busy:false}));
- for(const text of ['Cada 5 segundos','Nunca qué teclas pulsas','Nada sale de este PC','gemma4:12b','14 días','ENCENDER EL OBSERVADOR','incógnito','No la usa mientras juegas'])
+ const lightConsent=renderToStaticMarkup(createElement(V.Consent,{status:status({activo:false,ajustes:{...status().ajustes,activo:false,iaJugando:true,modeloLigero:'gemma3:4b'}}),turnOn:()=>{},busy:false}));
+ assert.ok(lightConsent.includes('gemma3:4b')&&lightConsent.includes('solo en el procesador, con la prioridad mínima y como mucho el 25 %'),'the light mode is told before turning it on');
+ for(const text of ['Cada 5 segundos','Nunca qué teclas pulsas','Nada sale de este PC','gemma4:12b','14 días','ENCENDER EL OBSERVADOR','incógnito','Mientras juegas no toca la gráfica','espera a que termines'])
   assert.ok(consent.includes(text),text);
  const v=L.parseDay(day()),m=L.dayModel(v);
  const tl=renderToStaticMarkup(createElement(V.Timeline,{model:m,apps:v.apps,now:12*H}));
@@ -133,6 +135,17 @@ await test('screen: the consent card says what it does before anything is watche
  assert.ok(weeks.includes('Con unos pocos días más'),'an honest empty state');
  assert.equal(L.aiText(status({ia:{estado:'sin-modelo',modelo:'gemma4:12b',pendientes:0,error:'',ultima:''}})).text,'Falta el modelo gemma4:12b. En una terminal: ollama pull gemma4:12b');
  assert.equal(L.aiText(status({ia:{estado:'esperando',modelo:'m',pendientes:2,error:'',ultima:''}})).tone,'ok');
+ // Modo ligero: lo dice tal cual (procesador, hilos, tope, sin gráfica); un observador anterior, sin esos campos, se sigue leyendo.
+ const light={activo:true,modelo:'gemma3:4b',hilos:4,procesador:25};
+ const playing=L.aiText(L.parseStatus(status({ia:{estado:'leyendo-ligero',modelo:'gemma4:12b',pendientes:2,error:'',ultima:'',ligero:light}})));
+ assert.match(playing.text,/gemma3:4b, solo con el procesador \(4 hilos, como mucho el 25 %\) y sin tocar la gráfica/);
+ assert.match(L.aiText(status({ia:{estado:'esperando',modelo:'m',pendientes:0,error:'',ultima:'',ligero:light}})).text,/solo lee en modo ligero/);
+ assert.match(L.aiText(status({ia:{estado:'esperando',modelo:'m',pendientes:0,error:'',ultima:''}})).text,/no lee mientras juegas/);
+ const missing=L.aiText(status({ia:{estado:'sin-modelo-ligero',modelo:'m',pendientes:0,error:'',ultima:'',ligero:light}}));
+ assert.equal(missing.tone,'warn');assert.match(missing.text,/ollama pull gemma3:4b/);
+ const old=L.parseStatus(status());assert.equal(old.ajustes.iaJugando,false,'an older observer has no light mode');assert.equal(old.ia.ligero,undefined);
+ assert.equal(L.parseStatus(status({ajustes:{...status().ajustes,iaJugando:true,modeloLigero:'gemma3:4b'}})).ajustes.modeloLigero,'gemma3:4b');
+ assert.equal(L.parseDay({...day(),capturas:[{t:600,k:'0',ti:'',tx:'',largo:0,img:true,a:'Jugando',c:'jugar',d:'',l:true}]}).capturas[0].l,true);
  assert.deepEqual(L.lines(' a.exe\n\nA.EXE\nb\nKeePass.exe\n',true),['a.exe','keepass.exe'],'trimmed, lower case, no repeats, no one-letter lines');
 });
 
@@ -274,6 +287,17 @@ await test('observer: C# 5, local only, encrypted with this Windows user, never 
  assert.match(cs,/exe != "nexus-r\.exe"/,'never captures its own window');
  assert.match(cs,/Native\.NoInherit\(candidate\.Server\.Handle\);[^\n]*\n\s*candidate\.Start/,'the API port is not inherited by the launcher or the server (a crash left it taken)');
  assert.match(cs,/listener == null && now >= listenRetry/,'a taken port is retried, the observer keeps working');
+ // Modo ligero: servidor aparte que no ve la gráfica, en un trabajo de Windows con prioridad mínima, tope del procesador y cierre con NEXUS-R.
+ assert.match(cs,/private const int LightThreads = 4, LightCpuPercent = 25;/);
+ for(const hide of ['CUDA_VISIBLE_DEVICES','HIP_VISIBLE_DEVICES','GGML_VK_VISIBLE_DEVICES'])assert.ok(cs.includes('"'+hide+'"'),'the light server does not see the graphics card: '+hide);
+ assert.match(cs,/options\["num_gpu"\] = 0; options\["num_thread"\] = LightThreads;/);
+ assert.match(cs,/LimitFlags = 0x2000 \| 0x20;/,'kill on close + forced priority class');assert.match(cs,/PriorityClass = 0x40;/,'idle priority');
+ assert.match(cs,/ControlFlags = 0x1 \| 0x4;/,'hard CPU cap');
+ assert.match(cs,/lightServer = Process\.Start\(info\);\s*\/\/[^\n]*\n\s*if \(!Native\.AddToJob\(lightJob, lightServer\)\)/,'into the job right after it starts');
+ assert.match(cs,/if \(busyNow != Free\) \{ ReadLight\(false\); return; \}/,'the big model never runs while playing');
+ assert.match(cs,/if \(busyNow == OnBattery\) \{ aiState = "esperando"; return; \}/,'nothing on battery');
+ assert.match(cs,/finally \{ lightReading = false; StopLight\(\); \}/,'the light server never outlives a batch');
+ assert.match(cs,/public bool Active = false, [^;]*AiWhilePlaying = true;/);
  assert.match(cs,/"\^\[A-Za-z0-9\]\[A-Za-z0-9\._:\/-\]\{0,79\}\\\\z"/,'the model name is checked to the end');
  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)[a-z]/i.test(cs.replace(/\/\/[^\n]*/g,'')),'no address outside this PC');
  const program=readFileSync('programa/NexusR.cs','utf8');

@@ -190,6 +190,84 @@ namespace NexusR
         // se quedaban con el puerto de la API y, si NEXUS-R se cerraba de golpe, el siguiente arranque no podía abrirlo.
         public static void NoInherit(IntPtr handle) { SetHandleInformation(handle, 1, 0); }
 
+        [DllImport("kernel32.dll")] private static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MEMORYSTATUSEX { public uint dwLength, dwMemoryLoad; public ulong ullTotalPhys, ullAvailPhys, ullTotalPageFile, ullAvailPageFile, ullTotalVirtual, ullAvailVirtual, ullAvailExtendedVirtual; }
+        [DllImport("kernel32.dll")] private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX status);
+
+        /// <summary>Uso del procesador de todo el PC (0 a 1) durante los próximos ms milisegundos.</summary>
+        public static double CpuLoad(int ms)
+        {
+            long idle1, kernel1, user1, idle2, kernel2, user2;
+            if (!GetSystemTimes(out idle1, out kernel1, out user1)) return 0;
+            Thread.Sleep(ms);
+            if (!GetSystemTimes(out idle2, out kernel2, out user2)) return 0;
+            long total = (kernel2 - kernel1) + (user2 - user1), idle = idle2 - idle1; // el tiempo del núcleo incluye el ocioso
+            return total <= 0 ? 0 : Math.Max(0, Math.Min(1, 1 - idle / (double)total));
+        }
+
+        public static long FreeMemory()
+        {
+            MEMORYSTATUSEX status = new MEMORYSTATUSEX();
+            status.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+            return GlobalMemoryStatusEx(ref status) ? (long)status.ullAvailPhys : -1;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_BASIC_LIMIT_INFORMATION
+        {
+            public long PerProcessUserTimeLimit, PerJobUserTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinimumWorkingSetSize, MaximumWorkingSetSize;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass, SchedulingClass;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct IO_COUNTERS { public ulong ReadOperationCount, WriteOperationCount, OtherOperationCount, ReadTransferCount, WriteTransferCount, OtherTransferCount; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        {
+            public JOBOBJECT_BASIC_LIMIT_INFORMATION BasicLimitInformation;
+            public IO_COUNTERS IoInfo;
+            public UIntPtr ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct JOBOBJECT_CPU_RATE_CONTROL_INFORMATION { public uint ControlFlags, CpuRate; }
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+        [DllImport("kernel32.dll")] private static extern bool SetInformationJobObject(IntPtr job, int infoClass, IntPtr info, uint length);
+        [DllImport("kernel32.dll")] private static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+
+        private static bool SetJob(IntPtr job, int infoClass, object value)
+        {
+            int size = Marshal.SizeOf(value);
+            IntPtr buffer = Marshal.AllocHGlobal(size);
+            try { Marshal.StructureToPtr(value, buffer, false); return SetInformationJobObject(job, infoClass, buffer, (uint)size); }
+            finally { Marshal.FreeHGlobal(buffer); }
+        }
+
+        /// <summary>
+        /// Un trabajo de Windows para la IA ligera: todo lo que entre va con la prioridad mínima (Windows no deja que se la suba),
+        /// usa como mucho cpuPercent % del procesador de todo el PC y se cierra entero al cerrar el trabajo o si NEXUS-R muere.
+        /// </summary>
+        public static IntPtr LightJob(int cpuPercent)
+        {
+            IntPtr job = CreateJobObject(IntPtr.Zero, null);
+            if (job == IntPtr.Zero) return IntPtr.Zero;
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+            limits.BasicLimitInformation.LimitFlags = 0x2000 | 0x20; // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PRIORITY_CLASS
+            limits.BasicLimitInformation.PriorityClass = 0x40;       // IDLE_PRIORITY_CLASS
+            if (!SetJob(job, 9, limits)) { CloseHandle(job); return IntPtr.Zero; } // JobObjectExtendedLimitInformation
+            JOBOBJECT_CPU_RATE_CONTROL_INFORMATION rate = new JOBOBJECT_CPU_RATE_CONTROL_INFORMATION();
+            rate.ControlFlags = 0x1 | 0x4; // JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP
+            rate.CpuRate = (uint)(Math.Max(1, Math.Min(100, cpuPercent)) * 100);
+            SetJob(job, 15, rate); // JobObjectCpuRateControlInformation; si no se puede, quedan la prioridad mínima y los hilos limitados
+            return job;
+        }
+
+        public static bool AddToJob(IntPtr job, Process process) { return job != IntPtr.Zero && AssignProcessToJobObject(job, process.Handle); }
+        public static void CloseJob(IntPtr job) { if (job != IntPtr.Zero) CloseHandle(job); }
+
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
@@ -355,9 +433,9 @@ namespace NexusR
 
     internal sealed class RoutineSettings
     {
-        public bool Active = false, Captures = true, Reader = true, Ai = true, AllScreens = false, PausedForever = false;
+        public bool Active = false, Captures = true, Reader = true, Ai = true, AllScreens = false, PausedForever = false, AiWhilePlaying = true;
         public int Interval = 60, Width = 1600, AiEvery = 10, CaptureDays = 14, LogDays = 0, AwayAfter = 180;
-        public string Model = "gemma4:12b";
+        public string Model = "gemma4:12b", LightModel = "gemma3:4b";
         public DateTime PausedUntil = DateTime.MinValue;
         public List<string> PrivateApps = new List<string>(new string[] { "keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe", "lastpass.exe", "credentialuibroker.exe", "consent.exe" });
         public List<string> PrivateTitles = new List<string>(new string[] { "InPrivate", "Incógnito", "Incognito", "Navegación privada", "Ventana privada", "Private Browsing",
@@ -395,6 +473,9 @@ namespace NexusR
             AwayAfter = Clamp(J.I(j, "ausenteTras", AwayAfter), 60, 1800);
             string model = Observer.Clean(J.S(j, "modelo", Model), 80);
             if (Regex.IsMatch(model, "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\\z")) Model = model;
+            AiWhilePlaying = J.B(j, "iaJugando", AiWhilePlaying);
+            string light = Observer.Clean(J.S(j, "modeloLigero", LightModel), 80);
+            if (Regex.IsMatch(light, "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}\\z")) LightModel = light;
             List<string> list = J.L(j, "privadoApps"); if (list != null) PrivateApps = Tidy(list, true);
             list = J.L(j, "privadoTitulos"); if (list != null) PrivateTitles = Tidy(list, false);
             list = J.L(j, "juegos"); if (list != null) Games = Tidy(list, true);
@@ -412,7 +493,7 @@ namespace NexusR
             j["activo"] = Active; j["capturas"] = Captures; j["lector"] = Reader; j["ia"] = Ai;
             j["pantallas"] = AllScreens ? "todas" : "activa";
             j["intervalo"] = Interval; j["ancho"] = Width; j["iaCada"] = AiEvery; j["diasCapturas"] = CaptureDays; j["diasRegistro"] = LogDays; j["ausenteTras"] = AwayAfter;
-            j["modelo"] = Model;
+            j["modelo"] = Model; j["iaJugando"] = AiWhilePlaying; j["modeloLigero"] = LightModel;
             j["privadoApps"] = PrivateApps; j["privadoTitulos"] = PrivateTitles; j["juegos"] = Games;
             j["pausaIndefinida"] = PausedForever;
             j["pausaHasta"] = PausedUntil == DateTime.MinValue ? "" : PausedUntil.ToString("s");
@@ -445,6 +526,8 @@ namespace NexusR
     {
         public const int Version = 1;
         private const string Ollama = "http://127.0.0.1:11434";
+        // Modo ligero (mientras se juega): un servidor de Ollama aparte, sin tarjeta gráfica, 4 hilos y como mucho el 25 % del procesador.
+        private const int LightThreads = 4, LightCpuPercent = 25;
         private static readonly string[] Browsers = { "chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "zen.exe", "librewolf.exe", "waterfox.exe", "thorium.exe", "chromium.exe" };
         private static readonly string[] BrowserNames = { "Google Chrome", "Microsoft Edge", "Mozilla Firefox", "Firefox", "Brave", "Opera GX", "Opera", "Vivaldi", "Arc", "Zen Browser", "LibreWolf", "Waterfox", "Thorium", "Chromium" };
         private static readonly string[] Separators = { " - ", " – ", " — ", " | ", " · " };
@@ -474,7 +557,10 @@ namespace NexusR
         private string todayShotsDay = "";
         private long usageBytes;
         private int usageDays;
-        private long modelBytes;
+        private long modelBytes, lightBytes;
+        private Process lightServer;
+        private IntPtr lightJob = IntPtr.Zero;
+        private volatile bool lightReading;
         private volatile bool locked, capturing, reading, disposed;
         private Dictionary<string, object> apps = new Dictionary<string, object>();
 
@@ -573,6 +659,7 @@ namespace NexusR
             try { Microsoft.Win32.SystemEvents.SessionSwitch -= OnSession; Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPower; } catch { }
             try { if (timer != null) timer.Dispose(); } catch { }
             try { if (listener != null) listener.Stop(); } catch { }
+            StopLight();
             lock (gate) CloseOpen(DateTime.Now);
             try { File.Delete(runtimeFile); } catch { }
         }
@@ -951,7 +1038,7 @@ namespace NexusR
             if ((now - lastPrune).TotalHours >= 6) { lastPrune = now; Task.Run(delegate { Prune(); }); }
             bool wanted;
             lock (gate) wanted = settings.Active && settings.Ai && (now - lastAi).TotalMinutes >= settings.AiEvery;
-            if (wanted && !reading) StartReading(false, null);
+            if (wanted && !reading) StartReading(false, null, false);
         }
 
         // ---------- capturas ----------
@@ -1002,13 +1089,13 @@ namespace NexusR
             }
         }
 
-        private static byte[] Thumbnail(byte[] jpeg)
+        private static byte[] Thumbnail(byte[] jpeg, int width)
         {
             try
             {
                 using (MemoryStream input = new MemoryStream(jpeg))
                 using (Bitmap full = new Bitmap(input))
-                    return Jpeg(full, 480);
+                    return full.Width <= width ? jpeg : Jpeg(full, width);
             }
             catch { return jpeg; }
         }
@@ -1278,7 +1365,7 @@ namespace NexusR
                 shot["tx"] = Clean(text, 220); shot["largo"] = text.Length;
                 shot["img"] = File.Exists(Path.Combine(DayDir(day), t.ToString("00000") + ".cap"));
                 Dictionary<string, object> ai;
-                if (seen.TryGetValue(t, out ai)) { shot["a"] = J.S(ai, "a", ""); shot["c"] = J.S(ai, "c", "otros"); shot["d"] = J.S(ai, "d", ""); }
+                if (seen.TryGetValue(t, out ai)) { shot["a"] = J.S(ai, "a", ""); shot["c"] = J.S(ai, "c", "otros"); shot["d"] = J.S(ai, "d", ""); if (J.I(ai, "l", 0) == 1) shot["l"] = true; }
                 shots.Add(shot);
             }
             // Las capturas ya caducadas dejan lo que la IA escribió de ellas.
@@ -1288,6 +1375,7 @@ namespace NexusR
                 Dictionary<string, object> shot = new Dictionary<string, object>();
                 shot["t"] = pair.Key; shot["k"] = J.S(pair.Value, "k", ""); shot["ti"] = ""; shot["tx"] = ""; shot["largo"] = 0; shot["img"] = false;
                 shot["a"] = J.S(pair.Value, "a", ""); shot["c"] = J.S(pair.Value, "c", "otros"); shot["d"] = J.S(pair.Value, "d", "");
+                if (J.I(pair.Value, "l", 0) == 1) shot["l"] = true;
                 shots.Add(shot);
             }
             Dictionary<string, object> view = new Dictionary<string, object>();
@@ -1331,7 +1419,10 @@ namespace NexusR
                 reader["disponible"] = ScreenReader.Available(); reader["idioma"] = ScreenReader.Language;
                 status["lector"] = reader;
                 Dictionary<string, object> ai = new Dictionary<string, object>();
-                ai["estado"] = !settings.Ai ? "apagada" : reading ? "leyendo" : aiState == "" ? "sin-probar" : aiState;
+                ai["estado"] = !settings.Ai ? "apagada" : reading ? (lightReading ? "leyendo-ligero" : "leyendo") : aiState == "" ? "sin-probar" : aiState;
+                Dictionary<string, object> light = new Dictionary<string, object>();
+                light["activo"] = settings.AiWhilePlaying; light["modelo"] = settings.LightModel; light["hilos"] = LightThreads; light["procesador"] = LightCpuPercent;
+                ai["ligero"] = light;
                 ai["modelo"] = settings.Model; ai["pendientes"] = pending.Count; ai["error"] = aiError;
                 ai["ultima"] = aiDone == DateTime.MinValue ? "" : aiDone.ToString("s");
                 status["ia"] = ai;
@@ -1378,6 +1469,76 @@ namespace NexusR
             catch { return ""; }
         }
 
+        private static string OllamaExe() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs\\Ollama\\ollama.exe"); }
+
+        /// <summary>¿Está el modelo en la lista de /api/tags? size: lo que ocupa.</summary>
+        private static bool HasModel(string body, string model, out long size)
+        {
+            size = 0;
+            Dictionary<string, object> tags = J.Read(body);
+            object list;
+            if (tags == null || !tags.TryGetValue("models", out list) || !(list is System.Collections.IEnumerable)) return false;
+            foreach (object item in (System.Collections.IEnumerable)list)
+            {
+                Dictionary<string, object> entry = item as Dictionary<string, object>;
+                string name = J.S(entry, "name", "");
+                if (name != model && name != model + ":latest") continue;
+                object bytes;
+                if (entry.TryGetValue("size", out bytes)) { try { size = Convert.ToInt64(bytes, CultureInfo.InvariantCulture); } catch { } }
+                return true;
+            }
+            return false;
+        }
+
+        private int LightPort { get { return 11435 + Math.Max(0, Math.Min(port - 47915, 50)); } } // 11435 en NEXUS, 11436 en la copia de 5174
+        private string LightHost { get { return "http://127.0.0.1:" + LightPort; } }
+
+        /// <summary>
+        /// Arranca (si hace falta) el servidor ligero: otro Ollama, en su propio puerto, que no ve la tarjeta gráfica,
+        /// dentro de un trabajo de Windows con la prioridad mínima y un tope del procesador. "" si está listo con el modelo.
+        /// </summary>
+        private string StartLight(string model)
+        {
+            int status;
+            if (lightServer == null || lightServer.HasExited)
+            {
+                StopLight();
+                string exe = OllamaExe();
+                if (!File.Exists(exe)) return "sin-ollama";
+                ProcessStartInfo info = new ProcessStartInfo(exe, "serve");
+                info.UseShellExecute = false; info.CreateNoWindow = true;
+                info.EnvironmentVariables["OLLAMA_HOST"] = "127.0.0.1:" + LightPort;
+                foreach (string hide in new string[] { "CUDA_VISIBLE_DEVICES", "HIP_VISIBLE_DEVICES", "ROCR_VISIBLE_DEVICES", "GGML_VK_VISIBLE_DEVICES" }) info.EnvironmentVariables[hide] = "-1";
+                info.EnvironmentVariables["OLLAMA_VULKAN"] = "0";
+                info.EnvironmentVariables["OLLAMA_NUM_PARALLEL"] = "1";
+                info.EnvironmentVariables["OLLAMA_MAX_LOADED_MODELS"] = "1";
+                lightJob = Native.LightJob(LightCpuPercent);
+                lightServer = Process.Start(info);
+                // Al trabajo nada más nacer: lo que el servidor lance después (el que carga el modelo) entra también.
+                if (!Native.AddToJob(lightJob, lightServer)) Problem("el modo ligero va sin tope del procesador (Windows no ha dejado crear el trabajo); solo con la prioridad mínima");
+                try { lightServer.PriorityClass = ProcessPriorityClass.Idle; } catch { }
+                for (int i = 0; i < 30; i++)
+                {
+                    Thread.Sleep(500);
+                    Http("GET", LightHost + "/api/tags", null, 2000, out status);
+                    if (status == 200 || lightServer.HasExited) break;
+                }
+            }
+            string body = Http("GET", LightHost + "/api/tags", null, 4000, out status);
+            if (status != 200) return "sin-ollama";
+            return HasModel(body, model, out lightBytes) ? "" : "sin-modelo-ligero";
+        }
+
+        private void StopLight()
+        {
+            IntPtr job = lightJob;
+            lightJob = IntPtr.Zero;
+            try { if (lightServer != null && !lightServer.HasExited) lightServer.Kill(); } catch { }
+            Native.CloseJob(job); // y con él, lo que el servidor haya lanzado
+            try { if (lightServer != null) lightServer.Dispose(); } catch { }
+            lightServer = null;
+        }
+
         /// <summary>"" si Ollama está y tiene el modelo; si no, el estado que explica qué falta.</summary>
         private string ProbeOllama(string model)
         {
@@ -1387,7 +1548,7 @@ namespace NexusR
             {
                 // Instalado pero apagado: se enciende su servidor, sin ventana.
                 lastOllamaStart = DateTime.Now;
-                string exe = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs\\Ollama\\ollama.exe");
+                string exe = OllamaExe();
                 if (File.Exists(exe))
                 {
                     try
@@ -1402,70 +1563,67 @@ namespace NexusR
                 }
             }
             if (status != 200) return "sin-ollama";
-            Dictionary<string, object> tags = J.Read(body);
-            object list;
-            if (tags == null || !tags.TryGetValue("models", out list) || !(list is System.Collections.IEnumerable)) return "sin-modelo";
-            foreach (object item in (System.Collections.IEnumerable)list)
-            {
-                Dictionary<string, object> entry = item as Dictionary<string, object>;
-                string name = J.S(entry, "name", "");
-                if (name == model || name == model + ":latest")
-                {
-                    object size;
-                    if (entry.TryGetValue("size", out size)) { try { modelBytes = Convert.ToInt64(size, CultureInfo.InvariantCulture); } catch { } }
-                    return "";
-                }
-            }
-            return "sin-modelo";
+            long size;
+            if (!HasModel(body, model, out size)) return "sin-modelo";
+            modelBytes = size;
+            return "";
         }
 
-        /// <summary>No se molesta a quien juega: ni con un juego delante ni con la gráfica ocupada o sin memoria libre.</summary>
-        private bool GpuBusy()
+        private const int Free = 0, Playing = 1, OnBattery = 2, GpuInUse = 3;
+
+        private bool GpuBusy() { return Busy() != Free; }
+
+        /// <summary>
+        /// No se molesta a quien juega: con un juego delante o la gráfica ocupada o sin memoria libre, el modelo grande no se usa
+        /// (Playing, GpuInUse: solo el modo ligero); con batería, nada (OnBattery).
+        /// </summary>
+        private int Busy()
         {
             IntPtr window; string path, title;
             Native.Foreground(out window, out path, out title);
             bool game;
             lock (gate) game = IsGame(path == "" ? "" : Path.GetFileName(path).ToLowerInvariant(), path, Native.ScreenState());
-            if (game) return true;
-            if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) return true; // con batería, tampoco
+            if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) return OnBattery;
+            if (game) return Playing;
             try
             {
                 string smi = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
-                if (!File.Exists(smi)) return false;
+                if (!File.Exists(smi)) return Free;
                 ProcessStartInfo info = new ProcessStartInfo(smi, "--query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits");
                 info.UseShellExecute = false; info.CreateNoWindow = true; info.RedirectStandardOutput = true;
                 using (Process process = Process.Start(info))
                 {
                     string output = process.StandardOutput.ReadToEnd();
-                    if (!process.WaitForExit(4000)) { try { process.Kill(); } catch { } return false; }
+                    if (!process.WaitForExit(4000)) { try { process.Kill(); } catch { } return Free; }
                     string[] parts = output.Split('\n')[0].Split(',');
-                    if (parts.Length < 3) return false;
+                    if (parts.Length < 3) return Free;
                     int use = int.Parse(parts[0].Trim()), used = int.Parse(parts[1].Trim()), total = int.Parse(parts[2].Trim());
                     long needed = modelBytes > 0 ? modelBytes / 1048576 * 115 / 100 + 1024 : 6000;
-                    return use >= 40 || total - used < needed;
+                    return use >= 40 || total - used < needed ? GpuInUse : Free;
                 }
             }
-            catch { return false; }
+            catch { return Free; }
         }
 
-        private string Ask(string model, string prompt, string image, Dictionary<string, object> schema, int tokens, out string error)
+        private string Ask(string host, string model, string prompt, string image, Dictionary<string, object> schema, int tokens, bool light, out string error)
         {
             error = "";
             Dictionary<string, object> message = new Dictionary<string, object>();
             message["role"] = "user"; message["content"] = prompt;
             if (image != null) message["images"] = new string[] { image };
             Dictionary<string, object> options = new Dictionary<string, object>();
-            options["temperature"] = 0.1; options["num_predict"] = tokens; options["num_ctx"] = 8192;
+            options["temperature"] = 0.1; options["num_predict"] = tokens; options["num_ctx"] = light ? 4096 : 8192;
+            if (light) { options["num_gpu"] = 0; options["num_thread"] = LightThreads; } // nada en la gráfica, y pocos hilos
             Dictionary<string, object> request = new Dictionary<string, object>();
             request["model"] = model; request["messages"] = new object[] { message }; request["stream"] = false; request["think"] = false;
-            request["format"] = schema; request["options"] = options; request["keep_alive"] = "3m";
-            int status;
-            string body = Http("POST", Ollama + "/api/chat", J.Write(request), 240000, out status);
+            request["format"] = schema; request["options"] = options; request["keep_alive"] = light ? "2m" : "3m";
+            int status, wait = light ? 300000 : 240000;
+            string body = Http("POST", host + "/api/chat", J.Write(request), wait, out status);
             if (status == 400 && body.IndexOf("think", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 // Un modelo que no sabe «pensar» rechaza el ajuste: se repite sin él.
                 request.Remove("think");
-                body = Http("POST", Ollama + "/api/chat", J.Write(request), 240000, out status);
+                body = Http("POST", host + "/api/chat", J.Write(request), wait, out status);
             }
             Dictionary<string, object> answer = J.Read(body);
             if (status != 200 || answer == null) { error = status == 0 ? "Ollama no responde." : "Ollama ha respondido " + status + ": " + Clean(J.S(answer, "error", body), 200); return null; }
@@ -1486,7 +1644,7 @@ namespace NexusR
             return schema;
         }
 
-        private bool Describe(string model, Shot shot, out string error)
+        private bool Describe(string host, string model, Shot shot, bool light, out string error)
         {
             error = "";
             string file = Path.Combine(DayDir(shot.Day), shot.T.ToString("00000") + ".cap");
@@ -1499,10 +1657,12 @@ namespace NexusR
                 name = J.S(J.D(known, shot.Exe), "n", shot.Exe);
             }
             if (jpeg == null) return true; // ya no existe: no hay nada que leer
+            if (light) jpeg = Thumbnail(jpeg, 1024); // el modelo pequeño la reduce de todas formas: menos trabajo para el procesador
             StringBuilder prompt = new StringBuilder();
             prompt.Append("Eres el observador de NEXUS-R. Esta es una captura de la pantalla del PC de una persona, tomada para su diario personal. Di qué está haciendo.\n");
             prompt.Append("Programa: ").Append(name).Append(" (").Append(shot.Exe).Append("). Título de la ventana: ").Append(shot.Title == "" ? "(sin título)" : shot.Title).Append(".\n");
-            if (shot.Text != "") prompt.Append("Texto leído en la pantalla (puede tener erratas):\n").Append(shot.Text.Length > 1500 ? shot.Text.Substring(0, 1500) : shot.Text).Append("\n");
+            int keep = light ? 700 : 1500;
+            if (shot.Text != "") prompt.Append("Texto leído en la pantalla (puede tener erratas):\n").Append(shot.Text.Length > keep ? shot.Text.Substring(0, keep) : shot.Text).Append("\n");
             prompt.Append("\nResponde en español con un JSON:\n");
             prompt.Append("- actividad: qué hace, en una frase corta que empiece por un gerundio (por ejemplo «Jugando una partida de…», «Viendo un vídeo sobre…»).\n");
             prompt.Append("- detalle: lo más concreto que se vea: el nombre del juego, del vídeo, de la serie, del documento, de la web o del tema. No copies contraseñas, números de cuenta ni mensajes privados de otras personas.\n");
@@ -1513,7 +1673,7 @@ namespace NexusR
             Dictionary<string, object> category = Property("string", "La categoría.");
             category["enum"] = Categories;
             properties["categoria"] = category;
-            string content = Ask(model, prompt.ToString(), Convert.ToBase64String(jpeg), Schema(properties), 300, out error);
+            string content = Ask(host, model, prompt.ToString(), Convert.ToBase64String(jpeg), Schema(properties), 300, light, out error);
             if (content == null) return false;
             Dictionary<string, object> answer = J.Read(content);
             string activity = Clean(J.S(answer, "actividad", ""), 200);
@@ -1522,6 +1682,7 @@ namespace NexusR
             Dictionary<string, object> record = new Dictionary<string, object>();
             record["t"] = shot.T; record["k"] = KeyFor(shot.Exe, shot.Title); record["a"] = activity; record["d"] = Clean(J.S(answer, "detalle", ""), 300);
             record["c"] = Array.IndexOf(Categories, chosen) >= 0 ? chosen : "otros";
+            if (light) record["l"] = 1; // leída en modo ligero
             lock (gate)
             {
                 if (!Directory.Exists(DayDir(shot.Day))) return true; // el usuario ha borrado ese día mientras tanto
@@ -1612,7 +1773,7 @@ namespace NexusR
             properties["titular"] = Property("string", "Como mucho 8 palabras.");
             properties["resumen"] = Property("string", "De 3 a 5 frases.");
             properties["momentos"] = moments;
-            string content = Ask(model, prompt.ToString(), null, Schema(properties), 900, out error);
+            string content = Ask(Ollama, model, prompt.ToString(), null, Schema(properties), 900, false, out error);
             if (content == null) return false;
             Dictionary<string, object> answer = J.Read(content);
             string text = Clean(J.S(answer, "resumen", ""), 1600);
@@ -1644,15 +1805,15 @@ namespace NexusR
             return true;
         }
 
-        /// <summary>Lee las capturas pendientes y escribe los resúmenes que falten. forced: lo ha pedido el usuario.</summary>
-        private void StartReading(bool forced, string summaryDay)
+        /// <summary>Lee las capturas pendientes y escribe los resúmenes que falten. forced: lo ha pedido el usuario; light: en modo ligero aunque no se juegue.</summary>
+        private void StartReading(bool forced, string summaryDay, bool light)
         {
             if (reading) return;
             reading = true;
             lastAi = DateTime.Now;
             Task.Run(delegate
             {
-                try { ReadBatch(forced, summaryDay); }
+                try { if (light) ReadLight(true); else ReadBatch(forced, summaryDay); }
                 catch (Exception e) { aiError = e.Message; Problem("La IA ha fallado: " + e.Message); }
                 finally { reading = false; }
             });
@@ -1662,6 +1823,9 @@ namespace NexusR
         {
             string model;
             lock (gate) model = settings.Model;
+            int busyNow = forced ? Free : Busy();
+            if (busyNow == OnBattery) { aiState = "esperando"; return; }
+            if (busyNow != Free) { ReadLight(false); return; } // jugando o con la gráfica ocupada: solo el modo ligero
             string missing = ProbeOllama(model);
             if (missing != "") { aiState = missing; return; }
             // Resúmenes que tocan: el que pida el usuario y los de los tres últimos días ya terminados.
@@ -1694,7 +1858,7 @@ namespace NexusR
                     if (pending.Count == 0) break;
                     shot = pending[0];
                 }
-                bool ok = Describe(model, shot, out error);
+                bool ok = Describe(Ollama, model, shot, false, out error);
                 lock (gate)
                 {
                     if (ok || ++shot.Tries >= 3) pending.Remove(shot);
@@ -1721,6 +1885,59 @@ namespace NexusR
             Http("POST", Ollama + "/api/generate", J.Write(unload), 15000, out status);
             aiDone = DateTime.Now;
             if (done > 0) log("Observador: la IA ha leído " + done + " capturas");
+        }
+
+        /// <summary>
+        /// Mientras se juega: el modelo pequeño, solo en el procesador (servidor aparte sin gráfica, prioridad mínima, tope del 25 %),
+        /// de una en una y solo si el juego deja procesador y memoria. Los resúmenes del día esperan al modelo grande.
+        /// test: lo ha pedido la API para probarlo, aunque no haya juego delante.
+        /// </summary>
+        private void ReadLight(bool test)
+        {
+            string model; bool allowed;
+            lock (gate) { model = settings.LightModel; allowed = settings.AiWhilePlaying; }
+            if (!allowed && !test) { aiState = "esperando"; return; }
+            int waiting;
+            lock (gate) waiting = pending.Count;
+            if (waiting == 0) { aiState = "lista"; return; }
+            aiState = "esperando";
+            if (Native.CpuLoad(3000) > 0.75) return; // el juego necesita el procesador: otra vez será
+            string missing = StartLight(model);
+            if (missing != "") { aiState = missing == "sin-modelo-ligero" ? missing : "esperando"; StopLight(); return; }
+            lightReading = true;
+            int done = 0;
+            string error = "";
+            try
+            {
+                while (done < 10 && !disposed)
+                {
+                    Shot shot;
+                    lock (gate)
+                    {
+                        if (!settings.Ai || !settings.Active || (!settings.AiWhilePlaying && !test)) break;
+                        string limit = DateTime.Now.AddDays(-2).ToString("yyyy-MM-dd");
+                        pending.RemoveAll(s => string.CompareOrdinal(s.Day, limit) < 0);
+                        if (pending.Count == 0) break;
+                        shot = pending[0];
+                    }
+                    long free = Native.FreeMemory();
+                    if (free >= 0 && free < lightBytes + 1536L * 1048576) { error = ""; break; } // sin memoria libre para el modelo pequeño
+                    bool ok = Describe(LightHost, model, shot, true, out error);
+                    lock (gate)
+                    {
+                        if (ok || ++shot.Tries >= 3) pending.Remove(shot);
+                        else { pending.Remove(shot); pending.Add(shot); }
+                    }
+                    if (!ok) { aiError = error; if (error.StartsWith("Ollama no responde")) break; }
+                    else { done++; aiError = ""; }
+                    if (!test && Busy() == Free) break;           // se acabó la partida: lo demás lo lee el modelo grande
+                    if (Native.CpuLoad(3000) > 0.75) break;        // y si el juego aprieta, se para
+                }
+            }
+            finally { lightReading = false; StopLight(); }
+            lock (gate) aiState = pending.Count == 0 ? "lista" : "esperando";
+            aiDone = DateTime.Now;
+            if (done > 0) log("Observador: la IA ha leído " + done + " capturas en modo ligero (solo el procesador)");
         }
 
         // ---------- la API local (solo 127.0.0.1, solo con la clave) ----------
@@ -1873,7 +2090,7 @@ namespace NexusR
                         string file = Path.Combine(DayDir(day), t.ToString("00000") + ".cap");
                         lock (gate) { if (File.Exists(file)) jpeg = vault.Open(File.ReadAllBytes(file)); }
                         if (jpeg == null) { SendError(stream, 404, "Esa captura ya no está."); return; }
-                        if (Query(query, "mini") == "1") jpeg = Thumbnail(jpeg); // la galería pide miniaturas de 480 px
+                        if (Query(query, "mini") == "1") jpeg = Thumbnail(jpeg, 480); // la galería pide miniaturas de 480 px
                         Send(stream, 200, "image/jpeg", jpeg);
                         return;
                     }
@@ -1932,7 +2149,7 @@ namespace NexusR
             {
                 string wanted = J.S(body, "resumen", "");
                 bool busy = reading;
-                if (!busy) StartReading(true, DayPattern.IsMatch(wanted) ? wanted : null);
+                if (!busy) StartReading(true, DayPattern.IsMatch(wanted) ? wanted : null, J.B(body, "ligero", false));
                 Dictionary<string, object> answer = Status();
                 answer["ocupada"] = busy;
                 SendJson(stream, 200, answer);

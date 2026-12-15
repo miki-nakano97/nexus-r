@@ -18,6 +18,8 @@ const settingsSchema=z.object({
  intervalo:z.number(),ancho:z.number(),iaCada:z.number(),diasCapturas:z.number(),diasRegistro:z.number(),ausenteTras:z.number(),
  modelo:z.string(),privadoApps:z.array(z.string()),privadoTitulos:z.array(z.string()),juegos:z.array(z.string()),
  pausaIndefinida:z.boolean(),pausaHasta:z.string(),
+ // Modo ligero (desde el 15/12/2026): mientras juegas, un modelo pequeño solo en el procesador. Un observador anterior no lo trae.
+ iaJugando:z.boolean().catch(false),modeloLigero:z.string().catch('gemma3:4b'),
 });
 export type RoutineSettings=z.infer<typeof settingsSchema>;
 
@@ -29,14 +31,15 @@ const statusSchema=z.object({
  ahora:z.object({k:z.string(),titulo:z.string(),estado:z.number().int().min(0).max(2),desde:z.number(),nombre:z.string()}).optional(),
  hoy:z.object({dia:z.string(),capturas:z.number()}),
  lector:z.object({disponible:z.boolean(),idioma:z.string()}),
- ia:z.object({estado:z.string(),modelo:z.string(),pendientes:z.number(),error:z.string(),ultima:z.string()}),
+ ia:z.object({estado:z.string(),modelo:z.string(),pendientes:z.number(),error:z.string(),ultima:z.string(),
+  ligero:z.object({activo:z.boolean(),modelo:z.string(),hilos:z.number(),procesador:z.number()}).optional().catch(undefined)}),
  disco:z.object({bytes:z.number(),dias:z.number()}),
  carpeta:z.string(),hora:z.string(),
 });
 export type RoutineStatus=z.infer<typeof statusSchema>;
 
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
-const captureSchema=z.object({t:z.number().int().min(0).max(86400),k:z.string(),ti:z.string(),tx:z.string(),largo:z.number(),img:z.boolean(),a:z.string().optional(),c:z.string().optional(),d:z.string().optional()});
+const captureSchema=z.object({t:z.number().int().min(0).max(86400),k:z.string(),ti:z.string(),tx:z.string(),largo:z.number(),img:z.boolean(),a:z.string().optional(),c:z.string().optional(),d:z.string().optional(),l:z.boolean().optional()});
 export type RoutineCapture=z.infer<typeof captureSchema>;
 const summarySchema=z.object({titular:z.string(),resumen:z.string(),momentos:z.array(z.object({hora:z.string(),texto:z.string()})).catch([]),modelo:z.string().optional(),hecho:z.string().optional(),minutos:z.number().optional(),parcial:z.boolean().optional()});
 export type DaySummary=z.infer<typeof summarySchema>;
@@ -275,16 +278,19 @@ export function routineModel(digests:Digest[],today:string,overrides?:Record<str
 }
 
 // ---------- estado del observador y de la IA, en palabras ----------
+const toRead=(n:number)=>n===1?'1 captura':n+' capturas';
 export function aiText(s:RoutineStatus):{tone:'ok'|'warn'|'off';text:string}{
- const ia=s.ia,model=ia.modelo;
+ const ia=s.ia,model=ia.modelo,light=ia.ligero;
  switch(ia.estado){
   case 'apagada':return {tone:'off',text:'IA apagada: las capturas se guardan con su texto, sin descripción ni resumen.'};
   case 'leyendo':return {tone:'ok',text:'La IA está leyendo las capturas ('+model+').'};
-  case 'esperando':return {tone:'ok',text:'La IA espera a que la gráfica esté libre: no lee mientras juegas.'+(ia.pendientes?' '+ia.pendientes+' capturas por leer.':'')};
+  case 'leyendo-ligero':return {tone:'ok',text:'Modo ligero: la IA lee mientras juegas con '+(light?.modelo||'el modelo pequeño')+', solo con el procesador ('+(light?.hilos??4)+' hilos, como mucho el '+(light?.procesador??25)+' %) y sin tocar la gráfica.'};
+  case 'esperando':return {tone:'ok',text:(light?.activo?'La IA espera: mientras juegas solo lee en modo ligero, cuando el juego deja procesador libre.':'La IA espera a que la gráfica esté libre: no lee mientras juegas.')+(ia.pendientes?' '+toRead(ia.pendientes)+' por leer.':'')};
+  case 'sin-modelo-ligero':return {tone:'warn',text:'Para leer mientras juegas falta el modelo ligero '+(light?.modelo||'')+'. En una terminal: ollama pull '+(light?.modelo||'gemma3:4b')+' (o apaga el modo ligero en los ajustes).'};
   case 'sin-ollama':return {tone:'warn',text:'Ollama no responde. Ábrelo (o instálalo con «winget install Ollama.Ollama») para que la IA lea las capturas.'};
   case 'sin-modelo':return {tone:'warn',text:'Falta el modelo '+model+'. En una terminal: ollama pull '+model};
-  case 'lista':return {tone:'ok',text:'IA local lista ('+model+')'+(ia.pendientes?' · '+ia.pendientes+' capturas por leer':' · todo leído')+'.'};
-  default:return {tone:'ok',text:'IA local ('+model+') · se pone en marcha cada '+s.ajustes.iaCada+' min.'+(ia.pendientes?' '+ia.pendientes+' capturas por leer.':'')};
+  case 'lista':return {tone:'ok',text:'IA local lista ('+model+')'+(ia.pendientes?' · '+toRead(ia.pendientes)+' por leer':' · todo leído')+'.'};
+  default:return {tone:'ok',text:'IA local ('+model+') · se pone en marcha cada '+s.ajustes.iaCada+' min.'+(ia.pendientes?' '+toRead(ia.pendientes)+' por leer.':'')};
  }
 }
 
