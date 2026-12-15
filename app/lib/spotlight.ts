@@ -2,6 +2,7 @@ import { isPerfect, type Entry } from './model';
 import type { ActivityData } from './activity';
 import { groups, type Archive, type LibraryItem } from '../anime/model';
 import { info, isSeen, lastWatched, viewings } from './movies';
+import { countBeings } from './album';
 
 const DAY = 86400000;
 
@@ -65,7 +66,7 @@ export function pulse(entries: Entry[], anime: Archive | null) {
     perfect: games.filter(isPerfect).length,
     episodes: (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0),
     series: anime ? groups(anime.library).length : 0,
-    characters: stories.reduce((n, e) => n + e.characters.length, 0),
+    characters: countBeings(stories),
     movies: entries.filter(e => e.kind === 'movie' && isSeen(e)).length,
     hasMovies: entries.some(e => e.kind === 'movie'),
   };

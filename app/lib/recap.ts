@@ -4,6 +4,7 @@ import { isPerfect, type Entry } from './model';
 import type { ActivityData } from './activity';
 import type { Archive } from '../anime/model';
 import { groups } from '../anime/model';
+import { countBeings } from './album';
 import { yearReport } from './report';
 import type { Badge } from './badges';
 import type { NexusLevel } from './level';
@@ -26,7 +27,7 @@ export function archetype(entries: Entry[], anime: Archive | null): ArchetypeId 
   const played = games.filter(e => e.hours >= 1);
   const hours = games.reduce((n, e) => n + e.hours, 0);
   const episodes = (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0);
-  const characters = entries.filter(e => e.kind === 'story').reduce((n, e) => n + e.characters.length, 0);
+  const characters = countBeings(entries.filter(e => e.kind === 'story'));
   const scores: Record<ArchetypeId, number> = {
     hunter: steam.length >= 5 ? games.filter(isPerfect).length / steam.length * 2.2 : 0,
     devoted: played.length ? Math.min(1.2, hours / played.length / 60) : 0,

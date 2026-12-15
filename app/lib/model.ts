@@ -42,7 +42,8 @@ export const entrySchema = z.object({
   }).refine(s => s.watched <= s.total, 'Los episodios vistos no pueden superar el total.')).max(100).default([]),
   characters: z.array(z.object({
     id: characterId.optional(),
-    role: z.enum(['character','antagonist']).optional(),
+    // Sección del álbum; sin role es un personaje principal (ver app/lib/album.ts).
+    role: z.enum(['character', 'ally', 'antagonist', 'demon', 'tournament', 'variant', 'creature', 'object', 'place']).optional(),
     name: z.string().trim().min(1, 'Escribe el nombre del personaje.').max(100),
     description: z.string().max(3000),
     image,
@@ -53,7 +54,7 @@ export const entrySchema = z.object({
       abilities: z.string().max(3000).default(''),
       trigger: z.string().max(1500).default(''),
     })).max(30).optional(),
-  })).max(100).default([]),
+  })).max(300, 'El álbum de una historia admite hasta 300 fichas.').default([]),
   pdf: z.string().max(2000).refine(s => !s || !!localFileKey(s), 'Selecciona un PDF subido.').default(''),
   relations: z.array(z.object({
     a: characterId, b: characterId,

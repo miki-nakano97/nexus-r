@@ -4,6 +4,7 @@ import type { Entry } from './model';
 import type { Archive } from '../anime/model';
 import type { WritingEvent } from './writing';
 import { info, isSeen, runtime } from './movies';
+import { sectionOf } from './album';
 
 export type World = 'game' | 'anime' | 'story' | 'movie';
 export type Target = { kind: World; id: string };
@@ -104,7 +105,7 @@ export function searchAll(query: string, entries: Entry[], anime: Archive | null
   const storyHits: (SearchHit & { score: number })[] = [];
   for (const e of entries.filter(e => e.kind === 'story')) {
     storyHits.push({ key: 's:' + e.id, world: 'story', title: e.title, subtitle: e.genre || 'Historia original', target: { kind: 'story', id: e.id }, score: score(e.title, e.genre) });
-    e.characters.forEach((c, i) => storyHits.push({ key: 's:' + e.id + ':' + i, world: 'story', title: c.name, subtitle: (c.role === 'antagonist' ? 'Antagonista' : 'Personaje') + ' en ' + e.title, target: { kind: 'story', id: e.id }, score: score(c.name, ...(c.transformations || []).map(t => t.name)) }));
+    e.characters.forEach((c, i) => storyHits.push({ key: 's:' + e.id + ':' + i, world: 'story', title: c.name, subtitle: sectionOf(c).one + ' en ' + e.title, target: { kind: 'story', id: e.id }, score: score(c.name, ...(c.transformations || []).map(t => t.name)) }));
   }
   const movieHits = top(entries.filter(e => e.kind === 'movie').map(e => {
     const m = info(e);

@@ -1,4 +1,5 @@
 import type { Entry } from './model';
+import { isBeing } from './album';
 
 /** La Forja: relationships between characters and the world's timeline (stored inside the story entry). */
 export const relationKinds = ['aliado', 'mentor', 'enemigo', 'rival', 'familia', 'amor'] as const;
@@ -44,20 +45,20 @@ export type Edge = Relation & { from: Node; to: Node; label: string; path: strin
  * ordered so that linked characters sit near each other. Parallel relations between the same pair bend apart.
  */
 export function relationGraph(characters: Character[], relations: Relation[], w = 800, h = 560) {
-  const named = characters.filter(c => c.id);
+  // Solo seres: los objetos, lugares y variantes del álbum no tienen lazos.
+  const named = characters.filter(c => c.id && isBeing(c));
   const valid = relations.filter(r => r.a !== r.b && named.some(c => c.id === r.a) && named.some(c => c.id === r.b));
   const degree = new Map(named.map(c => [c.id!, 0]));
   for (const r of valid) { degree.set(r.a, degree.get(r.a)! + 1); degree.set(r.b, degree.get(r.b)! + 1); }
   const linked = named.filter(c => degree.get(c.id!)! > 0);
   const ordered = [...linked].sort((a, b) => degree.get(b.id!)! - degree.get(a.id!)! || a.name.localeCompare(b.name, 'es'));
-  const cx = w / 2, cy = h / 2;
   const nodes: Node[] = [];
-  const place = (c: Character, x: number, y: number) => nodes.push({ id: c.id!, name: c.name, image: c.image, antagonist: c.role === 'antagonist', x, y, degree: degree.get(c.id!)! });
+  let cx = w / 2, cy = h / 2;
+  const place = (c: Character, x: number, y: number) => nodes.push({ id: c.id!, name: c.name, image: c.image, antagonist: c.role === 'antagonist' || c.role === 'demon', x, y, degree: degree.get(c.id!)! });
   if (ordered.length) {
     const [hub, ...rest] = ordered;
     if (ordered.length <= 2) ordered.forEach((c, i) => place(c, cx + (i ? 160 : -160) * (ordered.length - 1), cy));
     else {
-      place(hub, cx, cy);
       // Greedy ring order: each next character is the one most linked to the previous one.
       const ring: Character[] = [];
       const left = [...rest];
@@ -70,10 +71,24 @@ export function relationGraph(characters: Character[], relations: Relation[], w 
         }
         ring.push(left.splice(pick, 1)[0]);
       }
+      if (ring.length > 20) {
+        // Reparto grande: anillos hacia fuera, cada uno con los que caben (unos 150 px por personaje), y el lienzo crece con ellos.
+        const unit = 170, rings: Character[][] = [];
+        for (let j = 0, left2 = [...ring]; left2.length; j++) {
+          const rad = unit * (1 + j * 0.85), perimeter = 2 * Math.PI * Math.sqrt(((rad * 1.25) ** 2 + (rad * 0.82) ** 2) / 2);
+          rings.push(left2.splice(0, Math.max(6, Math.floor(perimeter / 150))));
+        }
+        const outerRad = unit * (1 + (rings.length - 1) * 0.85);
+        w = Math.round(outerRad * 2.5 + 260); h = Math.round(outerRad * 1.64 + 220); cx = w / 2; cy = h / 2;
+        place(hub, cx, cy);
+        rings.forEach((list, j) => { const rad = unit * (1 + j * 0.85); list.forEach((c, i) => { const a = -Math.PI / 2 + (i + (j % 2) * 0.5) / list.length * Math.PI * 2; place(c, cx + Math.cos(a) * rad * 1.25, cy + Math.sin(a) * rad * 0.82); }); });
+      } else {
+      place(hub, cx, cy);
       const inner = ring.length > 10 ? ring.slice(0, Math.ceil(ring.length / 2)) : ring, outer = ring.length > 10 ? ring.slice(inner.length) : [];
       const rx = Math.min(w, h) * (outer.length ? 0.27 : 0.36), ry = rx * 0.82;
       inner.forEach((c, i) => { const a = -Math.PI / 2 + i / inner.length * Math.PI * 2; place(c, cx + Math.cos(a) * rx * 1.25, cy + Math.sin(a) * ry); });
       outer.forEach((c, i) => { const a = -Math.PI / 2 + (i + 0.5) / outer.length * Math.PI * 2; place(c, cx + Math.cos(a) * rx * 2.05, cy + Math.sin(a) * ry * 1.6); });
+      }
     }
   }
   const byId = new Map(nodes.map(n => [n.id, n]));
@@ -90,7 +105,7 @@ export function relationGraph(characters: Character[], relations: Relation[], w 
     return { ...r, from, to, label, path: 'M' + from.x.toFixed(1) + ',' + from.y.toFixed(1) + ' Q' + mx.toFixed(1) + ',' + my.toFixed(1) + ' ' + to.x.toFixed(1) + ',' + to.y.toFixed(1), mid: { x: (from.x + 2 * mx + to.x) / 4, y: (from.y + 2 * my + to.y) / 4 } };
   });
   const loners = named.filter(c => !degree.get(c.id!));
-  return { nodes, edges, loners, counts: relationKinds.map(k => ({ kind: k, count: valid.filter(r => r.kind === k).length })) };
+  return { nodes, edges, loners, width: w, height: h, counts: relationKinds.map(k => ({ kind: k, count: valid.filter(r => r.kind === k).length })) };
 }
 
 /** A character's relations, phrased from their side ("Enemigo de Noct", "Familia de Élan"). */

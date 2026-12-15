@@ -352,6 +352,16 @@ test('summary and export feed the main page and the full backup',async()=>{
  const exp=await chapterGet('/api/chapters?view=export');
  assert.equal(exp.chapters[0].body,'Élan abrió los ojos. Brillaba.');assert.ok(exp.log.length>=2);
 });
+test('importing a chapter: text and status at creation, counted words, and no writing session',async()=>{
+ const before=(await chapterGet('/api/chapters?view=summary')).log.length;
+ const r=await chapterPost({action:'create',story:'story-forge',title:'Capítulo 9',body:'**Xer** corrió hacia el lago. Annie-la-loba sonrió.',status:'Terminado'});assert.equal(r.status,200);
+ const made=(await r.json()).chapter;assert.equal(made.body,undefined,'the answer does not echo the text');assert.equal(made.words,7,'hyphenated words count once');assert.equal(made.status,'Terminado');
+ assert.equal((await chapterGet('/api/chapters?id='+made.id)).chapter.body,'**Xer** corrió hacia el lago. Annie-la-loba sonrió.');
+ assert.equal((await chapterGet('/api/chapters?view=summary')).log.length,before,'an import is not a writing session');
+ assert.equal((await chapterPost({action:'create',story:'story-forge',status:'Publicado'})).status,400);
+ const big=await chapterPost({action:'create',story:'story-forge',body:'a'.repeat(400001)});assert.equal(big.status,400);assert.match((await big.json()).error,/400 000/);
+ assert.equal((await (await chapterPost({action:'delete',id:made.id})).json()).deleted,true);
+});
 test('chapter requests are validated: identity, origin, ids, size and actions',async()=>{
  globalThis.testUser=null;assert.equal((await chaptersApi.GET(req('/api/chapters?view=summary'))).status,401);globalThis.testUser='test-miki';
  assert.equal((await chapterPost({action:'create',story:'story-forge'},{origin:'https://evil.test'})).status,403);

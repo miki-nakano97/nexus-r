@@ -5,6 +5,7 @@ import { dated, type AchievementLog } from './chronicle';
 import { totalWords, type WritingSummary } from './writing';
 import { bunkerBadgeValues, type BunkerData } from './bunker';
 import { isSeen } from './movies';
+import { countBeings } from './album';
 
 export const tierNames = ['Bronce', 'Plata', 'Oro', 'Platino', 'Leyenda'] as const;
 export type BadgeId = 'completist' | 'collector' | 'veteran' | 'marathon' | 'streak' | 'hunter' | 'trajectory' | 'otaku' | 'constellation' | 'creator' | 'metamorphosis' | 'quill' | 'architect' | 'iron' | 'survivor' | 'transformation' | 'cinephile';
@@ -51,7 +52,7 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
   const games = entries.filter(e => e.kind === 'game');
   const stories = entries.filter(e => e.kind === 'story');
   const events = activity?.games || [];
-  const characters = stories.reduce((n, e) => n + e.characters.length, 0);
+  const characters = countBeings(stories);
   const forms = stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0);
   const unlocks = log?.unlocks || [];
   const world = stories.reduce((n, e) => n + (e.relations?.length || 0) + (e.timeline?.length || 0), 0);
@@ -67,7 +68,7 @@ export function badges(entries: Entry[], anime: Archive | null, activity: Activi
     badge('trajectory', 'Trayectoria', 'game', ['año cazando', 'años cazando'], 'Años distintos en los que has conseguido logros.', huntYears, [1, 3, 5, 8, 12]),
     badge('otaku', 'Otaku', 'anime', ['episodio', 'episodios'], 'Episodios de anime vistos.', (anime?.library || []).reduce((n, x) => n + x.personal.watched, 0), [50, 200, 500, 1000, 2000]),
     badge('constellation', 'Constelación', 'anime', ['serie', 'series'], 'Series distintas en tu biblioteca.', anime ? groups(anime.library).length : 0, [3, 10, 25, 50, 100]),
-    badge('creator', 'Creador', 'story', ['personaje', 'personajes'], 'Personajes y antagonistas que has creado.', characters, [1, 5, 15, 30, 60]),
+    badge('creator', 'Creador', 'story', ['personaje', 'personajes'], 'Personajes de tus historias: principales, aliados, antagonistas, demonios, participantes y criaturas.', characters, [1, 5, 15, 30, 60]),
     badge('metamorphosis', 'Metamorfosis', 'story', ['transformación', 'transformaciones'], 'Formas y transformaciones de tus personajes.', forms, [1, 3, 10, 25, 50]),
     badge('quill', 'Pluma', 'story', ['palabra escrita', 'palabras escritas'], 'Palabras que has escrito en La Forja.', totalWords(writing), [1000, 10000, 50000, 100000, 250000]),
     badge('architect', 'Arquitecto de mundos', 'story', ['pieza del mundo', 'piezas del mundo'], 'Relaciones entre personajes y acontecimientos de tus cronologías.', world, [1, 10, 30, 75, 150]),

@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx'};
+const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx',album:'app/lib/album.ts','album-view':'app/stories/album-view.tsx',model:'app/lib/model.ts'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -94,7 +94,7 @@ await test('global search folds accents, ranks prefixes first, groups anime by s
  assert.deepEqual(searchAll('h',entries,anime),[],'needs two characters');
  assert.deepEqual(searchAll('pokemon',entries,anime).map(h=>h.title),['Pokémon']);
  const titan=searchAll('attack',entries,anime);assert.equal(titan.length,1);assert.equal(titan[0].title,'Attack on Titan');assert.equal(titan[0].subtitle,'2 temporadas y obras');
- assert.deepEqual(searchAll('elan',entries,anime).map(h=>[h.title,h.subtitle]),[['Élan','Personaje en Cuando el cielo olvidó']]);
+ assert.deepEqual(searchAll('elan',entries,anime).map(h=>[h.title,h.subtitle]),[['Élan','Personaje principal en Cuando el cielo olvidó']]);
  assert.deepEqual(searchAll('astral',entries,anime).map(h=>h.title),['Élan'],'transformation names find their character');
  assert.equal(searchAll('infancia',entries,anime)[0].title,'Pokémon','tags are searchable');
  const ho=searchAll('ho',entries,anime).filter(h=>h.world==='game').map(h=>h.title);assert.deepEqual(ho,['Horizon']);
@@ -524,5 +524,51 @@ await test('La Forja renders accessible markup: Taller, reader, map, timeline an
  assert.ok(renderToStaticMarkup(createElement(TimelineEditor,{characters:cast,timeline:tale.timeline,change(){}})).includes('type="checkbox"'));
  assert.equal(exportable('/api/files?key=u%2Fimg','https://nexus.test'),true);assert.equal(exportable('https://nexus.test/a.png','https://nexus.test'),true);
  assert.equal(exportable('https://cdn.example.com/a.png','https://nexus.test'),false);assert.equal(exportable('','https://nexus.test'),false);
+});
+// El álbum de las historias: nueve secciones.
+await test('album: nine sections, beings vs lore, variants gather every form, and old entries stay main characters',async()=>{
+ const A=await mod('album'),{entrySchema}=await mod('model');
+ assert.deepEqual(A.ALBUM.map(s=>s.role),['character','ally','antagonist','demon','tournament','variant','creature','object','place']);
+ assert.deepEqual(A.ALBUM.map(s=>s.label),['Personajes principales','Aliados y personajes secundarios','Antagonistas','Demonios y posesiones','Participantes del torneo regional','Transformaciones y variantes','Criaturas e invocaciones','Objetos, símbolos y reliquias','Escenarios y localizaciones']);
+ const world=[{name:'Xer',description:'Sin magia.',image:'',transformations:[{name:'Oni',description:'Cuernos rojos.',image:'/oni.png',abilities:'',trigger:''}]},
+  {name:'Ornn',description:'',image:'/ornn.png',role:'ally'},{name:'Diray',description:'',image:'',role:'demon',transformations:[{name:'Hacha gigante',description:'',image:'',abilities:'Hemorragia',trigger:''}]},
+  {name:'Cuerno de Lucifer',description:'Reliquia negra.',image:'',role:'object'},{name:'Rumil',description:'',image:'',role:'place'},{name:'La ira de Xer',description:'',image:'',role:'variant'},{name:'Kaizen',description:'Magia de Mantis.',image:'',role:'tournament'}];
+ assert.equal(A.roleOf(world[0]),'character','no role means a main character, like every entry before the album');
+ assert.equal(A.countBeings([{characters:world}]),4);assert.equal(A.countLore([{characters:world}]),3);assert.equal(A.countForms([{characters:world}]),2);
+ const v=A.albumCards(world,'variant');
+ assert.deepEqual(v.map(c=>[c.name,c.form,c.detail]),[['Oni',0,'Forma de Xer'],['Hacha gigante',0,'Forma de Diray'],['La ira de Xer',-1,'Variante']]);
+ assert.equal(v[0].image,'/oni.png');assert.equal(v[1].image,'','a form without image falls back to its owner (none here)');
+ const all=A.album(world);assert.equal(all.length,9);assert.equal(all.find(s=>s.section.role==='object').cards[0].name,'Cuerno de Lucifer');
+ assert.deepEqual(A.album(world,'mantis').filter(s=>s.cards.length).map(s=>s.section.role),['tournament'],'search reads descriptions without accents or case');
+ assert.deepEqual(A.album(world,'hemorragia').filter(s=>s.cards.length).map(s=>s.cards.map(c=>c.name)),[['Hacha gigante']],'search reads form abilities in the variants section');
+ assert.equal(A.sectionOf({role:'demon'}).one,'Demonio o posesión');assert.equal(A.sectionFor('nope'),undefined);assert.equal(A.sectionFor(null),undefined);
+ const story=entrySchema.parse({id:'s',kind:'story',title:'T',characters:world.map(c=>({...c,image:'',transformations:c.transformations?.map(t=>({...t,image:''}))}))});assert.equal(story.characters.length,7);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:[{name:'X',description:'',image:'',role:'dios'}]}).success,false);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:Array.from({length:300},(_,i)=>({name:'F'+i,description:'',image:'',role:'place'}))}).success,true);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:Array.from({length:301},(_,i)=>({name:'F'+i,description:'',image:'',role:'place'}))}).success,false);
+ // Counting: only beings are characters (level, badge, Recap); objects and places give their own XP.
+ const lv=nexusLevel([{...tale,characters:world}],null,[],0),src=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+ assert.equal(src.characters.count,4);assert.equal(src.lore.count,3);assert.equal(src.lore.xp,120);
+ assert.equal(nexusLevel([tale],null,[],0).sources.find(s=>s.id==='lore').xp,0,'stories without lore keep their XP');
+ assert.equal(searchAll('cuerno',[{...tale,characters:world}],null).find(h=>h.title==='Cuerno de Lucifer').subtitle,'Objeto, símbolo o reliquia en Cuando el cielo olvidó');
+ // Relations only link beings, and a big cast grows the map instead of crowding it.
+ const big=Array.from({length:40},(_,i)=>({id:'p'+i,name:'P'+i,description:'',image:'',role:i%2?'ally':'antagonist'})).concat([{id:'obj',name:'Objeto',description:'',image:'',role:'object'}]);
+ const rel=big.slice(1,40).map(c=>({a:'p0',b:c.id,kind:'aliado',note:''})).concat([{a:'p0',b:'obj',kind:'aliado',note:''}]);
+ const g=F.relationGraph(big,rel,800,560);assert.equal(g.nodes.length,40);assert.ok(!g.nodes.some(n=>n.id==='obj'));assert.ok(g.width>800&&g.height>560);
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let min=Infinity;for(let i=0;i<g.nodes.length;i++)for(let j=i+1;j<g.nodes.length;j++)min=Math.min(min,dist(g.nodes[i],g.nodes[j]));
+ assert.ok(min>=80,'no two characters overlap ('+Math.round(min)+' px)');
+ const small=F.relationGraph(cast,F.pruneWorld(tale).relations,800,560);assert.deepEqual([small.width,small.height],[800,560],'small casts keep their layout');
+});
+await test('album view: chips with counts, sections, placeholders by section and a profile that opens at a form',async()=>{
+ const {default:AlbumView}=await mod('album-view');
+ const world=[{id:'x',name:'Xer',description:'Sin magia.',image:'',transformations:[{name:'Oni',description:'Cuernos rojos.',image:'',abilities:'',trigger:''}]},{name:'Rumil',description:'Aldea.',image:'',role:'place'}];
+ const html=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]}}));
+ for(const t of ['Álbum','Buscar en el álbum','Todo <b>3</b>','Personajes principales','Transformaciones y variantes','Escenarios y localizaciones','album-placeholder','Forma de Xer','Sin fichas todavía'])assert.ok(html.includes(t),'album missing '+t);
+ const only=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},start:'demon'}));
+ assert.ok(only.includes('Todavía no hay fichas aquí'));assert.ok(!only.includes('Escenarios y localizaciones</h3>'));
+ const form=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},focus:{index:0,form:0}}));
+ assert.ok(form.includes('Cuernos rojos.'),'opens at the chosen form');assert.ok(form.includes('Carta de personaje'));
+ const place=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},focus:{index:1,form:-1}}));
+ assert.ok(place.includes('Carta de la ficha'));assert.ok(place.includes('Descripción'));assert.ok(!place.includes('story-form-tabs'),'no form tabs without forms');
 });
 console.log(passed+' evolution tests passed.');

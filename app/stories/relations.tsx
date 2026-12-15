@@ -3,6 +3,7 @@ import {useMemo,useState} from 'react';
 import {Network,Plus,Trash2} from 'lucide-react';
 import type {Entry} from '../lib/model';
 import {relationGraph,relationKinds,relationStyle,relationsOf,type Relation,type RelationKind} from '../lib/forge';
+import {isBeing} from '../lib/album';
 
 type Character=Entry['characters'][number];
 const W=800,H=560;
@@ -22,7 +23,7 @@ export function RelationsMap({story,open}:{story:Entry;open:(index:number)=>void
   <div className="story-heading"><div><span className="story-kicker">LA FORJA · RELACIONES</span><h2 id="forge-relations-title"><Network size={21} aria-hidden="true"/> Mapa de personajes</h2><p>{relations.length===1?'1 relación':relations.length+' relaciones'} entre {all.nodes.length} personajes. Pasa por un personaje para ver solo sus lazos.</p></div></div>
   <ul className="forge-legend" aria-label="Tipos de relación (pulsa para mostrar u ocultar)">{all.counts.filter(k=>k.count).map(k=>{const s=relationStyle[k.kind];const off=hidden.has(k.kind);return <li key={k.kind}><button aria-pressed={!off} onClick={()=>setHidden(h=>{const n=new Set(h);if(off)n.delete(k.kind);else n.add(k.kind);return n;})}><svg width="26" height="10" aria-hidden="true"><line x1="1" y1="5" x2="25" y2="5" stroke={s.color} strokeWidth="3" strokeDasharray={s.dash} strokeLinecap="round"/></svg>{k.count===1?s.label:s.plural}<b>{k.count}</b></button></li>;})}</ul>
   <div className="forge-graph">
-   <svg viewBox={'0 0 '+W+' '+H} role="img" aria-label={'Mapa de relaciones de '+story.title+'. La lista completa está debajo.'} onPointerLeave={()=>setFocus(null)}>
+   <svg viewBox={'0 0 '+graph.width+' '+graph.height} role="img" aria-label={'Mapa de relaciones de '+story.title+'. La lista completa está debajo.'} onPointerLeave={()=>setFocus(null)}>
     <defs>{graph.nodes.map(n=><clipPath key={n.id} id={'clip-'+n.id}><circle cx={n.x} cy={n.y} r={n.degree>2?34:28}/></clipPath>)}</defs>
     {graph.edges.map((e,i)=>{const s=relationStyle[e.kind];const on=!focus||e.a===focus||e.b===focus;return <g key={i} className={'forge-edge'+(on?'':' dim')}>
      <path d={e.path} stroke="#0d0b10" strokeWidth={7} fill="none"/>
@@ -45,7 +46,7 @@ export function RelationsMap({story,open}:{story:Entry;open:(index:number)=>void
 
 /** Edit mode: add, change or remove relations between the story's characters. */
 export function RelationsEditor({characters,relations,change}:{characters:Character[];relations:Relation[];change:(r:Relation[])=>void}){
- const cast=characters.filter(c=>c.id);
+ const cast=characters.filter(c=>c.id&&isBeing(c));
  const patch=(i:number,v:Partial<Relation>)=>change(relations.map((r,n)=>n===i?{...r,...v}:r));
  const add=()=>{if(cast.length<2)return;change([...relations,{a:cast[0].id!,b:cast[1].id!,kind:'aliado',note:''}]);};
  const name=(c:Character)=>c.name.trim()||'Sin nombre';

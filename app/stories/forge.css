@@ -212,3 +212,26 @@
  .forge-stats strong{font-size:28px}
  .forge-stats .forge-goal{grid-column:1/-1}
 }
+
+/* Álbum de la historia: nueve secciones con su color (app/lib/album.ts) y fichas sin imagen con el icono de su sección. */
+.album-chips{display:flex;flex-wrap:wrap;gap:8px;margin:-8px 0 26px}
+.story-app .album-chips button{--album-accent:#e58b9a;display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:999px;font-size:13px;border:1px solid var(--st-line);background:transparent;color:var(--st-text,#f3eef0)}
+.album-chips button svg{color:var(--album-accent)}
+.album-chips button b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--st-muted);font-size:12px}
+.story-app .album-chips button[aria-pressed=true]{border-color:var(--album-accent);background:color-mix(in srgb,var(--album-accent) 16%,transparent)}
+.album-chips button[aria-pressed=true] b{color:inherit}
+.album-section{margin:0 0 38px;padding-top:4px;border-top:2px solid color-mix(in srgb,var(--album-accent) 55%,transparent)}
+.album-section>h3{display:flex;align-items:center;gap:10px;font-size:20px;margin:18px 0 18px}
+.album-section>h3 svg{color:var(--album-accent)}
+.album-section>h3 small{font-size:12px;font-weight:500;color:var(--st-muted);letter-spacing:.3px}
+.story-app .album-card{border-color:color-mix(in srgb,var(--album-accent) 30%,var(--st-line))}
+.story-app .album-card:hover,.story-app .album-card:focus-visible{border-color:var(--album-accent)}
+.album-card>span{color:color-mix(in srgb,var(--album-accent) 70%,#fff)!important}
+.album-placeholder{width:100%;height:100%;display:grid;place-items:center;color:var(--album-accent);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--album-accent) 22%,transparent),transparent 70%),var(--st-panel)}
+.album-placeholder svg{opacity:.85}
+.album-none{color:var(--st-muted);font-size:14px}
+.album-add label{margin:0}
+.album-add select{min-width:210px}
+.album-profile .story-form-tabs [aria-pressed=true]{border-color:var(--album-accent)}
+@media(max-width:700px){.album-chips{flex-wrap:nowrap;overflow-x:auto;margin-right:-18px;padding-right:18px;scrollbar-width:none}.album-chips button{white-space:nowrap;flex:none}.album-section>h3{font-size:18px}.album-add{width:100%}.album-add select{min-width:0;flex:1}}
+@media(prefers-reduced-motion:no-preference){.story-app .album-card{transition:border-color .15s}}
