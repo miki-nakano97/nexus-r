@@ -78,6 +78,8 @@ export function relationGraph(characters: Character[], relations: Relation[], w 
           const rad = unit * (1 + j * 0.85), perimeter = 2 * Math.PI * Math.sqrt(((rad * 1.25) ** 2 + (rad * 0.82) ** 2) / 2);
           rings.push(left2.splice(0, Math.max(6, Math.floor(perimeter / 150))));
         }
+        // Un último anillo con dos o tres sueltos queda raro: se unen al anterior.
+        if (rings.length > 1 && rings.at(-1)!.length < 4) rings.at(-2)!.push(...rings.pop()!);
         const outerRad = unit * (1 + (rings.length - 1) * 0.85);
         w = Math.round(outerRad * 2.5 + 260); h = Math.round(outerRad * 1.64 + 220); cx = w / 2; cy = h / 2;
         place(hub, cx, cy);

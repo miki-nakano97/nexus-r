@@ -235,3 +235,7 @@
 .album-profile .story-form-tabs [aria-pressed=true]{border-color:var(--album-accent)}
 @media(max-width:700px){.album-chips{flex-wrap:nowrap;overflow-x:auto;margin-right:-18px;padding-right:18px;scrollbar-width:none}.album-chips button{white-space:nowrap;flex:none}.album-section>h3{font-size:18px}.album-add{width:100%}.album-add select{min-width:0;flex:1}}
 @media(prefers-reduced-motion:no-preference){.story-app .album-card{transition:border-color .15s}}
+
+/* Barra superior de Historias: con diez puertas el lema ya no cabe junto al logo; el logo nunca se parte. */
+.story-top>a,.story-top>span{white-space:nowrap}
+@media(max-width:1600px){.story-top>span{display:none}.story-top .world-nav{margin-left:auto}}
