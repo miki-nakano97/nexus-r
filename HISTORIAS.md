@@ -18,7 +18,7 @@ Las pestañas Personajes y Antagonistas son ahora una sola, **Álbum**, con nuev
 - Solo los seres (principales, aliados, antagonistas, demonios, participantes y criaturas) cuentan como personajes en el nivel, la insignia Creador, el Recap, el Informe y la galaxia. Los objetos, lugares y variantes dan su propia XP (40 cada uno). Las relaciones y la cronología solo enlazan seres.
 - Las fichas anteriores sin sección siguen siendo personajes principales. Los enlaces antiguos `?tab=characters` y `?tab=antagonists` abren el álbum; `?tab=album&section=demon` abre una sección.
 
-«Cuando el Cielo Olvidó Nuestro Nombre» se indexó el 15/12/2026 a partir de su PDF (1209 páginas). Tiene 51 capítulos en La Forja, con 167.280 palabras (41 Terminados y 42–51 en Borrador). Su álbum tiene 130 fichas y 64 relaciones. Las 7 fichas y las 11 relaciones que ya existían se conservan tal cual, con el texto de la novela añadido debajo. La ficha anterior está en `Documents\NEXUS-copias\2026-12-15_album-cielo`.
+«Cuando el Cielo Olvidó Nuestro Nombre» se indexó el 15/12/2026 a partir de su PDF (1209 páginas). Tiene 51 capítulos en La Forja, con 167.280 palabras (41 Terminados y 42–51 en Borrador). Su álbum tiene 132 fichas y 67 relaciones. Las 7 fichas y las 11 relaciones que ya existían se conservan tal cual, con el texto de la novela añadido debajo. Las imágenes de la carpeta LCA están colocadas, una por ficha o forma, y no hay personajes repetidos: Diray es una sola ficha (la posesión de Darius va dentro), y las posesiones de Cristof, Emy y Milio son las fichas de los tres demonios altos. La ficha anterior está en `Documents\NEXUS-copias\2026-12-15_album-cielo`.
 
 ## Fichas de personajes y transformaciones
 
