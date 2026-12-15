@@ -17,6 +17,10 @@
 // Parámetros (pruebas): --raiz <carpeta de NEXUS> --puerto <n> --datos <carpeta> --captura <png>
 // --salir-tras <segundos> (cierra la ventana sola; con --apagar, además apaga NEXUS como hace «Salir»)
 // --bandeja (arranca sin enseñar la ventana; es lo que usa «siempre encendido»)
+// --puerto-rutina <n> (el de la API del observador; por defecto 47915 para el NEXUS de 5173) --sin-observador
+//
+// Desde el 15/12/2026 lleva dentro el observador de la Rutina (Observador.cs): apagado hasta que el
+// usuario lo enciende en NEXUS, y siempre a la vista y pausable en el menú de la bandeja.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -43,6 +47,8 @@ namespace NexusR
         public int ExitAfter = 0;
         public bool ExitStops = false;
         public bool Tray = false;
+        public int RoutinePort = 0;
+        public bool NoObserver = false;
 
         public static Options Read(string[] args)
         {
@@ -69,10 +75,15 @@ namespace NexusR
                 else if (args[i] == "--salir-tras") { o.ExitAfter = int.Parse(next); i++; }
                 else if (args[i] == "--apagar") o.ExitStops = true;
                 else if (args[i] == "--bandeja") o.Tray = true;
+                else if (args[i] == "--puerto-rutina") { o.RoutinePort = int.Parse(next); i++; }
+                else if (args[i] == "--sin-observador") o.NoObserver = true;
             }
             if (o.Root == "" || !File.Exists(Path.Combine(o.Root, "scripts", "abrir-nexus.ps1")))
                 throw new InvalidOperationException("No encuentro NEXUS" + (o.Root == "" ? "." : " en " + o.Root + ".") + "\n\nEjecuta scripts\\instalar-programa.ps1 desde la carpeta de NEXUS para volver a instalar el programa.");
             if (o.Port < 1 || o.Port > 65535) throw new InvalidOperationException("Puerto no válido.");
+            // El observador de cada NEXUS (el de verdad en 5173, una copia de pruebas en 5174) escucha en su propio puerto.
+            if (o.RoutinePort == 0) o.RoutinePort = 47915 + (o.Port - 5173);
+            if (o.RoutinePort < 1024 || o.RoutinePort > 65535 || o.RoutinePort == o.Port) o.RoutinePort = 47915;
             Directory.CreateDirectory(o.Data);
             return o;
         }
@@ -238,6 +249,8 @@ namespace NexusR
         private int failures, failedStarts;
         private DateTime nextTry = DateTime.MinValue;
         private string lastKey = "";
+        private Observer observer;
+        private ToolStripItem watchState, watchHour, watchHold, watchResume;
         private FormBorderStyle borderBefore;
         private FormWindowState stateBefore;
         private Rectangle boundsBefore;
@@ -275,14 +288,43 @@ namespace NexusR
             open.Click += delegate { ShowWindow(); };
             menu.Items.Add("Reiniciar NEXUS").Click += delegate { needsPage = false; splash.Retry.Visible = false; ShowWindow(); Start(true, false); };
             menu.Items.Add(new ToolStripSeparator());
+            // El observador (Observador.cs) se enciende en NEXUS → Rutina; aquí siempre se ve cómo está y se pausa.
+            watchState = menu.Items.Add("Observador apagado");
+            watchState.Enabled = false;
+            watchHour = menu.Items.Add("Pausar el observador 1 hora");
+            watchHour.Click += delegate { if (observer != null) observer.Pause(60); RefreshTray(); };
+            watchHold = menu.Items.Add("Pausar el observador hasta que yo diga");
+            watchHold.Click += delegate { if (observer != null) observer.Pause(-1); RefreshTray(); };
+            watchResume = menu.Items.Add("Reanudar el observador");
+            watchResume.Click += delegate { if (observer != null) observer.Pause(0); RefreshTray(); };
+            menu.Opening += delegate { RefreshTray(); };
+            menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Salir (apaga NEXUS)").Click += delegate { Quit(true); };
             tray.ContextMenuStrip = menu;
 
             wakeWait = ThreadPool.RegisterWaitForSingleObject(wake, delegate { try { BeginInvoke((MethodInvoker)ShowWindow); } catch { } }, null, -1, false);
             watchdog.Interval = 20000;
-            watchdog.Tick += delegate { Watch(); };
+            watchdog.Tick += delegate { Watch(); RefreshTray(); };
             Shown += delegate { if (!started) Start(false, false); };
             Log("Programa abierto (NEXUS en " + options.Root + ", puerto " + options.Port + (o.Tray ? ", en la bandeja" : "") + ")");
+            if (!o.NoObserver)
+            {
+                try { observer = new Observer(Path.Combine(o.Data, "rutina"), stateDir, o.RoutinePort, Log); observer.Start(); }
+                catch (Exception e) { if (observer != null) observer.Dispose(); observer = null; Log("El observador no ha podido arrancar: " + e.Message); }
+            }
+            RefreshTray();
+        }
+
+        /// <summary>El icono de la bandeja dice siempre si el observador está mirando.</summary>
+        private void RefreshTray()
+        {
+            bool on = observer != null && observer.Active, paused = on && observer.IsPaused;
+            watchState.Text = observer == null ? "Observador no disponible" : !on ? "Observador apagado (se enciende en Rutina)" : paused ? "Observador en pausa" : "Observador encendido";
+            watchHour.Visible = on && !paused;
+            watchHold.Visible = on && !paused;
+            watchResume.Visible = paused;
+            string text = "NEXUS-R" + (!on ? "" : paused ? " · observador en pausa" : " · observador encendido");
+            if (tray.Text != text) tray.Text = text;
         }
 
         // Con --bandeja la ventana no se enseña al arrancar: solo el icono junto al reloj, y NEXUS encendido.
@@ -732,6 +774,7 @@ namespace NexusR
             tray.Visible = false;
             Hide();
             if (wakeWait != null) wakeWait.Unregister(null);
+            if (observer != null) { try { observer.Dispose(); } catch { } } // guarda el tramo abierto y deja de mirar
             if (stop)
             {
                 Session.TurnOff(options); // «siempre encendido» no lo vuelve a arrancar en esta sesión
