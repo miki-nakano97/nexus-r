@@ -184,6 +184,12 @@ namespace NexusR
     /// <summary>Lo que se le pregunta a Windows: qué ventana está delante, si hay alguien y si suena algo.</summary>
     internal static class Native
     {
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+
+        // Process.Start con UseShellExecute=false pasa al hijo todo lo heredable: el lanzador y, a través de él, el servidor de NEXUS
+        // se quedaban con el puerto de la API y, si NEXUS-R se cerraba de golpe, el siguiente arranque no podía abrirlo.
+        public static void NoInherit(IntPtr handle) { SetHandleInformation(handle, 1, 0); }
+
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr window, StringBuilder text, int max);
         [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
@@ -457,6 +463,7 @@ namespace NexusR
         private RoutineSettings settings;
         private System.Threading.Timer timer;
         private TcpListener listener;
+        private DateTime listenRetry = DateTime.MinValue;
         private string token = "";
         private Segment open;
         private DateTime lastTick = DateTime.MinValue, lastShot = DateTime.MinValue, lastStored = DateTime.MinValue, lastCheckpoint = DateTime.MinValue;
@@ -521,8 +528,29 @@ namespace NexusR
                 random.GetBytes(bytes);
                 token = Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
             }
-            listener = new TcpListener(IPAddress.Loopback, port);
-            listener.Start(16);
+            // Si el puerto está ocupado, el observador funciona igual y la API se reintenta cada 30 s (Step).
+            if (!Listen()) listenRetry = DateTime.Now.AddSeconds(30);
+            Microsoft.Win32.SystemEvents.SessionSwitch += OnSession;
+            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
+            timer = new System.Threading.Timer(Tick, null, 3000, 5000);
+            log("Observador listo (" + (settings.Active ? "encendido" : "apagado") + ", puerto " + port + (listener == null ? " sin abrir todavía" : "") + ", lector de Windows " + (ScreenReader.Available() ? ScreenReader.Language : "no disponible") + ")");
+        }
+
+        private bool Listen()
+        {
+            TcpListener candidate = new TcpListener(IPAddress.Loopback, port);
+            try
+            {
+                Native.NoInherit(candidate.Server.Handle); // antes de abrirlo: nada de lo que lance NEXUS-R debe quedárselo
+                candidate.Start(16);
+            }
+            catch (Exception e)
+            {
+                try { candidate.Stop(); } catch { }
+                Problem("la API local no ha podido abrir el puerto " + port + " (" + e.Message + "); se reintenta cada 30 s");
+                return false;
+            }
+            listener = candidate;
             Thread server = new Thread(Serve);
             server.IsBackground = true; server.Name = "NEXUS-R rutina";
             server.Start();
@@ -534,10 +562,8 @@ namespace NexusR
                 File.WriteAllText(runtimeFile, J.Write(runtime), new UTF8Encoding(false));
             }
             catch (Exception e) { log("Observador: NEXUS no podrá leer la rutina (" + e.Message + ")"); }
-            Microsoft.Win32.SystemEvents.SessionSwitch += OnSession;
-            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPower;
-            timer = new System.Threading.Timer(Tick, null, 3000, 5000);
-            log("Observador listo (" + (settings.Active ? "encendido" : "apagado") + ", puerto " + port + ", lector de Windows " + (ScreenReader.Available() ? ScreenReader.Language : "no disponible") + ")");
+            if (listenRetry != DateTime.MinValue) log("Observador: la API local ya escucha en el puerto " + port);
+            return true;
         }
 
         public void Dispose()
@@ -818,6 +844,7 @@ namespace NexusR
 
         private void Step(DateTime now)
         {
+            if (listener == null && now >= listenRetry && !Listen()) listenRetry = now.AddSeconds(30);
             bool watching;
             lock (gate)
             {
@@ -1702,7 +1729,7 @@ namespace NexusR
             while (!disposed)
             {
                 TcpClient client;
-                try { client = listener.AcceptTcpClient(); }
+                try { client = listener.AcceptTcpClient(); Native.NoInherit(client.Client.Handle); }
                 catch { if (disposed) return; Thread.Sleep(300); continue; }
                 ThreadPool.QueueUserWorkItem(delegate
                 {

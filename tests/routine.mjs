@@ -272,6 +272,8 @@ await test('observer: C# 5, local only, encrypted with this Windows user, never 
  assert.match(cs,/GetLastInputInfo/,'only when the last input was, not what it was');
  assert.match(cs,/public bool Active = false,/,'off by default');
  assert.match(cs,/exe != "nexus-r\.exe"/,'never captures its own window');
+ assert.match(cs,/Native\.NoInherit\(candidate\.Server\.Handle\);[^\n]*\n\s*candidate\.Start/,'the API port is not inherited by the launcher or the server (a crash left it taken)');
+ assert.match(cs,/listener == null && now >= listenRetry/,'a taken port is retried, the observer keeps working');
  assert.match(cs,/"\^\[A-Za-z0-9\]\[A-Za-z0-9\._:\/-\]\{0,79\}\\\\z"/,'the model name is checked to the end');
  assert.ok(!/https?:\/\/(?!127\.0\.0\.1)[a-z]/i.test(cs.replace(/\/\/[^\n]*/g,'')),'no address outside this PC');
  const program=readFileSync('programa/NexusR.cs','utf8');
