@@ -296,6 +296,8 @@ await test('observer: C# 5, local only, encrypted with this Windows user, never 
  assert.match(cs,/lightServer = Process\.Start\(info\);\s*\/\/[^\n]*\n\s*if \(!Native\.AddToJob\(lightJob, lightServer\)\)/,'into the job right after it starts');
  assert.match(cs,/if \(busyNow != Free\) \{ ReadLight\(false\); return; \}/,'the big model never runs while playing');
  assert.match(cs,/if \(busyNow == OnBattery\) \{ aiState = "esperando"; return; \}/,'nothing on battery');
+ assert.match(cs,/if \(!forced && Busy\(false\) != Free\) \{ aiState = "esperando"; break; \}/,'mid-batch only a game or the battery stop it: its own model is not "someone else using the graphics card"');
+ assert.ok(!/done % 5 == 0 && GpuBusy/.test(cs),'the old check that stopped every 5 captures is gone');
  assert.match(cs,/finally \{ lightReading = false; StopLight\(\); \}/,'the light server never outlives a batch');
  assert.match(cs,/public bool Active = false, [^;]*AiWhilePlaying = true;/);
  assert.match(cs,/"\^\[A-Za-z0-9\]\[A-Za-z0-9\._:\/-\]\{0,79\}\\\\z"/,'the model name is checked to the end');

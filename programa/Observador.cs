@@ -1571,13 +1571,15 @@ namespace NexusR
 
         private const int Free = 0, Playing = 1, OnBattery = 2, GpuInUse = 3;
 
-        private bool GpuBusy() { return Busy() != Free; }
-
         /// <summary>
         /// No se molesta a quien juega: con un juego delante o la gráfica ocupada o sin memoria libre, el modelo grande no se usa
         /// (Playing, GpuInUse: solo el modo ligero); con batería, nada (OnBattery).
         /// </summary>
-        private int Busy()
+        private int Busy() { return Busy(true); }
+
+        /// <summary>gpu=false: solo juego y batería. Es lo que se mira a mitad de tanda, cuando la gráfica la está usando la propia IA
+        /// (su modelo ocupa la memoria y su trabajo el uso: contarlos la paraba cada 5 capturas).</summary>
+        private int Busy(bool gpu)
         {
             IntPtr window; string path, title;
             Native.Foreground(out window, out path, out title);
@@ -1585,6 +1587,7 @@ namespace NexusR
             lock (gate) game = IsGame(path == "" ? "" : Path.GetFileName(path).ToLowerInvariant(), path, Native.ScreenState());
             if (SystemInformation.PowerStatus.PowerLineStatus == PowerLineStatus.Offline) return OnBattery;
             if (game) return Playing;
+            if (!gpu) return Free;
             try
             {
                 string smi = Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe");
@@ -1842,7 +1845,6 @@ namespace NexusR
             int waiting;
             lock (gate) waiting = pending.Count;
             if (waiting == 0 && summaries.Count == 0) { aiState = "lista"; return; }
-            if (!forced && GpuBusy()) { aiState = "esperando"; return; }
             aiState = "lista"; aiError = "";
             int done = 0;
             string error = "";
@@ -1866,11 +1868,11 @@ namespace NexusR
                 }
                 if (!ok) { aiError = error; if (error.StartsWith("Ollama no responde")) break; }
                 else done++;
-                if (!forced && done % 5 == 0 && GpuBusy()) { aiState = "esperando"; break; }
+                if (!forced && Busy(false) != Free) { aiState = "esperando"; break; } // ha empezado una partida: se suelta la gráfica ya
             }
             foreach (string day in summaries)
             {
-                if (disposed || (!forced && GpuBusy())) break;
+                if (disposed || (!forced && Busy(false) != Free)) break;
                 if (!Summarize(model, day, out error))
                 {
                     if (day == summaryDay) aiError = error;
