@@ -44,7 +44,7 @@ Los datos y archivos locales se guardan dentro de .wrangler/state. No borres esa
   - Informe anual en la sección Informe.
   - "Tus datos" (barra lateral o Conexiones): copia completa descargable y limpieza de archivos sin usar, con vista previa y confirmación.
   - Portada viva: cifras animadas, "Ahora mismo", vitrina del 100 % y paleta de comandos (Ctrl+K).
-  - Insignias NEXUS al final de Informe, de Bronce a Leyenda, con la siguiente a tiro en Archivo.
+  - Insignias NEXUS al final de Informe, con veinte niveles de Bronce a NEXUS, y la siguiente a tiro en Archivo.
   - Ruleta del backlog ("¿A qué juego hoy?") en la colección de Gaming.
   - Modo cine con los juegos al 100 %, desde la vitrina.
   - La página toma el color del arte del último juego.

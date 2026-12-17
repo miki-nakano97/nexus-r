@@ -188,7 +188,8 @@ await test('showcase and game page render real data, accessible meters and escap
 });
 
 // ---- Play layer: badges, roulette, cinema, ambient colour and the Konami code ----
-const {badges,nextBadge,longestStreak,bestWeek,tierNames,badgeUnit}=await mod('badges');
+const badgeLib=await mod('badges');
+const {badges,nextBadge,longestStreak,bestWeek,tierNames,badgeUnit}=badgeLib;
 const {BadgeGrid,BadgeTeaser}=await mod('badges-view');
 const {roulettePool,spinSequence,spinDelays}=await mod('roulette');
 const {default:BacklogRoulette}=await mod('roulette-view');
@@ -199,12 +200,13 @@ await test('badge tiers, progress and thresholds come from real numbers',()=>{
  const by=Object.fromEntries(list.map(b=>[b.id,b]));
  assert.equal(list.length,13);assert.equal(by.quill.value,0);assert.equal(by.architect.tier,-1);assert.equal(by.hunter.value,0);assert.equal(by.trajectory.tier,-1);
  assert.equal(by.completist.value,2);assert.equal(by.completist.tier,-1);assert.equal(by.completist.tierName,null);assert.equal(by.completist.next,5);assert.equal(by.completist.progress,0.4);
- assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Bronce');assert.equal(by.veteran.next,500);
+ assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Acero','250 h, between Bronce and Plata');assert.equal(by.veteran.next,500);
  assert.equal(by.marathon.value,13,'Mon 23 Nov week: 6 + 6 + 1');assert.equal(by.streak.value,3);assert.equal(by.streak.tierName,'Bronce');
  assert.equal(by.otaku.value,77);assert.equal(by.creator.value,2);assert.equal(by.metamorphosis.value,0);
  assert.equal(by.collector.tier,-1);
- const top=badges(Array.from({length:1200},(_,i)=>({id:'g'+i,kind:'game',title:'G'+i,platform:'PlayStation',hours:0,characters:[]})),null,null).find(b=>b.id==='collector');
- assert.equal(top.tierName,'Leyenda');assert.equal(top.next,null);assert.equal(top.progress,1);assert.equal(tierNames.length,5);
+ const many=n=>badges(Array.from({length:n},(_,i)=>({id:'g'+i,kind:'game',title:'G'+i,platform:'PlayStation',hours:0,characters:[]})),null,null).find(b=>b.id==='collector');
+ const legend=many(1200);assert.equal(legend.tierName,'Leyenda');assert.equal(legend.next,1250,'Leyenda is no longer the top');assert.equal(legend.progress,0.8);
+ const top=many(8000);assert.equal(top.tierName,'NEXUS');assert.equal(top.tier,19);assert.equal(top.next,null);assert.equal(top.progress,1);assert.equal(tierNames.length,20);
 });
 await test('streak and best week read the history correctly',()=>{
  assert.equal(longestStreak([ev('a',0,1),ev('a',1,1),ev('b',1,2),ev('a',2,1),ev('a',5,1),ev('a',6,1)]),3);
@@ -220,6 +222,37 @@ await test('next badge is the closest one to its next tier',()=>{
  const one={...streak,value:2,next:3,progress:0.5,tier:-1};
  assert.ok(renderToStaticMarkup(createElement(BadgeTeaser,{badge:one,open(){}})).includes('Te falta 1 día seguido'));
  assert.ok(renderToStaticMarkup(createElement(BadgeGrid,{list:[{...streak,value:1}]})).includes('día seguido<'));
+});
+await test('twenty tiers: increasing ladders that keep the old five, eras and the same XP for old tiers',async()=>{
+ const {TIER_COUNT,LEGEND,tierLore,eraOf,eraNames,eraStarts}=badgeLib;const {nexusLevel}=await mod('level');
+ assert.equal(TIER_COUNT,20);assert.equal(tierNames[LEGEND],'Leyenda');assert.equal(tierNames[19],'NEXUS');assert.equal(tierLore.length,20);
+ assert.deepEqual([0,2,4,6,8].map(i=>tierNames[i]),['Bronce','Plata','Oro','Platino','Leyenda']);
+ assert.equal(eraNames.length,eraStarts.length);assert.deepEqual([-1,0,6,7,8,9,11,14,16,17,19].map(eraOf),[-1,0,0,1,1,2,3,4,4,5,5]);
+ const all=badges([...games,{id:'m',kind:'movie',title:'M',status:'Completado',characters:[]}],anime,null,null,null,null);
+ const old={completist:[5,15,50,100,200],collector:[25,100,250,500,1000],veteran:[100,500,1000,2500,5000],marathon:[5,10,20,35,50],streak:[3,7,14,30,60],hunter:[1,10,50,150,400],trajectory:[1,3,5,8,12],otaku:[50,200,500,1000,2000],constellation:[3,10,25,50,100],creator:[1,5,15,30,60],metamorphosis:[1,3,10,25,50],quill:[1000,10000,50000,100000,250000],architect:[1,10,30,75,150],cinephile:[5,25,100,250,500]};
+ for(const b of all){
+  assert.equal(b.tiers.length,20,b.id);assert.ok(b.tiers.every((t,i)=>i===0||t>b.tiers[i-1]),b.id+' increasing');
+  if(old[b.id])assert.deepEqual([0,2,4,6,8].map(i=>b.tiers[i]),old[b.id],b.id+' keeps the old five');
+ }
+ // XP: a badge sitting on an old tier gives exactly what it gave before (400 per old tier).
+ for(let t=0;t<5;t++){
+  const b={...all[0],tier:t*2};const lv=nexusLevel([],null,[b],0),by=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+  assert.equal(by.unlocked.xp+by.badges.xp,(t+1)*400,'old tier '+t);
+ }
+ assert.equal(nexusLevel([],null,[{...all[0],tier:-1}],0).xp,0,'a locked badge gives nothing');
+});
+await test('badge grid: rank strip by era, the whole ladder of each badge and the teaser level',()=>{
+ const list=badges(games,anime,{games:[ev('steam-1',0,6),ev('steam-1',1,6),ev('steam-1',2,1)],stories:[]});
+ const html=renderToStaticMarkup(createElement(BadgeGrid,{list}));
+ for(const t of ['Metales','Cumbre','Mitos','Estrellas','Cosmos','Absolutos','Singularidad','Ver los 20 niveles','Ninguna aún','DE 260 NIVELES'])assert.ok(html.includes(t),t);
+ const vet=list.find(b=>b.id==='veteran');assert.equal(vet.tier,1);
+ const card=renderToStaticMarkup(createElement(BadgeGrid,{list:[vet]}));
+ assert.match(card,/Acero<span class="badge-rank">2\/20/);assert.match(card,/class="done now"/);assert.match(card,/Faltan 230/);
+ assert.equal((card.match(/<li class="[^"]*"><i/g)||[]).length,20,'20 rows in the ladder');
+ assert.match(renderToStaticMarkup(createElement(BadgeTeaser,{badge:vet,open(){}})),/NIVEL 3 DE 20/);
+ const top={...vet,tier:19,tierName:'NEXUS',next:null,progress:1};
+ const max=renderToStaticMarkup(createElement(BadgeGrid,{list:[top]}));assert.match(max,/Nivel máximo alcanzado/);assert.match(max,/emblem era-5 nexus/);
+ assert.equal(renderToStaticMarkup(createElement(BadgeTeaser,{badge:top,open(){}})),'');
 });
 await test('roulette pools, reels without consecutive repeats and an easing that slows down',()=>{
  const lib=[...games,{id:'steam-9',kind:'game',title:'Nuevo',platform:'Steam',appid:9,hours:0,status:'Pendiente',characters:[]}];
@@ -276,7 +309,7 @@ await test('NEXUS level: XP curve, ranks and every source from real numbers',()=
  assert.equal(by.hours.count,270);assert.equal(by.achievements.count,22,'verified Steam unlocks only');assert.equal(by.perfect.count,2);
  assert.equal(by.episodes.count,77);assert.equal(by.anime.count,2);assert.equal(by.stories.count,1);assert.equal(by.characters.count,2);assert.equal(by.forms.count,0);
  assert.equal(by.badges.count,list.reduce((n,b)=>n+b.tier+1,0));assert.equal(by.missions.xp,2*MISSION_XP);
- assert.equal(lv.xp,lv.sources.reduce((n,s)=>n+s.xp,0));assert.equal(lv.xp,7065);
+ assert.equal(lv.xp,lv.sources.reduce((n,s)=>n+s.xp,0));assert.equal(lv.xp,7265,'7065 before the 20 tiers, plus 200 for Veterano Acero (250 h)');
  assert.equal(lv.level,14);assert.equal(lv.rank,'Explorador');assert.ok(lv.floor<=lv.xp&&lv.xp<lv.next);assert.ok(lv.progress>=0&&lv.progress<1);
  assert.equal(nexusLevel([],null,[],0).level,1);
 });
@@ -341,7 +374,7 @@ await test('missions, level and universe render accessible markup; sound and con
  assert.ok(board.includes('Misiones de la semana'));assert.ok(board.includes('role="meter"'));assert.ok(board.includes('QUEDAN 4 DÍAS'));assert.ok(board.includes('+300 XP'));
  assert.equal(renderToStaticMarkup(createElement(MissionBoard,{missions:[],now})),'');
  const lv=nexusLevel(games,anime,badges(games,anime,null),2);
- const panel=renderToStaticMarkup(createElement(LevelPanel,{data:lv}));assert.ok(panel.includes('Nivel NEXUS'));assert.ok(panel.includes('De dónde sale tu XP'));assert.ok(panel.includes('aria-current="step"'));assert.ok(panel.includes('7065')||panel.includes('7.065'));
+ const panel=renderToStaticMarkup(createElement(LevelPanel,{data:lv}));assert.ok(panel.includes('Nivel NEXUS'));assert.ok(panel.includes('De dónde sale tu XP'));assert.ok(panel.includes('aria-current="step"'));assert.ok(panel.includes('7265')||panel.includes('7.265'));assert.ok(panel.includes('Insignias desbloqueadas'));
  assert.ok(renderToStaticMarkup(createElement(SidebarLevel,{data:lv,open(){}})).includes('NIVEL 14 · EXPLORADOR'));
  assert.ok(renderToStaticMarkup(createElement(LevelUp,{level:15,rank:'Explorador',newRank:false,close(){}})).includes('¡SUBES DE NIVEL!'));
  const u=renderToStaticMarkup(createElement(Universe,{entries:games,anime,close(){},open(){}}));
@@ -410,7 +443,7 @@ await test('rhythm, 100 % timeline, this day and records',()=>{
 });
 await test('the log feeds badges, the yearly report and the Recap',()=>{
  const by=Object.fromEntries(badges(games,anime,null,log).map(b=>[b.id,b]));
- assert.equal(by.hunter.value,5);assert.equal(by.hunter.tierName,'Bronce');assert.equal(by.trajectory.value,5);assert.equal(by.trajectory.tierName,'Oro');
+ assert.equal(by.hunter.value,5);assert.equal(by.hunter.tierName,'Acero');assert.equal(by.trajectory.value,5);assert.equal(by.trajectory.tierName,'Oro');
  assert.equal(by.streak.value,5,'achievement days count towards the streak');
  assert.equal(longestStreak([],['2026-01-01','2026-01-02']),2);
  const r=yearReportLog(2024,games,{games:[],stories:[]},anime,log);
@@ -493,7 +526,7 @@ await test('La Forja feeds badges, level, missions, feed, report and Recap',()=>
  const stories=[{...tale,relations:F.pruneWorld(tale).relations}];
  const writing={stories:{'story-1':{chapters:3,words:12345,updated:at(0),last:{id:'c1',title:'El despertar'}}},log:[wev(9,400),wev(10,600),wev(0,250)]};
  const by=Object.fromEntries(badges(stories,null,null,null,writing).map(b=>[b.id,b]));
- assert.equal(by.quill.value,12345);assert.equal(by.quill.tierName,'Plata');assert.equal(by.architect.value,6,'4 relations + 2 events');assert.equal(by.architect.tierName,'Bronce');
+ assert.equal(by.quill.value,12345);assert.equal(by.quill.tierName,'Plata');assert.equal(by.architect.value,6,'4 relations + 2 events');assert.equal(by.architect.tierName,'Acero');
  const lv=nexusLevel(stories,null,[],0,writing),src=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
  assert.equal(src.words.xp,123*5);assert.equal(src.chapters.xp,180);assert.equal(src.world.xp,150);
  assert.equal(nexusLevel(stories,null,[],0).sources.find(s=>s.id==='words').xp,0);

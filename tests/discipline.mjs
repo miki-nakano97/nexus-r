@@ -68,9 +68,9 @@ await test('badges: Disciplina only appears with Bunker Diario data',()=>{
  assert.equal(withB.length,without.length+3);
  assert.ok(!without.some(b=>b.world==='discipline'),'the archive without the bunker keeps its badges');
  const iron=withB.find(b=>b.id==='iron');
- assert.equal(iron.value,12);assert.equal(iron.tierName,'Plata');assert.equal(iron.next,30);
- assert.equal(withB.find(b=>b.id==='survivor').tierName,'Bronce');
- assert.equal(withB.find(b=>b.id==='transformation').tierName,'Bronce');
+ assert.equal(iron.value,12);assert.equal(iron.tierName,'Plata');assert.equal(iron.next,14);
+ assert.equal(withB.find(b=>b.id==='survivor').tierName,'Acero');
+ assert.equal(withB.find(b=>b.id==='transformation').tierName,'Acero');
  const html=renderToStaticMarkup(createElement(BadgeGrid,{list:withB}));
  assert.match(html,/Disciplina de hierro/);assert.match(html,/Superviviente/);
 });

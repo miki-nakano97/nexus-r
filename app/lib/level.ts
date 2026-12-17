@@ -49,7 +49,10 @@ export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: B
     source('bunker', 'Días de búnker completados', bx.days, 50),
     source('weighins', 'Pesajes', bx.weighins, 30),
     source('training', 'Días de entrenamiento', bx.sessions, 15),
-    source('badges', 'Niveles de insignia', badgeList.reduce((n, b) => n + (b.tier + 1), 0), 400),
+    // Since 17/12/2026 a badge has 20 tiers and the old five sit at the even ones: 200 for unlocking it plus
+    // 200 per tier earned gives every old tier exactly its old 400 per tier, and the new ones add on top.
+    source('unlocked', 'Insignias desbloqueadas', badgeList.filter(b => b.tier >= 0).length, 200),
+    source('badges', 'Niveles de insignia', badgeList.reduce((n, b) => n + (b.tier + 1), 0), 200),
     source('missions', 'Misiones completadas', missionsDone, 300),
   ];
   const xp = sources.reduce((n, s) => n + s.xp, 0);
