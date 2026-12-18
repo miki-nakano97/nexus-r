@@ -1,5 +1,6 @@
 import type { Entry } from './model';
 import { isBeing } from './album';
+import { pruneMoments } from './moments';
 
 /** La Forja: relationships between characters and the world's timeline (stored inside the story entry). */
 export const relationKinds = ['aliado', 'mentor', 'enemigo', 'rival', 'familia', 'amor'] as const;
@@ -30,12 +31,12 @@ export function ensureIds(characters: Character[]): Character[] {
   });
 }
 
-/** Drops relations and timeline links that point at characters that no longer exist. */
+/** Drops relations, timeline links and moment cast members that point at characters that no longer exist. */
 export function pruneWorld(entry: Entry): Entry {
   const ids = new Set(entry.characters.map(c => c.id).filter(Boolean) as string[]);
   const relations = (entry.relations || []).filter(r => r.a !== r.b && ids.has(r.a) && ids.has(r.b));
   const timeline = (entry.timeline || []).map(e => ({ ...e, characters: e.characters.filter(id => ids.has(id)) }));
-  return { ...entry, relations, timeline };
+  return { ...entry, relations, timeline, ...(entry.moments ? { moments: pruneMoments(entry.moments, ids) } : {}) };
 }
 
 export type Node = { id: string; name: string; image: string; antagonist: boolean; x: number; y: number; degree: number };

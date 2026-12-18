@@ -68,6 +68,21 @@ export const entrySchema = z.object({
     text: z.string().max(2000).default(''),
     characters: z.array(characterId).max(30).default([]),
   })).max(200).optional(),
+  // Momentos: vídeos de escenas de la historia, cada uno en su capítulo de La Forja (ver app/lib/moments.ts).
+  moments: z.array(z.object({
+    id: characterId,
+    title: z.string().trim().min(1, 'Escribe el título del momento.').max(120, 'El título de un momento admite hasta 120 caracteres.'),
+    video: z.string().max(2000).refine(s => !!localFileKey(s), 'Sube el vídeo del momento.'),
+    poster: image.default(''),
+    chapter: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Capítulo no válido.').optional(),
+    text: z.string().max(2000, 'La descripción de un momento admite hasta 2000 caracteres.').default(''),
+    characters: z.array(characterId).max(30).default([]),
+    // La forma con la que sale cada personaje (el nombre de su transformación).
+    forms: z.record(characterId, z.string().trim().max(100)).optional(),
+    // Versión libre: el vídeo se inspira en la escena, pero en la historia no ocurre así.
+    free: z.boolean().default(false),
+    seconds: z.number().finite().min(0).max(86400).optional(),
+  })).max(200, 'Una historia admite hasta 200 momentos.').optional(),
   // Películas: datos del catálogo (Wikidata) y tu historial de visionados.
   movie: z.object({
     qid: z.string().regex(/^Q\d{1,12}$/, 'Identificador de Wikidata no válido.').optional(),

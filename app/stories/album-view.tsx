@@ -1,9 +1,10 @@
 'use client';
 import {useMemo,useState,type CSSProperties} from 'react';
-import {Star,Users,Swords,Skull,Trophy,Sparkles,PawPrint,Gem,MapPin,BookMarked,type LucideIcon} from 'lucide-react';
+import {Star,Users,Swords,Skull,Trophy,Sparkles,PawPrint,Gem,MapPin,BookMarked,Film,type LucideIcon} from 'lucide-react';
 import type {Entry} from '../lib/model';
 import {album,isBeing,sectionFor,sectionOf,type AlbumRole} from '../lib/album';
 import {relationsOf,relationStyle} from '../lib/forge';
+import {momentsOf} from '../lib/moments';
 import {CharacterProfile} from './character-forms';
 import CharacterCard from './character-card';
 
@@ -17,17 +18,19 @@ function Picture({src,title,role}:{src:string;title:string;role:AlbumRole}){
 }
 
 /** El álbum de una historia: nueve secciones, búsqueda y la ficha de cada carta. */
-export default function AlbumView({story,focus=null,start=null}:{story:Entry;focus?:AlbumFocus|null;start?:AlbumRole|null}){
+export default function AlbumView({story,focus=null,start=null,openMoment}:{story:Entry;focus?:AlbumFocus|null;start?:AlbumRole|null;openMoment?:(id:string)=>void}){
  const [query,setQuery]=useState(''),[only,setOnly]=useState<AlbumRole|null>(start),[open,setOpen]=useState<AlbumFocus|null>(focus),[card,setCard]=useState(false);
  const sections=useMemo(()=>album(story.characters,query),[story.characters,query]);
  const total=sections.reduce((n,s)=>n+s.cards.length,0);
  const opened=open?story.characters[open.index]:undefined;
  if(open&&opened){
   const ties=opened.id&&isBeing(opened)?relationsOf(opened.id,story.characters,story.relations||[]):[];
+  const scenes=opened.id&&isBeing(opened)?momentsOf(story,opened.id):[];
   const back=only?sectionFor(only)!.label:'Álbum';
   return <div className="album-profile" style={{'--album-accent':sectionOf(opened).accent} as CSSProperties}>
    <CharacterProfile key={open.index+':'+open.form} character={opened} initialForm={open.form} backLabel={back} back={()=>{setOpen(null);setCard(false);}} extra={<button className="story-primary" onClick={()=>setCard(true)}><Sparkles size={16}/> {isBeing(opened)?'Carta de personaje':'Carta de la ficha'}</button>}/>
    {ties.length>0&&<section className="forge-ties"><h3>Relaciones</h3><ul>{ties.map((t,i)=><li key={i}><i style={{background:relationStyle[t.kind].color}}/>{relationStyle[t.kind].label} de <b>{t.name}</b>{t.note&&<small> · {t.note}</small>}</li>)}</ul></section>}
+   {scenes.length>0&&<section className="forge-ties moment-ties"><h3>Momentos</h3><div className="moment-strip">{scenes.map(m=><button key={m.id} type="button" onClick={()=>openMoment?.(m.id)} aria-label={'Ver el momento «'+m.title+'»'}>{m.poster?<img src={m.poster} alt="" loading="lazy"/>:<span><Film size={22} aria-hidden="true"/></span>}<b>{m.title}</b></button>)}</div></section>}
    {card&&<CharacterCard character={opened} story={story} close={()=>setCard(false)}/>}
   </div>;
  }

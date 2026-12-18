@@ -1,7 +1,7 @@
 'use client';
 import BackupsBox from './backups';
 import {useEffect,useState} from 'react';
-import {Download,Trash2,FileText,LoaderCircle} from 'lucide-react';
+import {Download,Trash2,FileText,Film,LoaderCircle} from 'lucide-react';
 
 type Orphan={key:string;url:string;size:number;uploaded:string;type:string};
 const mb=(bytes:number)=>bytes<1024?bytes+' B':bytes<1048576?Math.round(bytes/1024).toLocaleString('es-ES')+' KB':(bytes/1048576).toLocaleString('es-ES',{maximumFractionDigits:1})+' MB';
@@ -22,9 +22,10 @@ const toDataUrl=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const reader
 
 /**
  * Whole-archive copy: Gaming and Historias records, the anime archive, gaming history, the chapters written in La Forja and every
- * uploaded file it references (as data: URLs). The Steam key is never included.
+ * uploaded file it references (as data: URLs). The Steam key is never included. The videos of Momentos are listed but
+ * not embedded: a few of them would make the file too big to build in the page. They are in the automatic backups.
  */
-async function buildBackup(progress:(done:number,total:number,bytes:number)=>void){
+export async function buildBackup(progress:(done:number,total:number,bytes:number)=>void){
  const [entries,anime,activity,steam,writing]=await Promise.all([
   getJson<{entries:unknown[]}>('/api/entries'),getJson<Record<string,unknown>>('/api/anime/library'),
   getJson<{games:unknown[];stories:unknown[]}>('/api/activity?since=1970-01-01T00:00:00.000Z&limit=5000'),
@@ -36,15 +37,16 @@ async function buildBackup(progress:(done:number,total:number,bytes:number)=>voi
   steam:{configured:steam.configured,steamId:steam.steamId,lastSync:steam.lastSync,note:'La clave de Steam no se incluye: vuelve a guardarla en Conexiones tras restaurar.'},
   entries:entries.entries,anime,activity,writing};
  const parts:BlobPart[]=[JSON.stringify(meta).slice(0,-1)+',"files":{'];
- const missing:string[]=[];let bytes=0,done=0;
+ const missing:string[]=[],videos:string[]=[];let bytes=0,done=0;
  progress(0,urls.length,0);
  for(const url of urls){
   const r=await fetch(url,{signal:AbortSignal.timeout(60000)});
-  if(!r.ok){missing.push(url);}else{const blob=await r.blob();bytes+=blob.size;parts.push((done?',':'')+JSON.stringify(url)+':'+JSON.stringify(await toDataUrl(blob)));done++;}
-  progress(done+missing.length,urls.length,bytes);
+  if(r.ok&&r.headers.get('content-type')?.startsWith('video/')){await r.body?.cancel();videos.push(url);}
+  else if(!r.ok){missing.push(url);}else{const blob=await r.blob();bytes+=blob.size;parts.push((done?',':'')+JSON.stringify(url)+':'+JSON.stringify(await toDataUrl(blob)));done++;}
+  progress(done+missing.length+videos.length,urls.length,bytes);
  }
- parts.push('},"missing":'+JSON.stringify(missing)+'}');
- return {blob:new Blob(parts,{type:'application/json'}),files:done,missing:missing.length,bytes};
+ parts.push('},"missing":'+JSON.stringify(missing)+',"videos":'+JSON.stringify(videos)+'}');
+ return {blob:new Blob(parts,{type:'application/json'}),files:done,missing:missing.length,videos:videos.length,bytes};
 }
 
 export default function DataCare(){
@@ -62,7 +64,7 @@ export default function DataCare(){
    const result=await buildBackup((done,total,bytes)=>setBackup({done,total,bytes}));
    const url=URL.createObjectURL(result.blob),a=document.createElement('a');
    a.href=url;a.download='nexus-r-copia-completa-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-   setMessage('Copia preparada: '+files(result.files)+' ('+mb(result.bytes)+') y todas tus fichas.'+(result.missing?' '+files(result.missing)+' no se pudieron leer y se indican en la copia.':''));
+   setMessage('Copia preparada: '+files(result.files)+' ('+mb(result.bytes)+') y todas tus fichas.'+(result.missing?' '+files(result.missing)+' no se pudieron leer y se indican en la copia.':'')+(result.videos?' '+(result.videos===1?'El vídeo de Momentos no va':'Los '+result.videos+' vídeos de Momentos no van')+' en este archivo (pesan demasiado): están en las copias automáticas.':''));
   }catch(e){setError((e as Error).message);}
   finally{setBackupBusy(false);}
  }
@@ -99,7 +101,7 @@ export default function DataCare(){
     <p className="hint">{files(orphans.length)} · {mb(total)}{recent?' · '+recent+' recientes se revisarán más adelante':''}</p>
     <div className="orphan-grid">{orphans.map(o=><label key={o.key} className={selected.has(o.key)?'selected':''}>
      <input type="checkbox" checked={selected.has(o.key)} onChange={e=>setSelected(old=>{const next=new Set(old);if(e.target.checked)next.add(o.key);else next.delete(o.key);return next;})}/>
-     {o.type.startsWith('image/')?<img src={o.url} alt="" loading="lazy"/>:<span className="orphan-file"><FileText size={28}/>PDF</span>}
+     {o.type.startsWith('image/')?<img src={o.url} alt="" loading="lazy"/>:o.type.startsWith('video/')?<span className="orphan-file"><Film size={28}/>Vídeo</span>:<span className="orphan-file"><FileText size={28}/>PDF</span>}
      <small>{mb(o.size)} · {new Date(o.uploaded).toLocaleDateString('es-ES')}</small>
     </label>)}</div>
     <button className="delete" disabled={cleaning||!chosen.length} onClick={()=>void clean()}>{cleaning?<LoaderCircle className="spin" size={15}/>:<Trash2 size={15}/>} Eliminar {chosen.length===1?'1 seleccionado':chosen.length+' seleccionados'} · {mb(chosen.reduce((n,o)=>n+o.size,0))}</button>
