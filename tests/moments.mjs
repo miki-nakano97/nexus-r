@@ -177,6 +177,35 @@ await test('pantalla: vacía, por capítulos con portada, duración, reparto y v
  assert.match(html,/Ver «Alas» \(0:45\)/);assert.match(html,/Leer el capítulo/);
  assert.match(html,/Todos los personajes/);assert.match(html,/Como en la historia <b>4<\/b>/);
 });
+await test('no canon: otras historias del mismo universo, al final, con nombres sin ficha y su filtro',()=>{
+ for(const bad of [{guests:Array.from({length:13},(_,i)=>'P'+i)},{guests:['x'.repeat(61)]},{guests:['  ']},{noncanon:'sí'}])
+  assert.equal(entrySchema.safeParse({...story,moments:[{id:'a',title:'Uno',video:'/api/files?key=u%2Fv',...bad}]}).success,false,JSON.stringify(bad));
+ const plain=entrySchema.parse({...story,moments:[{id:'a',title:'Uno',video:'/api/files?key=u%2Fv'}]}).moments[0];
+ assert.equal('noncanon' in plain||'guests' in plain,false,'los momentos de antes no cambian al leerlos');
+ assert.deepEqual(M.parseGuests(' Fran, Ciscou;fran\n\nAmika , '),['Fran','Ciscou','Amika']);
+ assert.equal(M.parseGuests(Array.from({length:20},(_,i)=>'P'+i).join(',')).length,12);
+ assert.equal(M.parseGuests('x'.repeat(80))[0].length,60);
+ const mix=entrySchema.parse({...full,moments:[...full.moments,
+  {id:'n1',title:'El puño de la esperanza',video:'/api/files?key=u%2F6',noncanon:true,guests:['Sol','Miki'],seconds:30},
+  {id:'n2',title:'Dos almas',video:'/api/files?key=u%2F7',noncanon:true,chapter:'c7',characters:['xer'],guests:['Fran','sol'],seconds:30}]});
+ assert.deepEqual(mix.moments.map(M.kindOf),['canon','canon','free','canon','canon','noncanon','noncanon']);
+ const v=M.momentsView(mix,chapters);
+ assert.deepEqual(v.cards.map(c=>c.moment.id),['a','b','o','s','g','n1','n2']);
+ assert.deepEqual(v.groups.map(g=>[g.chapter?.id??null,g.noncanon,g.cards.length]),[['c7',false,1],['c19',false,2],[null,false,2],[null,true,2]]);
+ assert.equal(v.cards[6].chapter,null,'un no canon no se coloca en un capítulo aunque lo guarde');
+ assert.deepEqual([v.free,v.noncanon],[1,2]);
+ assert.deepEqual(['canon','free','noncanon'].map(kind=>M.filterCards(v.cards,{kind,character:null}).length),[4,1,2]);
+ assert.deepEqual(M.filterCards(v.cards,{kind:'all',character:'guest:SOL'}).map(c=>c.moment.id),['n1','n2']);
+ assert.deepEqual(M.filterCards(v.cards,{kind:'noncanon',character:'xer'}).map(c=>c.moment.id),['n2']);
+ assert.deepEqual(M.momentGuests(v.cards).map(g=>[g.name,g.n]),[['Sol',2],['Fran',1],['Miki',1]]);
+ const html=renderToStaticMarkup(createElement(Moments,{story:mix,chapters,save:async()=>{},openCharacter(){},readChapter(){}}));
+ assert.match(html,/7 momentos · 3 min de vídeo · en 2 capítulos · 1 versión libre · 2 no canon/);
+ const order=['SIN CAPÍTULO','NO CANON','Mismo universo, otras historias','El puño de la esperanza','Dos almas'].map(t=>html.indexOf(t));
+ assert.ok(order.every((n,i)=>n>=0&&(i===0||n>order[i-1])),'orden '+order);
+ assert.match(html,/Como en la historia <b>4<\/b>/);assert.match(html,/Versión libre <b>1<\/b>/);assert.match(html,/No canon <b>2<\/b>/);
+ assert.match(html,/class="moment-guest"[^>]*>Sol</);assert.match(html,/<optgroup label="Sin ficha en el álbum">/);
+ assert.equal((html.match(/class="moment-free">No canon</g)||[]).length,2);
+});
 await test('ficha del álbum: los momentos en los que sale el personaje',()=>{
  const html=renderToStaticMarkup(createElement(AlbumView,{story:full,focus:{index:0,form:-1},openMoment(){}}));
  assert.match(html,/<h3>Momentos<\/h3>/);assert.match(html,/Ver el momento «Bien peleado»/);assert.match(html,/Ver el momento «Oni contra Diray»/);

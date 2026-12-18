@@ -3,13 +3,24 @@ import type {Entry} from './model';
 /**
  * Momentos: vídeos de escenas de una historia. Viven dentro de la ficha (como la cronología) y cada uno apunta
  * a un capítulo de La Forja; se ven en el orden de los capítulos y, dentro de un capítulo, en el orden en que se añadieron.
+ * Los «no canon» son escenas de otras historias del mismo universo: no tienen capítulo y van juntos al final.
  */
 export type Moment = NonNullable<Entry['moments']>[number];
 type Character = Entry['characters'][number];
 export type ChapterRef = {id:string;position:number;title:string};
 export type CastMember = {character:Character;index:number;form:number;label:string};
 export type MomentCard = {moment:Moment;index:number;chapter:ChapterRef|null;cast:CastMember[]};
-export type MomentGroup = {chapter:ChapterRef|null;cards:MomentCard[]};
+export type MomentGroup = {chapter:ChapterRef|null;noncanon:boolean;cards:MomentCard[]};
+export type MomentKind = 'canon'|'free'|'noncanon';
+
+/** Cómo encaja un momento en la historia: como ocurre, versión libre o de otra historia del universo (no canon). */
+export const kindOf=(m:Moment):MomentKind=>m.noncanon?'noncanon':m.free?'free':'canon';
+/** «Fran, Ciscou;Amika» → ['Fran','Ciscou','Amika']: sin vacíos ni repetidos, como mucho 12 de 60 caracteres. */
+export function parseGuests(text:string){
+ const out:string[]=[];
+ for(const raw of text.split(/[,;\n]/)){const name=raw.trim().slice(0,60).trim();if(name&&!out.some(x=>x.toLocaleLowerCase('es')===name.toLocaleLowerCase('es')))out.push(name);}
+ return out.slice(0,12);
+}
 
 export const VIDEO_LIMIT = 250 * 1024 * 1024;
 export const MAX_MOMENTS = 200;
@@ -46,23 +57,36 @@ export function castOf(story:Entry,moment:Moment):CastMember[]{
  return out;
 }
 
-/** Los momentos en el orden de la historia: por capítulo y, dentro de cada uno, como se añadieron. Los que no tienen capítulo van al final. */
+/**
+ * Los momentos en el orden de la historia: por capítulo y, dentro de cada uno, como se añadieron. Después, los que no
+ * tienen capítulo, y al final los no canon (aunque guarden un capítulo, no se colocan en él).
+ */
 export function momentsView(story:Entry,chapters:ChapterRef[]){
  const byId=new Map(chapters.map(c=>[c.id,c]));
- const cards:MomentCard[]=(story.moments||[]).map((moment,index)=>({moment,index,chapter:(moment.chapter&&byId.get(moment.chapter))||null,cast:castOf(story,moment)}));
- cards.sort((a,b)=>(a.chapter?a.chapter.position:Infinity)-(b.chapter?b.chapter.position:Infinity)||a.index-b.index);
+ const cards:MomentCard[]=(story.moments||[]).map((moment,index)=>({moment,index,chapter:(!moment.noncanon&&moment.chapter&&byId.get(moment.chapter))||null,cast:castOf(story,moment)}));
+ const rank=(c:MomentCard)=>c.moment.noncanon?2:c.chapter?0:1;
+ cards.sort((a,b)=>rank(a)-rank(b)||(a.chapter?.position??0)-(b.chapter?.position??0)||a.index-b.index);
  const groups:MomentGroup[]=[];
  for(const card of cards){
-  const last=groups[groups.length-1];
-  if(last&&last.chapter?.id===card.chapter?.id)last.cards.push(card);else groups.push({chapter:card.chapter,cards:[card]});
+  const last=groups[groups.length-1],noncanon=!!card.moment.noncanon;
+  if(last&&last.noncanon===noncanon&&last.chapter?.id===card.chapter?.id)last.cards.push(card);else groups.push({chapter:card.chapter,noncanon,cards:[card]});
  }
  const seconds=cards.reduce((n,c)=>n+(c.moment.seconds||0),0);
- return {cards,groups,seconds,free:cards.filter(c=>c.moment.free).length};
+ const count=(k:MomentKind)=>cards.filter(c=>kindOf(c.moment)===k).length;
+ return {cards,groups,seconds,free:count('free'),noncanon:count('noncanon')};
 }
 
-export type MomentFilter={kind:'all'|'canon'|'free';character:string|null};
+/** `character` es el id de una ficha del álbum o `guest:<nombre>` para quien sale sin ficha. */
+export type MomentFilter={kind:'all'|MomentKind;character:string|null};
 export function filterCards(cards:MomentCard[],f:MomentFilter){
- return cards.filter(c=>(f.kind==='all'||(f.kind==='free')===c.moment.free)&&(!f.character||c.moment.characters.includes(f.character)));
+ const guest=f.character?.startsWith('guest:')?f.character.slice(6).toLocaleLowerCase('es'):null;
+ return cards.filter(c=>(f.kind==='all'||kindOf(c.moment)===f.kind)&&(!f.character||(guest!==null?(c.moment.guests||[]).some(g=>g.toLocaleLowerCase('es')===guest):c.moment.characters.includes(f.character))));
+}
+/** Quien sale sin ficha en el álbum, del que más sale al que menos (para el filtro). */
+export function momentGuests(cards:MomentCard[]){
+ const count=new Map<string,{name:string;n:number}>();
+ for(const c of cards)for(const name of c.moment.guests||[]){const k=name.toLocaleLowerCase('es');const x=count.get(k);if(x)x.n++;else count.set(k,{name,n:1});}
+ return [...count.values()].sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'es'));
 }
 /** Personajes que salen en algún momento, del que más sale al que menos (para el filtro). */
 export function momentCast(cards:MomentCard[]){

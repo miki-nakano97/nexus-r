@@ -81,6 +81,10 @@ export const entrySchema = z.object({
     forms: z.record(characterId, z.string().trim().max(100)).optional(),
     // Versión libre: el vídeo se inspira en la escena, pero en la historia no ocurre así.
     free: z.boolean().default(false),
+    // No canon: una escena de otra historia del mismo universo. No ocurre en esta, así que no tiene capítulo.
+    noncanon: z.boolean().optional(),
+    // Quién sale sin ficha en el álbum (personajes de otras historias del universo), por su nombre.
+    guests: z.array(z.string().trim().min(1).max(60, 'El nombre de un personaje admite hasta 60 caracteres.')).max(12, 'Un momento admite hasta 12 nombres de otros personajes.').optional(),
     seconds: z.number().finite().min(0).max(86400).optional(),
   })).max(200, 'Una historia admite hasta 200 momentos.').optional(),
   // Películas: datos del catálogo (Wikidata) y tu historial de visionados.

@@ -18,6 +18,15 @@
 
 .moment-card{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--st-panel);border:1px solid var(--st-line);border-radius:10px;overflow:hidden}
 .moment-card.free{border-style:dashed;border-color:color-mix(in srgb,var(--forge-gold) 45%,var(--st-line))}
+/* No canon: otras historias del mismo universo. Azul frío, y siempre con su nombre escrito. */
+.moment-card.noncanon{border-style:dashed;border-color:color-mix(in srgb,#8fb3e0 40%,var(--st-line))}
+.moment-card.noncanon .moment-free{border-color:#8fb3e0;color:#b9d0ee}
+.moment-group.noncanon>header{border-top-color:color-mix(in srgb,#8fb3e0 50%,transparent)}
+.moment-group.noncanon .moment-cap{color:#a9c4ea}
+.story-app .moment-group>header p{flex-basis:100%;margin:0;font-size:13px;color:var(--st-muted)}
+.moment-guest{display:inline-flex;align-items:center;min-height:28px;padding:3px 10px;border:1px dashed var(--st-line);border-radius:999px;font-size:12px;color:var(--st-muted)}
+.moment-kind{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;border:0}
+.moment-kind legend{font-size:13px;color:var(--st-muted);margin-bottom:6px}
 .story-app .moment-shot{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:0;overflow:hidden;background:#000}
 .story-app .moment-shot:hover{border-color:transparent}
 .moment-shot img,.moment-shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -53,6 +62,7 @@
 .story-app .moment-side h2{margin:0;font-family:var(--forge-serif);font-size:26px}
 .story-app .moment-side p{margin:0;line-height:1.6}
 .story-app .moment-free-note{padding:10px 12px;border:1px dashed color-mix(in srgb,var(--forge-gold) 55%,transparent);border-radius:8px;color:#e8cf9c;font-size:13px}
+.story-app .moment-free-note.noncanon{border-color:color-mix(in srgb,#8fb3e0 55%,transparent);color:#b9d0ee}
 .moment-side-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .story-app .moment-check{flex-direction:row;align-items:center;gap:8px;margin:2px 0;color:var(--st-muted)}
 .story-app .moment-check input{width:auto;accent-color:var(--st-red)}
