@@ -22,15 +22,15 @@ Las pestañas Personajes y Antagonistas son ahora una sola, **Álbum**, con nuev
 
 ## Momentos (18/12/2026)
 
-La pestaña **Momentos** reúne las escenas de la historia en vídeo, agrupadas por capítulo en el orden de la novela. Cada momento tiene portada, duración, título, qué ocurre y quién sale (con la forma que lleva en ese momento). Los que se inspiran en una escena pero no ocurren exactamente así llevan la marca **Versión libre**.
+La pestaña **Momentos** reúne las escenas de la historia en vídeo, agrupadas por capítulo en el orden de la novela. Cada momento tiene portada, duración, título, qué ocurre y quién sale (con la forma que lleva en ese momento). Los que se inspiran en una escena pero no ocurren exactamente así llevan la marca **Versión libre**. Los de otras historias del mismo universo son **No canon**: no tienen capítulo y van juntos al final, en «Mismo universo, otras historias».
 
 - Pulsa una tarjeta para verlo. En el reproductor, ← y → pasan al anterior y al siguiente, y Escape lo cierra. «Verlos seguidos» los encadena todos; «Leer el capítulo» abre el lector en su capítulo, y cada personaje abre su ficha del álbum en esa forma.
-- Arriba puedes ver solo los que son como en la historia, solo las versiones libres, o los de un personaje.
-- «Añadir momento» sube un MP4 (hasta 250 MB). Eliges el fotograma de la portada, el capítulo, el texto y quién sale. El lápiz de cada tarjeta lo edita o lo quita (el vídeo queda en Tus datos → Archivos sin usar).
+- Arriba puedes ver solo los que son como en la historia, solo las versiones libres, solo los no canon, o los de un personaje. Los personajes que salen sin ficha en el álbum (los de otras historias) se escriben por su nombre y también se pueden filtrar.
+- «Añadir momento» sube un MP4 (hasta 250 MB). Eliges el fotograma de la portada, cómo encaja (como en la historia, versión libre o no canon), el capítulo, el texto y quién sale. El lápiz de cada tarjeta lo edita o lo quita (el vídeo queda en Tus datos → Archivos sin usar).
 - En el álbum, la ficha de cada personaje enseña sus momentos.
 - La copia completa en un archivo no lleva los vídeos, para no hacerla enorme; están en las copias automáticas.
 
-En «Cuando el Cielo Olvidó Nuestro Nombre» hay 11 momentos (unos 6 minutos), de las alas de Xer en el capítulo 7 al entrenamiento con Riu del 45: el Guerrero del Dios Zorro y el despertar del Oni (16–19), el combate de Annie contra Darius y Diray en el torneo (29–31) y la Luna Sangrienta (32).
+En «Cuando el Cielo Olvidó Nuestro Nombre» hay 11 momentos (unos 6 minutos), de las alas de Xer en el capítulo 7 al entrenamiento con Riu del 45: el Guerrero del Dios Zorro y el despertar del Oni (16–19), el combate de Annie contra Darius y Diray en el torneo (29–31) y la Luna Sangrienta (32). Al final hay 4 no canon: El metal contra el tiempo, El puño de la esperanza (Sol), Emperador del Crepúsculo (Fran y Ciscou) y Horizonte Final (Amika).
 
 ## Fichas de personajes y transformaciones
 
