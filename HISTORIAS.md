@@ -20,6 +20,18 @@ Las pestañas Personajes y Antagonistas son ahora una sola, **Álbum**, con nuev
 
 «Cuando el Cielo Olvidó Nuestro Nombre» se indexó el 15/12/2026 a partir de su PDF (1209 páginas). Tiene 51 capítulos en La Forja, con 167.280 palabras (41 Terminados y 42–51 en Borrador). Su álbum tiene 132 fichas y 67 relaciones. Las 7 fichas y las 11 relaciones que ya existían se conservan tal cual, con el texto de la novela añadido debajo. Las imágenes de la carpeta LCA están colocadas, una por ficha o forma, y no hay personajes repetidos: Diray es una sola ficha (la posesión de Darius va dentro), y las posesiones de Cristof, Emy y Milio son las fichas de los tres demonios altos. La segunda tanda de LCA (18/12/2026) y la imagen que llegó después dieron imagen a los 36 objetos, símbolos y reliquias. La ficha anterior está en `Documents\NEXUS-copias\2026-12-15_album-cielo`.
 
+## Momentos (18/12/2026)
+
+La pestaña **Momentos** reúne las escenas de la historia en vídeo, agrupadas por capítulo en el orden de la novela. Cada momento tiene portada, duración, título, qué ocurre y quién sale (con la forma que lleva en ese momento). Los que se inspiran en una escena pero no ocurren exactamente así llevan la marca **Versión libre**.
+
+- Pulsa una tarjeta para verlo. En el reproductor, ← y → pasan al anterior y al siguiente, y Escape lo cierra. «Verlos seguidos» los encadena todos; «Leer el capítulo» abre el lector en su capítulo, y cada personaje abre su ficha del álbum en esa forma.
+- Arriba puedes ver solo los que son como en la historia, solo las versiones libres, o los de un personaje.
+- «Añadir momento» sube un MP4 (hasta 250 MB). Eliges el fotograma de la portada, el capítulo, el texto y quién sale. El lápiz de cada tarjeta lo edita o lo quita (el vídeo queda en Tus datos → Archivos sin usar).
+- En el álbum, la ficha de cada personaje enseña sus momentos.
+- La copia completa en un archivo no lleva los vídeos, para no hacerla enorme; están en las copias automáticas.
+
+En «Cuando el Cielo Olvidó Nuestro Nombre» hay 11 momentos (unos 6 minutos), de las alas de Xer en el capítulo 7 al entrenamiento con Riu del 45: el Guerrero del Dios Zorro y el despertar del Oni (16–19), el combate de Annie contra Darius y Diray en el torneo (29–31) y la Luna Sangrienta (32).
+
 ## Fichas de personajes y transformaciones
 
 La pestaña Antagonistas reúne sus fichas por separado. En Editar historia puedes usar Añadir antagonista o cambiar la Sección de un personaje existente; conserva su descripción, imágenes y transformaciones. Los personajes anteriores permanecen en Personajes hasta que elijas cambiarlos. Verificación: TypeScript, compilación y 63 pruebas de regresión superadas.
