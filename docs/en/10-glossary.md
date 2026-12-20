@@ -17,6 +17,9 @@ The words that appear in the documentation, in plain language. Where the interfa
 | **Momentos** (Moments) | In Stories, the scene videos of a story, each placed in its chapter |
 | **Rutina** (Routine) | The section that shows where your time goes in front of the PC, with what the observer records |
 | **Observador** (Observer) | The part of `NEXUS-R.exe` that records which window is in front of you and takes screenshots, which a local AI reads. It never records keystrokes and nothing leaves the PC |
+| **Colección** (Collection) | In Gaming, a list of games with whatever name you give it. Together with favourites, it is used to filter the library |
+| **Modo minimalista** (Minimalist mode) | The way of viewing NEXUS with less decoration and less text. It is on by default and is changed in Customise («Personalizar») |
+| **NEXUS AI** | The questions about your own archive. The answers are calculated by NEXUS; a local AI only understands the question |
 | **Nivel NEXUS** (NEXUS Level) | Your level, calculated from the experience that hours, achievements, episodes, words, bunker days… give |
 | **Programa** (Program) | `NEXUS-R.exe`: the window of its own in which the web app opens, without a browser. It stays in the tray and, with the "always on" task installed, starts with Windows |
 | **Bloqueo «solo el programa»** ("program-only" lock) | With it, on the PC only the NEXUS-R window can open the web app; a browser gets a notice |

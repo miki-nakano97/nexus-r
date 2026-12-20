@@ -11,8 +11,8 @@ Una barra lateral con las secciones y, en cada una, tus datos. La interfaz es ne
 | Sección | Dirección | Qué hay |
 |---|---|---|
 | Archivo | `/` | La portada: cifras que cuentan hacia arriba, «Ahora mismo» (lo último de cada mundo), vitrina de juegos al 100 %, actividad reciente, «Tal día como hoy» |
-| Gaming | `/?s=game` | Biblioteca de Steam y fichas manuales, horas por semana, logros, ruleta «¿A qué juego hoy?», modo cine |
-| Ruleta LoL | `/?s=lol` | Sorteo de campeón, build coherente y equipos (5 vs 5, 4 vs 4, 3 vs 3, Grieta o ARAM) y la pestaña **Nexus-R** del bot |
+| Gaming | `/?s=game` | Biblioteca de Steam y fichas manuales, favoritos y colecciones propias, horas por semana, calendario anual de juego, logros, ruleta «¿A qué juego hoy?», modo cine |
+| Ruleta LoL | `/?s=lol` | Sorteo de campeón (con skins al azar), build coherente con su oro y equipos (5 vs 5, 4 vs 4, 3 vs 3, Grieta o ARAM), con grupos de jugadores guardados y una presentación tipo duelo, y la pestaña **Nexus-R** del bot |
 | Anime | `/anime` | Series con temporadas y episodios, catálogo de Kitsu |
 | Películas | `/?s=movie` | Vistas, por ver y favoritas, catálogo de Wikidata |
 | Historias | `/stories` | PDF con lector; **La Forja** (taller de capítulos con autoguardado, relaciones y cronología); el **Álbum** (las fichas del mundo de la historia en nueve secciones, de personajes principales a escenarios) y **Momentos** (vídeos de escenas, cada uno colocado en su capítulo) |
@@ -29,6 +29,8 @@ Por encima de las secciones hay una capa de juego que se calcula con los datos q
 - **Tu universo**: todo el archivo dibujado como una galaxia en la que cada estrella es una ficha.
 - **Recap**: un repaso tipo historia con una tarjeta para guardar como imagen.
 - **Paleta de comandos**: Ctrl/⌘+K para buscar e ir a cualquier sitio.
+- **Personalizar**: color de acento, modo minimalista (viene encendido y quita adornos y texto secundario), interfaz más grande, menos animaciones y qué tarjetas enseña la portada y en qué orden. Se guarda en cada dispositivo.
+- **NEXUS AI**: siete preguntas hechas sobre tu archivo (qué juegos tienes cerca del 100 %, qué has jugado esta semana, qué anime puedes terminar pronto…) y, en el PC, una pregunta libre. Una IA local solo decide a cuál de las siete se parece tu pregunta: los números los calcula NEXUS con tus datos, y la IA no los ve.
 
 ## De dónde salen los datos
 
@@ -43,6 +45,7 @@ Por encima de las secciones hay una capa de juego que se calcula con los datos q
 | Disciplina | Bunker Diario, en tu PC | No |
 | Nexus-R | El bot, en tu PC | No |
 | Rutina | El observador de `NEXUS-R.exe` y una IA local (Ollama) | No. Nada sale del PC |
+| NEXUS AI | Tus propios datos, ya cargados; para la pregunta libre, una IA local (Ollama) | No. Nada sale del PC |
 
 Los logros solo los escribe el servidor al revisar Steam: no se pueden editar a mano.
 

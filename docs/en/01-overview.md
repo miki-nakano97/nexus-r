@@ -14,7 +14,7 @@ A web app that lives on your own PC and opens in its own window, like any other 
 
 It has "worlds", each with its own section:
 
-- **Gaming**: your Steam library (hours and achievements, fetched with your Steam key) and the PlayStation games you add by hand.
+- **Gaming**: your Steam library (hours and achievements, fetched with your Steam key) and the PlayStation games you add by hand, with favourites, your own collections and a yearly calendar of what you played.
 - **LoL Roulette** («Ruleta LoL»): draws a champion, a build and teams for League of Legends, and has the tab for the Nexus-R bot.
 - **Anime**: series, seasons and episodes, with the Kitsu catalogue.
 - **Movies** («Películas»): watched and to-watch, with the Wikidata catalogue.

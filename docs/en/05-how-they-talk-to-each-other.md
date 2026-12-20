@@ -12,7 +12,7 @@ The three pieces are independent programs. The link between them is minimal on p
 | 47913 | Bunker Diario | Discipline summary and photos | This PC only |
 | 47914 | Nexus-R (bot) | Bot summary | This PC only |
 | 47915 | Routine (the observer, inside `NEXUS-R.exe`) | What the observer records: times, screenshots and summaries | This PC only, and only with a key that changes on every start |
-| 11434 and 11435 | Ollama | The local AI that reads Routine's screenshots. The second is light mode, which does not use the graphics card | This PC only |
+| 11434 and 11435 | Ollama | The local AI that reads Routine's screenshots and classifies the free question in NEXUS AI. The second is Routine's light mode, which does not use the graphics card | This PC only |
 
 All of them listen on `127.0.0.1` (loopback): they cannot be seen from another machine.
 
@@ -60,6 +60,12 @@ Routine differs from the other two links. It is not provided by a separate progr
 - Writing requires NEXUS's own header, the same origin and a small JSON body. Responses are not cached.
 - The screenshots are read by an AI that runs on the same PC (Ollama). Nothing the observer sees leaves the computer, and it never records keystrokes or what is typed.
 - It is off until it is turned on in the Routine section.
+
+## NEXUS-R ↔ the local AI (NEXUS AI)
+
+- The free question in NEXUS AI goes to `/__nexus/ai`, which only serves this PC (the same checks as Routine; a paired phone receives a 403) and one question at a time.
+- The server passes it to Ollama at `127.0.0.1:11434` and sends only the text of the question: no entries, no history. The AI answers with one of eight labels and it is the browser that calculates the answer from the data it already had.
+- Without Ollama or without the model, the free question does not work and the seven ready-made questions remain, which use no AI.
 
 ## The common security rules
 

@@ -11,8 +11,8 @@ A sidebar with the sections and, in each one, your data. The interface is black 
 | Section | Address | What is in it |
 |---|---|---|
 | Archive («Archivo») | `/` | The home page: figures that count upwards, «Ahora mismo» ("Right now": the latest from each world), showcase of 100 % games, recent activity, «Tal día como hoy» ("On this day") |
-| Gaming | `/?s=game` | Steam library and manual entries, hours per week, achievements, the «¿A qué juego hoy?» ("Which game today?") roulette, cinema mode |
-| LoL Roulette («Ruleta LoL») | `/?s=lol` | Draw of champion, coherent build and teams (5 vs 5, 4 vs 4, 3 vs 3, Rift or ARAM) and the **Nexus-R** tab for the bot |
+| Gaming | `/?s=game` | Steam library and manual entries, favourites and your own collections, hours per week, a yearly play calendar, achievements, the «¿A qué juego hoy?» ("Which game today?") roulette, cinema mode |
+| LoL Roulette («Ruleta LoL») | `/?s=lol` | Draw of champion (with random skins), coherent build with its gold cost, and teams (5 vs 5, 4 vs 4, 3 vs 3, Rift or ARAM), with saved player groups and a duel-style presentation, and the **Nexus-R** tab for the bot |
 | Anime | `/anime` | Series with seasons and episodes, Kitsu catalogue |
 | Movies («Películas») | `/?s=movie` | Watched, to-watch and favourites, Wikidata catalogue |
 | Stories («Historias») | `/stories` | PDFs with a reader; **The Forge** («La Forja», chapter workshop with autosave, relationships and timeline); the **Album** («Álbum», the entries of the story's world in nine sections, from main characters to settings) and **Moments** («Momentos», scene videos, each placed in its chapter) |
@@ -29,6 +29,8 @@ On top of the sections there is a game layer calculated from the data you alread
 - **Your universe** («Tu universo»): the whole archive drawn as a galaxy in which every star is an entry.
 - **Recap**: a story-style review with a card you can save as an image.
 - **Command palette**: Ctrl/⌘+K to search for and go to anywhere.
+- **Customise** («Personalizar»): accent colour, minimalist mode (on by default; it removes decoration and secondary text), a larger interface, fewer animations, and which cards the home page shows and in what order. It is saved on each device.
+- **NEXUS AI**: seven ready-made questions about your archive (which games are close to 100 %, what you played this week, which anime you can finish soon…) and, on the PC, a free question. A local AI only decides which of the seven your question resembles: the numbers are calculated by NEXUS from your data, and the AI does not see them.
 
 ## Where the data comes from
 
@@ -43,6 +45,7 @@ On top of the sections there is a game layer calculated from the data you alread
 | Discipline | Bunker Diario, on your PC | No |
 | Nexus-R | The bot, on your PC | No |
 | Routine | The observer in `NEXUS-R.exe` and a local AI (Ollama) | No. Nothing leaves the PC |
+| NEXUS AI | Your own data, already loaded; for the free question, a local AI (Ollama) | No. Nothing leaves the PC |
 
 Achievements are written only by the server when it checks Steam: they cannot be edited by hand.
 

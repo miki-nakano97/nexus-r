@@ -12,7 +12,7 @@ Las tres piezas son programas independientes. La unión es mínima a propósito:
 | 47913 | Bunker Diario | Resumen de disciplina y fotos | Solo este PC |
 | 47914 | Nexus-R (bot) | Resumen del bot | Solo este PC |
 | 47915 | Rutina (el observador, dentro de `NEXUS-R.exe`) | Lo que apunta el observador: tiempos, capturas y resúmenes | Solo este PC y solo con una clave que cambia en cada arranque |
-| 11434 y 11435 | Ollama | La IA local que lee las capturas de la Rutina. El segundo es el modo ligero, que no usa la gráfica | Solo este PC |
+| 11434 y 11435 | Ollama | La IA local que lee las capturas de la Rutina y clasifica la pregunta libre de NEXUS AI. El segundo es el modo ligero de la Rutina, que no usa la gráfica | Solo este PC |
 
 Todos escuchan en `127.0.0.1` (loopback): desde otra máquina no se ven.
 
@@ -60,6 +60,12 @@ La Rutina es distinta de las otras dos uniones. No la da un programa aparte, sin
 - Para escribir hacen falta la cabecera propia de NEXUS, el mismo origen y un cuerpo pequeño en JSON. Las respuestas no se guardan en caché.
 - Las capturas las lee una IA que corre en el mismo PC (Ollama). Nada de lo que ve el observador sale del ordenador, y nunca registra teclas ni lo que se escribe.
 - Está apagado hasta que se enciende en la sección Rutina.
+
+## NEXUS-R ↔ la IA local (NEXUS AI)
+
+- La pregunta libre de NEXUS AI va a `/__nexus/ai`, que solo atiende a este PC (mismas comprobaciones que la Rutina; un móvil emparejado recibe un 403) y de una en una.
+- El servidor se la pasa a Ollama en `127.0.0.1:11434` y solo le manda el texto de la pregunta: ni fichas, ni historial. La IA contesta con una de ocho etiquetas y es el navegador quien calcula la respuesta con los datos que ya tenía.
+- Sin Ollama o sin el modelo, la pregunta libre no funciona y quedan las siete preguntas hechas, que no usan IA.
 
 ## Las reglas de seguridad comunes
 

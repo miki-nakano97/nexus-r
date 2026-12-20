@@ -17,6 +17,9 @@ Las palabras que aparecen en la documentación, en llano.
 | **Momentos** | En Historias, los vídeos de escenas de una historia, cada uno colocado en su capítulo |
 | **Rutina** | La sección que enseña en qué se te va el tiempo delante del PC, con lo que apunta el observador |
 | **Observador** | La parte de `NEXUS-R.exe` que apunta qué ventana tienes delante y hace capturas, que lee una IA local. Nunca registra teclas y nada sale del PC |
+| **Colección** | En Gaming, una lista de juegos con el nombre que tú le pongas. Junto con los favoritos, sirve para filtrar la biblioteca |
+| **Modo minimalista** | La forma de ver NEXUS con menos adornos y menos texto. Viene encendido y se cambia en Personalizar |
+| **NEXUS AI** | Las preguntas sobre tu propio archivo. Las respuestas las calcula NEXUS; una IA local solo entiende la pregunta |
 | **Nivel NEXUS** | Tu nivel, calculado con la experiencia que dan horas, logros, episodios, palabras, días de búnker… |
 | **Programa** | `NEXUS-R.exe`: la ventana propia en la que se abre la web, sin navegador. Se queda en la bandeja y, con la tarea «siempre encendido» instalada, arranca con Windows |
 | **Bloqueo «solo el programa»** | Con él, en el PC solo la ventana de NEXUS-R puede abrir la web; un navegador recibe un aviso |

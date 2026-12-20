@@ -14,7 +14,7 @@ Una web que vive en tu propio PC y se abre en su propia ventana, como un program
 
 Tiene «mundos», cada uno con su sección:
 
-- **Gaming**: tu biblioteca de Steam (horas y logros, traídos con tu clave de Steam) y los juegos de PlayStation que añadas a mano.
+- **Gaming**: tu biblioteca de Steam (horas y logros, traídos con tu clave de Steam) y los juegos de PlayStation que añadas a mano, con favoritos, colecciones propias y un calendario anual de lo jugado.
 - **Ruleta LoL**: sortea campeón, build y equipos para League of Legends, y tiene la pestaña del bot Nexus-R.
 - **Anime**: series, temporadas y episodios, con el catálogo de Kitsu.
 - **Películas**: vistas y por ver, con el catálogo de Wikidata.
