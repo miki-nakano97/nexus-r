@@ -14,12 +14,13 @@ db.exec('CREATE TABLE steam_connections (user TEXT PRIMARY KEY,steam_id TEXT NOT
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0003_activity.sql'),'utf8'));
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0004_achievements.sql'),'utf8'));
 db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0005_writing.sql'),'utf8'));
+db.exec((await import('node:fs')).readFileSync(path.join(root,'drizzle','0006_cloud.sql'),'utf8'));
 const objects=new Map();let batchQueue=Promise.resolve();
 globalThis.testUser='test-miki';
 globalThis.testEnv={
  NEXUS_SECRET: 'ab'.repeat(32),
  DB:{
-  prepare(sql){return {bind(...values){return {async run(){return db.prepare(sql).run(...values)},async all(){return {results:db.prepare(sql).all(...values)}}}},async all(){return {results:db.prepare(sql).all()}}};},
+  prepare(sql){return {bind(...values){return {async first(){return db.prepare(sql).get(...values)??null},async run(){return db.prepare(sql).run(...values)},async all(){return {results:db.prepare(sql).all(...values)}}}},async all(){return {results:db.prepare(sql).all()}}};},
   // D1 runs each batch atomically; concurrent batches (four achievement checks at once) are serialized here too.
   batch(statements){const run=batchQueue.then(async()=>{db.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());db.exec('COMMIT');return results;}catch(e){db.exec('ROLLBACK');throw e;}});batchQueue=run.catch(()=>{});return run;}
  },
@@ -37,7 +38,7 @@ const plugin={name:'test-boundaries',setup(b){
  b.onResolve({filter:/chatgpt-auth$/},()=>({path:'auth',namespace:'mock'}));
  b.onLoad({filter:/.*/,namespace:'mock'},a=>({contents:a.path==='env'?'export const env=globalThis.testEnv':'export async function getChatGPTUser(){return globalThis.testUser?{userId:globalThis.testUser}:null}',loader:'js'}));
 }};
-for(const name of ['entries','files','steam','health','steam-art','activity','files/orphans','achievements','chapters'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
+for(const name of ['game-shelves','me','entries','files','steam','health','steam-art','activity','files/orphans','achievements','chapters'])await build({entryPoints:[path.join(root,'app/api',name,'route.ts')],outfile:path.join(out,name+'.mjs'),bundle:true,platform:'node',format:'esm',plugins:[plugin],logLevel:'silent'});
 const mod=async name=>import(pathToFileURL(path.join(out,name+'.mjs')).href+'?audit='+Date.now());
 const entries=await mod('entries'),files=await mod('files'),steam=await mod('steam'),health=await mod('health'),art=await mod('steam-art'),activityRoute=await mod('activity');
 const activity=async(query='')=>(await (await activityRoute.GET(req('/api/activity'+query))).json());
@@ -388,6 +389,39 @@ test('deleting a story deletes its chapters but keeps the writing history',async
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM story_chapters WHERE user=? AND story=?').get('test-miki','story-forge').n,0);
  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM writing_log WHERE user=?').get('test-miki').n,before);
  assert.deepEqual((await chapterGet('/api/chapters?view=summary')).stories,{});
+});
+test('calendar reads old years, handles timestamp ties and isolates users',async()=>{
+ const q='?calendar=1&since=2019-01-01T00:00:00.000Z&until=2020-01-01T00:00:00.000Z';
+ const insert=db.prepare("INSERT INTO game_activity (user,id,game,title,kind,at,delta,total,source) VALUES (?,?, 'a','Ejemplo','playtime',?,1,1,'manual')");
+ const stamp='2019-05-01T10:00:00.000Z';
+ const user=globalThis.testUser;
+ for(let i=0;i<1003;i++)insert.run(user,'old-'+i,stamp);
+ insert.run('other','other-old',stamp);insert.run(user,'year-end','2020-01-01T00:00:00.000Z');
+ const page=await activity(q);
+ assert.equal(page.games.length,1000);assert.equal(page.more,true);assert.equal(page.first,stamp);
+ const last=page.games.at(-1),rest=await activity(q+'&before='+last.at+'&cursor='+last.id);
+ assert.equal(rest.more,false);assert.equal(rest.games.length,3);
+ assert.equal(new Set([...page.games,...rest.games].map(e=>e.id)).size,1003);
+ assert.equal((await activityRoute.GET(req('/api/activity?calendar=1&since=2019-01-01&until=2022-01-01'))).status,400);
+});
+test('game shelves: profile edits, revision conflicts, isolation, Steam and removal',async()=>{
+ const api=await mod('game-shelves'),me=await mod('me');
+ const path='/api/game-shelves';
+ const read=async()=>await (await api.GET(req(path))).json();
+ const post=data=>api.POST(req(path,'POST',data));
+ const original=globalThis.testUser;
+ const data={revision:0,lists:[{id:crypto.randomUUID(),name:'Pendientes',games:['steam-123']}],favorites:['steam-123']};
+ assert.equal((await post(data)).status,200);
+ assert.equal((await post(data)).status,409);
+ assert.equal((await me.POST(req('/api/me','POST',{name:'Alex',psn:''}))).status,200);
+ assert.deepEqual(await read(),{...data,revision:1});
+ try{globalThis.testUser='other';assert.deepEqual(await read(),{revision:0,lists:[],favorites:[]});}
+ finally{globalThis.testUser=original;}
+ assert.equal((await post({...data,revision:1,lists:[...data.lists,...data.lists]})).status,400);
+ assert.equal((await post({...data,revision:1,lists:[]})).status,200);
+ assert.equal((await (await me.GET(req('/api/me'))).json()).name,'Alex');
+ assert.equal((await read()).revision,2);
+ assert.ok((await list()).some(x=>x.id==='steam-123'));
 });
 test('delete records and then unreferenced uploads',async()=>{for(const e of await list())assert.equal((await entries.DELETE(req('/api/entries?id='+e.id,'DELETE'))).status,200);assert.equal((await list()).length,0);for(const url of [pdfUrl,pngUrl]){assert.equal((await files.DELETE(req(url,'DELETE'))).status,200);assert.equal((await files.GET(req(url))).status,404);}});
 let failed=0;

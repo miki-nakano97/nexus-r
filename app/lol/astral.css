@@ -1,0 +1,342 @@
+/* Observatorio de la ruleta */
+.lol{--gold:#efd192;--ice:#81eee3;--night:#07131f;--w-lol:var(--gold);container-type:inline-size}
+.astral-heading,.astral-filters,.astral-filters label,.astral-buttons,.astral-recent,.astral-stage button{display:flex;align-items:center}
+.astral-heading{justify-content:space-between;margin:0 0 14px}
+.astral-heading h1{font:650 clamp(30px,4vw,46px)/1.08 Barlow,Arial,sans-serif;letter-spacing:-.04em;text-transform:none;margin:0}
+.astral-heading em{font-style:normal;color:var(--gold)}
+.astral-heading span,.astral-recent>span{font:12px 'IBM Plex Mono',monospace;color:#aaa9b4}
+.lol .lol-tabs{margin-bottom:18px;border-color:#323137}
+.lol .lol-tabs button{font:500 15px Barlow,Arial,sans-serif;min-height:44px}
+.lol .lol-tabs button.selected{color:var(--gold);border-color:var(--gold)}
+.astral-filters{margin:0 0 15px;padding:0;gap:12px 24px;flex-wrap:wrap;border:0;min-width:0}
+.astral-filters label{gap:9px;color:#a6a8b5;font-size:14px}
+.astral-filters select{color:#f3f1ea;font:500 14px Barlow,Arial,sans-serif;background:#18191f;border:1px solid #353740;padding:8px 10px;border-radius:6px;max-width:100%}
+.astral-filters .lol-pool-toggle{margin-left:auto}
+.astral-filters:disabled{opacity:.55}
+.astral-stage{--duration:3650ms;position:relative;isolation:isolate;overflow:hidden;background:var(--night);height:clamp(480px,60vh,690px);border:1px solid #73603e;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:34px 20px 30px;text-align:center;color:#fff4d8}
+.astral-stage.swift{--duration:1050ms}
+.astral-sky,.astral-art,.astral-stage:after,.astral-edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.astral-sky{z-index:-4}
+.astral-art{z-index:-3;background-size:cover;background-position:center 25%}
+.astral-stage:after{content:'';z-index:-2;background:linear-gradient(180deg,#04091888,transparent 23%,transparent 42%,#04101edb 77%,#050a14 100%),radial-gradient(ellipse,transparent 30%,#040913a6)}
+.astral-stage.chosen:after{background:linear-gradient(180deg,#05081199,transparent 30%,#030b1670 50%,#030913f0 86%),radial-gradient(ellipse,transparent 18%,#050812b8)}
+.astral-edge{inset:8px;width:auto;height:auto;z-index:-1;border:1px solid #e8c98338;border-radius:9px;mask-image:linear-gradient(120deg,black,transparent 34%,transparent 66%,black)}
+.astral-count,.astral-speed{position:absolute;top:21px;font:500 13px Barlow,Arial,sans-serif;color:#d4e5e6}
+.astral-count{left:26px;padding:9px 0}
+.astral-count:before{content:'✦';color:var(--gold);margin-right:8px}
+.astral-speed{right:18px;gap:7px;padding:9px;border-radius:7px}
+.astral-speed[aria-pressed=true]{color:var(--ice);background:#102e3abf}
+.astral-speed:hover,.astral-recent button:hover{color:white;background:#ffffff14}
+.astral-wheel{height:63%;aspect-ratio:1;max-width:100%;min-height:0;position:relative;flex:0 1 auto;filter:drop-shadow(0 0 20px #1ce5de4a)}
+.astral-wheel svg{display:block;width:100%;height:100%;overflow:visible}
+.astral-outer,.astral-inner,.astral-prism{transform-origin:50% 50%;transform-box:fill-box}
+.astral-outer{animation:astral-rotate 80s linear infinite}
+.astral-inner{animation:astral-rotate 52s linear infinite reverse}
+.astral-prism{animation:astral-breathe 3.6s ease-in-out infinite;filter:drop-shadow(0 0 10px #1cfaf9)}
+.astral-stars{animation:astral-glow 4s ease-in-out infinite alternate}
+.astral-veil{animation:astral-wind 14s ease-in-out infinite alternate}
+.drawing .astral-outer{animation:astral-charge var(--duration) cubic-bezier(.36,.03,.19,1) both}
+.drawing .astral-inner{animation:astral-counter var(--duration) cubic-bezier(.34,0,.2,1) both}
+.drawing .astral-prism{animation:astral-focus var(--duration) ease both}
+.drawing .astral-sky{animation:astral-rush var(--duration) ease both}
+.chosen .astral-wheel{flex:1;min-height:0;width:100%;filter:none;pointer-events:none}.chosen.has-art .astral-wheel{position:absolute;inset:0;height:100%}
+.chosen .astral-wheel svg{height:100%;opacity:.9}.chosen.has-art .astral-wheel svg{display:none}
+.chosen .astral-copy{margin-top:auto}
+.astral-burst{position:absolute;left:50%;top:46%;width:0;height:0;pointer-events:none}
+.astral-burst i{display:none}
+.chosen .astral-burst i{display:block;position:absolute;transform-origin:top;width:2px;height:130px;background:linear-gradient(#fff4c2,transparent);animation:astral-spark .85s ease-out both}
+.astral-copy{position:relative;max-width:100%;z-index:1}
+.astral-caption{display:flex;justify-content:center;align-items:center;gap:14px;color:var(--gold);font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.18em;text-transform:uppercase}
+.astral-caption:before,.astral-caption:after{content:'';width:54px;height:1px;background:linear-gradient(90deg,transparent,#f5d892)}
+.astral-caption:after{transform:rotate(180deg)}
+.astral-copy h2{color:#fffaed;text-shadow:0 3px 22px #000;margin:9px 0 4px;font:500 clamp(36px,5.2cqw,68px)/1.08 Georgia,serif;letter-spacing:-.045em;text-transform:none;overflow-wrap:anywhere}
+.drawing h2{animation:astral-tick .105s ease-out both}
+.chosen h2{animation:astral-title .6s ease-out both}
+.astral-info{color:#f5dcaa;font:italic 18px/1.35 Georgia,serif}
+.astral-info span{display:block;color:#cadcdd;font:500 14px/1.45 Barlow,Arial,sans-serif;margin:8px 0}
+.astral-buttons{justify-content:center;gap:12px;flex-wrap:wrap;margin-top:5px}
+.astral-buttons button{position:relative;justify-content:center;min-height:49px;min-width:182px;gap:10px;padding:12px 22px;border-radius:6px;font:700 15px Barlow,Arial,sans-serif;letter-spacing:.03em;transition:box-shadow .25s,transform .25s}
+.astral-go{background:linear-gradient(115deg,#c99450,#ffebaf 47%,#d1a15d);color:#171509;box-shadow:0 0 30px #ffc96729,inset 0 0 0 1px #ffefbf}
+.astral-go:before{content:'';position:absolute;inset:4px;border:1px solid #75521670;border-radius:3px}
+.astral-build{border:1px solid #79d4d8;color:#adf9f2;background:#0b2836e6}
+.astral-buttons button:hover{transform:translateY(-2px);box-shadow:0 3px 25px #ffda7c55}
+.astral-recent{flex-wrap:wrap;margin:15px 0;gap:6px}
+.astral-recent>span{margin-right:8px}
+.astral-recent button{font-size:14px;padding:8px 10px;color:#c9c8ce;border-radius:5px}
+.astral-recent button:first-of-type{color:var(--gold)}
+.lol :is(button,input,select):focus-visible{outline:2px solid var(--ice);outline-offset:3px}
+.lol .lol-panel .roulette-actions .primary{background:linear-gradient(115deg,#d9af66,#ffedb9);color:#111a21;border-radius:5px}
+.lol .lol-build,.lol .lol-team,.lol .lol-name-reel{border-radius:10px}
+.lol .lol-build{background:linear-gradient(120deg,#0d2230,#0e121c 65%);border-color:#665434}
+.lol .lol-team{background:linear-gradient(155deg,#102841,#0c101b 65%);border-top-color:#6ab7ff}
+.lol .lol-team.red{background:linear-gradient(155deg,#381a28,#160f18 65%);border-top-color:#ff7386}
+.lol .lol-name-reel{background:radial-gradient(ellipse at 50% 0,#164153,#070f1c);border-color:#8f7547}
+.lol .lol-items li{border-radius:6px;padding:10px 4px;background:#ffffff05}
+.lol .lol-items img{border-radius:6px;box-shadow:0 6px 20px #0007}
+.lol .lol-legal{font-size:12px;line-height:1.55;color:#9697a1}
+@keyframes astral-rotate{to{transform:rotate(360deg)}}
+@keyframes astral-breathe{50%{transform:translateY(-4px) scale(1.05);filter:drop-shadow(0 0 18px #3cfdf3)}}
+@keyframes astral-wind{to{transform:translateX(65px) skewX(-5deg);opacity:.5}}
+@keyframes astral-glow{to{opacity:.3}}
+@keyframes astral-charge{to{transform:rotate(1440deg)}}
+@keyframes astral-counter{to{transform:rotate(-1080deg)}}
+@keyframes astral-focus{0%{transform:scale(1)}45%{transform:scale(.62) rotate(180deg)}88%{transform:scale(1.15) rotate(360deg)}100%{transform:scale(1.4) rotate(360deg);filter:drop-shadow(0 0 25px white)}}
+@keyframes astral-rush{to{transform:scale(1.19);filter:saturate(1.4)}}
+@keyframes astral-spark{from{transform:rotate(var(--angle)) translateY(28%) scaleY(.18)}to{opacity:0;transform:rotate(var(--angle)) translateY(var(--reach)) scaleY(1.2)}}
+@keyframes astral-tick{from{transform:translateY(-4px)}}
+@keyframes astral-title{from{opacity:0;letter-spacing:.04em;transform:translateY(12px)}}
+@container(max-width:720px){
+ .lol .lol-tabs{display:grid;grid-template-columns:repeat(4,1fr)}
+ .lol .lol-tabs button{justify-content:center;font-size:13px;padding:8px 2px;gap:4px}
+ .astral-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+ .astral-filters label{flex-wrap:wrap;min-width:0;font-size:13px;gap:5px}
+ .astral-filters select{width:100%;font-size:14px}
+ .astral-filters .lol-pool-toggle{grid-column:1/-1;width:100%;justify-content:space-between;flex-wrap:wrap}
+ .astral-stage{padding:53px 12px 25px;height:clamp(445px,60svh,545px)}
+ .astral-count{left:16px;top:12px}
+ .astral-speed{right:10px;top:12px}
+ .astral-caption{gap:6px;font-size:10px}
+ .astral-caption:before,.astral-caption:after{width:22px}
+ .astral-copy h2{font-size:clamp(30px,8cqw,42px)}
+ .astral-buttons{gap:7px}
+ .astral-buttons button{min-width:126px;padding:11px 15px;font-size:14px}
+ .astral-info{font-size:16px}
+}
+@container(max-width:460px){.lol .lol-tabs svg{display:none}.astral-recent>span{width:100%}}
+@media(prefers-reduced-motion:reduce){.lol *{animation:none!important;transition:none!important}}
+.nx-still .lol *{animation:none!important;transition:none!important}
+.nx-still .astral-burst,.nx-still .astral-stars{display:none}
+@media(prefers-reduced-motion:reduce){.astral-burst{display:none}}
+/* Carril de nombres */
+.drawing .astral-copy{width:100%}
+.draft-track{position:relative;overflow:hidden;padding:22px 0 14px;mask-image:linear-gradient(90deg,transparent,#0003 25%,#000 42% 58%,#0003 75%,transparent)}
+.draft-track svg{position:absolute;top:0;left:calc(50% - 10px);color:var(--gold)}
+.draft-track>div{display:flex;width:clamp(182px,25cqw,304px);margin:auto}
+.draft-track span{flex:0 0 100%;min-width:0;font:500 clamp(20px,2.7cqw,34px)/1.35 Georgia,serif;color:#fff9e8;text-shadow:0 1px 9px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft-track:after{content:"";position:absolute;inset:auto 0 2px;height:1px;background:linear-gradient(90deg,transparent 35%,#ffd383,transparent 65%)}
+/* Taller */
+.draft-controls,.draft-format,.draft-players{background:linear-gradient(130deg,#102334,#08121d 80%);border:1px solid #2e4352;border-radius:14px;min-width:0;padding:clamp(14px,2cqw,28px)}
+.draft-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.draft-controls .lol-filters,.draft-controls .roulette-actions,.draft-teams .roulette-actions{justify-content:center}
+.draft-controls .lol-filters{align-items:end}
+.draft-controls select,.draft-players textarea{background:#060f19;border:1px solid #344858;border-radius:6px;max-width:none;width:100%}
+.draft-controls .lol-toggle,.draft-format .lol-toggle{background:#06101b;border-color:#314658;border-radius:7px;flex-wrap:wrap}
+.draft-controls .lol-toggle button,.draft-format .lol-toggle button{border-radius:5px;color:#b1c6d6;flex:auto;transition:background .18s}
+.lol .lol-toggle button.selected{background:#18383f;color:#96f4ea;box-shadow:inset 0 0 0 1px #467676}
+.draft-forge{position:relative;isolation:isolate;overflow:hidden;border:1px solid #806944;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:6cqw;min-height:clamp(330px,44vh,540px);padding:36px 16px}
+.draft-forge:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#02132344,#031223dd 85%)}
+.forge-seal,.forge-orbit,.forge-orbit i{display:grid;place-items:center;border:1px solid #cfa969;border-radius:50%;position:relative;color:var(--gold)}
+.forge-seal{flex:none;width:198px;height:198px;background:radial-gradient(#16888c88,#061725bb 49%,#07132099);box-shadow:0 0 54px #39eadd33,inset 0 0 25px #081622}
+.forge-seal>svg{color:#bcfff8;filter:drop-shadow(0 0 12px #61ecea)}
+.forge-orbit{position:absolute;inset:33px;border-color:#947a50}
+.forge-orbit i{position:absolute;width:42px;height:42px;background:#0c1a29;box-shadow:0 0 0 4px #07111b}
+.forge-orbit:before{content:"";position:absolute;inset:-11px;border:2px dashed #75dcd694;border-radius:50%;animation:forge-turn 90s linear infinite}
+@keyframes forge-turn{to{transform:rotate(360deg)}}
+.forge-text{width:min(42%,430px)}
+.forge-text h2{margin:12px 0;color:#fff6e2;font:400 clamp(30px,4cqw,56px)/1.06 Georgia,serif;letter-spacing:-.04em;text-transform:none}
+.forge-text p{color:#c1d5e0;font-size:16px;line-height:1.55;margin:0}
+.forge-total span,.lol-build li small{color:var(--gold);margin-left:10px;font-size:12px}
+/* Sala */
+fieldset.lol-teams-form{border:0;margin:0;padding:0;min-width:0}
+.draft-lobby{display:grid;grid-template-columns:1fr 1.45fr;gap:16px}
+.draft-title{display:flex;align-items:center;gap:12px;color:#fff1d2;font:24px Georgia,serif;margin-bottom:22px}
+.draft-title svg,.draft-roster strong{color:var(--gold)}
+.draft-players,.draft-players>label{display:flex;flex-direction:column}
+.draft-players>label,.draft-players textarea{flex:1}
+.draft-players textarea{font:16px/1.6 Barlow,sans-serif;padding:14px}
+.draft-roster{font-size:14px;color:#c5d6e0}
+.draft-roster strong{font:24px Georgia}
+.draft-roster div>span:only-child,.draft-roster div:first-child span{float:right;line-height:28px}
+.draft-slots{display:flex;gap:4px;margin-top:8px}
+.draft-slots span{height:5px;flex:1;border-radius:4px;color:#56ceff;background:currentColor;opacity:.23}
+.draft-slots .red{color:#ff7888}
+.draft-slots .blue+.red{margin-left:9px}
+.draft-slots .filled{opacity:1;box-shadow:0 0 8px currentColor}
+.draft-format .lol-filters{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.draft-format .lol-toggle{align-items:center}
+.draft-format .lol-toggle:before{content:attr(aria-label);flex:0 0 33%;padding-left:12px;font-size:12px;color:#a6bbc9}
+.draft-format .lol-toggle button{padding:10px}
+.draft-format label.lol-check,.draft-format .lol-pool-toggle label{flex-direction:row;margin:0;font:14px Barlow,sans-serif;letter-spacing:0;color:#c1d5e0}
+.draft-wishes summary{cursor:pointer;color:var(--gold);padding:12px 0}
+.draft-teams .hint{margin:14px 0 0;line-height:1.5}
+@container(max-width:850px){
+ .draft-lobby{grid-template-columns:minmax(0,1fr)}
+ .draft-controls .lol-select{min-width:0;flex:1 1 36%}
+ .draft-controls .lol-select select{min-width:0}
+}
+@container(max-width:640px){
+ .draft-forge{flex-direction:column;text-align:center;padding:18px 10px 24px;gap:5px}
+ .forge-seal{transform:scale(.72)}
+ .forge-text{width:100%}
+ .forge-text p{font-size:14px}
+ .draft-format .lol-toggle:before{flex-basis:100%;padding:8px}
+ .draft-controls .lol-toggle{width:100%}
+ .draft-controls .lol-toggle button{padding:10px 5px}
+ .draft-track{mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent)}
+}
+.nx-still .forge-orbit:before{animation:none}
+@media(prefers-reduced-motion:reduce){.forge-orbit:before{animation:none}}
+.lol .lol-team{min-width:0;container-type:inline-size;border-radius:12px}
+.lol .lol-team.blue{background:linear-gradient(145deg,#102639,#09141f)}
+.lol .lol-team.red{background:linear-gradient(145deg,#331922,#160f18)}
+.lol-team .lol-slot,.lol-team .lol-reroll,.lol-team .lol-seat{border-radius:6px;background:#060c17a8}
+.lol-team .lol-slot,.lol-team .lol-seat,.lol-build{overflow-wrap:anywhere}
+.lol-build .lol-items small{margin:0}
+.lol .nxbot-hero,.lol .nxbot-steps li{background:linear-gradient(120deg,#102334,#08121d);border-color:#314658;border-radius:12px}
+.lol .nxbot-hero{border-color:#726040}
+@container(max-width:780px){
+ .draft-teams .lol-teams{grid-template-columns:minmax(0,1fr)}
+}
+@container(max-width:440px){
+ .lol-team .lol-row .lol-slot{display:grid;grid-template-columns:38px minmax(0,1fr);gap:5px 10px}
+ .lol-team .lol-slot img{grid-row:1/3;grid-column:1;width:38px;height:38px}
+ .lol-team .lol-slot .lol-pos{grid-column:2}
+ .lol-team .lol-slot em{grid-column:2}
+ .lol-team .lol-reroll{width:44px}
+ .lol-team .lol-build{padding:10px}
+ .lol-team .lol-runes,.draft-builder .lol-runes{grid-template-columns:minmax(0,1fr)}
+ .lol-build .lol-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Presentación de Solo equipos */
+html:has(.duel[open]){overflow:hidden}
+dialog.duel{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#fff4db;overflow:auto;background:radial-gradient(ellipse at 0% 40%,#113961,transparent 58%),radial-gradient(ellipse at 100% 60%,#531925,transparent 58%),#040811}
+.duel::backdrop{background:#040811}
+.duel-body{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:clamp(16px,3vh,42px) 4vw;gap:clamp(12px,2.4vh,30px);text-align:center}
+.duel-close{position:absolute;top:12px;right:14px;display:grid;place-items:center;width:40px;height:40px;color:#ffedc5;border-radius:50%;border:1px solid #ffe7b340;background:#05091499;z-index:2}
+.duel-close:hover{background:#533638}
+.duel-title,.duel-id small{display:flex;align-items:center;gap:12px;letter-spacing:.21em;text-transform:uppercase;font:600 12px 'IBM Plex Mono',monospace;color:#f5d69c}
+.duel-title{letter-spacing:.2em;min-height:28px}
+.duel-field{width:min(100%,1500px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(68px,8vw,140px);position:relative}
+.duel-field.solo{grid-template-columns:minmax(0,1fr);max-width:700px}
+.duel-side{--tone:#77cdff;--fade:#061327;--glow:#028cff50;--start:-35%;--edge:90deg;display:flex;flex-direction:column;gap:clamp(6px,1.1vh,14px);container-type:inline-size}
+.duel-red{--tone:#ff898d;--fade:#240914;--glow:#fa1e414a;--start:35%;--edge:270deg}
+.duel-side h2{color:var(--tone);font:500 clamp(20px,2vw,34px)/1.2 Georgia,serif;text-transform:uppercase;letter-spacing:.09em;display:flex;align-items:center;gap:16px;margin:0 0 6px;text-shadow:0 0 22px var(--glow)}
+.duel-side h2:before,.duel-side h2:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--tone))}
+.duel-side h2:after{transform:rotate(180deg)}
+.duel-slot{height:clamp(84px,calc((100svh - 278px)/5),145px);position:relative;background:#05091585;border:1px solid var(--glow);border-radius:8px;display:grid;place-items:center;overflow:hidden;color:var(--tone);font:24px Georgia,serif}
+.duel-card{position:absolute;inset:0;display:flex;align-items:center;isolation:isolate;border-radius:inherit;border:1px solid var(--tone);background:var(--fade);overflow:hidden;animation:duel-entry .54s cubic-bezier(.16,.76,.22,1) both}
+.duel-card:before,.duel-card:after{content:"";position:absolute;inset:0;pointer-events:none}
+.duel-card:before{background:linear-gradient(var(--edge),transparent 25%,var(--fade) 58%,transparent),linear-gradient(0deg,#0007,transparent 45%);box-shadow:inset 0 0 25px var(--glow);z-index:-1}
+.duel-card:after{background:linear-gradient(var(--edge),transparent 32%,#fff9,transparent 65%);animation:duel-glint .65s ease-out both}
+.duel-portrait{position:absolute;left:0;top:50%;transform:translateY(-45%);width:max(55%,27vh);max-width:90%;aspect-ratio:5/3;z-index:-2;background-image:url(/nexus-duel.png);background-size:200% 500%;mask-image:linear-gradient(var(--edge),black 73%,transparent 100%)}
+.duel-red .duel-portrait{left:auto;right:0}
+.duel-id{width:53%;margin-left:auto;text-align:right;padding:0 5% 0 0;color:#fff9eb;text-shadow:0 2px 6px #000;display:grid;gap:4px}
+.duel-id small{justify-content:flex-end;color:var(--tone);font-size:clamp(10px,2.3cqw,14px);letter-spacing:.18em}
+.duel-id small:before{content:"";height:6px;width:6px;transform:rotate(45deg);background:currentColor;box-shadow:0 0 12px currentColor}
+.duel-id strong{font:600 min(8.5cqw,6vh)/1 'Barlow Condensed',Arial,sans-serif;overflow-wrap:anywhere;letter-spacing:.01em}
+.duel-id .medium{font-size:min(5.3cqw,4vh)}
+.duel-id .long{font-size:min(4.4cqw,3.8vh)}
+.duel-red .duel-id{margin:0 auto 0 0;text-align:left;padding:0 0 0 5%}
+.duel-red small{justify-content:flex-start}
+.duel-vs{position:absolute;inset:8% 0 0;display:grid;place-items:center;pointer-events:none}
+.duel-vs:before{content:"";position:absolute;inset:0 auto;width:1px;background:linear-gradient(transparent,#fbd896,transparent)}
+.duel-vs span{position:relative;font:italic 600 clamp(18px,2vw,32px) Georgia,serif;color:#ffdf9c;text-shadow:0 0 14px #f8c67980}
+.duel-vs span:before{content:"";position:absolute;inset:50% auto auto 50%;background:#090d18;border:1px solid #cfa563;box-shadow:0 0 0 4px #0a0c19,0 0 0 5px #947744,0 0 40px #ffcf7026;width:clamp(36px,4vw,70px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(45deg);z-index:-1}
+.duel-vs{isolation:isolate}
+.duel-vs:before{z-index:-2}
+.duel-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.duel .roulette-actions{justify-content:center;flex-wrap:wrap;margin:0}
+.duel .roulette-actions button{white-space:normal;max-width:100%}
+.duel-body p{margin:0;overflow-wrap:anywhere;max-width:100%}
+@keyframes duel-entry{from{transform:translateX(var(--start));opacity:0}to{transform:none;opacity:1}}
+@keyframes duel-glint{from{transform:translateX(var(--start)) scaleX(3);opacity:.7}to{transform:translateX(calc(-4 * var(--start)));opacity:0}}
+.duel-instant .duel-card,.duel-instant .duel-card:after{animation:none}
+.duel-card:after{opacity:0}
+@media(max-width:760px){
+ .duel-body{padding:16px 3vw;gap:12px}
+ .duel-title{font-size:10px;letter-spacing:.09em}
+ .duel-field{gap:9px}
+ .duel-vs{display:none}
+ .duel-side h2{font-size:clamp(12px,3.55vw,20px);gap:5px}
+ .duel-slot{height:clamp(98px,calc((100svh - 255px)/5),145px)}
+ .duel-portrait,.duel-red .duel-portrait{width:110%;max-width:none;left:-5%;top:0;transform:none;mask-image:linear-gradient(black 50%,transparent 98%)}
+ .duel-card:before{background:linear-gradient(transparent 27%,var(--fade) 95%)}
+ .duel-id,.duel-red .duel-id{align-self:flex-end;margin:0;width:100%;padding:5px 3px;text-align:center;gap:2px}
+ .duel-id small,.duel-red small{justify-content:center;font-size:9px;gap:6px}
+ .duel-id strong{font-size:clamp(18px,5.6vw,27px)}
+ .duel-id .long,.duel-id .medium{font-size:clamp(12px,3.75vw,18px)}
+ .duel .roulette-actions{gap:6px;min-height:94px;align-content:center}
+ .duel .roulette-actions button{font-size:10px;padding:10px}
+}
+@media(max-width:365px){.duel-slot{height:clamp(90px,calc((100svh - 310px)/5),145px)}.duel .roulette-actions{min-height:144px}}
+@media(prefers-reduced-motion:reduce){.duel-card,.duel-card:after{animation:none}}
+/* Reparto de campeones */
+.duel-picks .duel-title{color:#ffe2a8;text-shadow:0 0 16px #f7c37388}
+.duel-picks .duel-id{gap:3px;width:57%}
+.duel-picks .duel-id strong{font:500 min(7cqw,5.1vh)/1.07 Georgia,serif;letter-spacing:-.03em}
+.duel-picks .duel-id strong.medium{font-size:min(5.1cqw,4vh)}
+.duel-player,.duel-wait b{font:600 min(4.5cqw,3.15vh)/1.05 'Barlow Condensed',Arial,sans-serif;overflow-wrap:anywhere}
+.duel-player{color:var(--tone)}
+.duel-dice{position:absolute;bottom:8px;left:8px;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--tone);background:#040916dc;color:var(--tone);border-radius:8px;z-index:1}
+.duel-red .duel-dice{left:auto;right:8px}
+.duel-dice:hover,.duel-dice:focus-visible{background:var(--tone);color:#071524}
+.duel-wait{display:flex;align-items:center;justify-content:center;gap:6%;padding:0 8%;width:100%;height:100%;opacity:.55}
+.duel-wait.active{opacity:1;background:radial-gradient(ellipse,var(--glow),transparent 80%);box-shadow:inset 0 0 0 1px var(--tone);border-radius:inherit;color:#fff4d8}
+.duel-wait i{flex:none;position:relative;width:24px;height:24px;transform:rotate(45deg);border:1px solid var(--tone);box-shadow:0 0 18px var(--glow)}
+.duel-wait i:before,.duel-wait i:after{content:"";position:absolute;inset:4px;border:1px solid var(--tone)}
+.duel-wait i:after{inset:9px;background:var(--tone)}
+.duel-wait.active i{animation:duel-seal .65s ease-in-out infinite alternate}
+@keyframes duel-seal{to{transform:rotate(225deg) scale(1.25);box-shadow:0 0 22px var(--tone);background:var(--glow)}}
+@media(min-width:761px){
+ .duel-picks .duel-player{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:760px){
+ .duel-picks .duel-id{width:100%;gap:1px}
+ .duel-picks .duel-id strong,.duel-picks .duel-id strong.medium{font-size:clamp(15px,4.6vw,23px)}
+ .duel-picks .duel-id strong.medium{font-size:clamp(13px,3.7vw,18px)}
+ .duel-picks .duel-card:before{background:linear-gradient(transparent 18%,var(--fade) 82%)}
+ .duel-player,.duel-wait b{font-size:clamp(14px,4vw,20px)}
+ .duel-wait{flex-direction:column;gap:14px}
+ .duel-wait i{width:18px;height:18px}
+ .duel-dice{top:3px;left:3px;width:31px;height:31px}
+ .duel-red .duel-dice{right:3px}
+ .duel-picks .duel-title{letter-spacing:.03em}
+}
+.nx-still .duel-wait.active i{animation:none}
+@media(prefers-reduced-motion:reduce){.duel-wait.active i{animation:none}}
+/* Imagen fija del campeón. La entrada se aplica al nombre y al sello de espera. */
+.duel-picks .duel-card,.duel-picks .duel-card:after{animation:none}
+.duel-champion{position:absolute;inset:0 auto 0 0;width:58%;height:100%;object-fit:cover;object-position:55% 32%;z-index:-2;mask-image:linear-gradient(var(--edge),black 74%,transparent)}
+.duel-red .duel-champion{left:auto;right:0}
+.duel-champion.icon{width:44%;object-fit:contain;mask-image:none}
+.duel-picks:not(.duel-instant) .duel-id{animation:duel-entry .44s ease-out both}
+@media(max-width:760px){
+ .duel-picks .duel-champion{width:100%;height:90%;object-position:center 25%;mask-image:linear-gradient(black 52%,transparent)}
+ .duel-picks .duel-champion.icon{height:65%}
+}
+.nx-still .duel-picks .duel-id{animation:none}
+@media(prefers-reduced-motion:reduce){.duel-picks .duel-id{animation:none}}
+.duel-options{display:flex;flex-wrap:wrap;gap:12px 24px;padding-top:12px;border-top:1px solid #354757}
+.duel-intro{display:grid;place-items:center;position:relative;width:100%;isolation:isolate;overflow:hidden;height:72svh;align-content:center;
+ background:radial-gradient(closest-side,#e0ab551a,transparent 90%)}
+.intro-orbit{position:relative;display:grid;place-items:center;width:min(48vmin,420px);aspect-ratio:1;color:#ffdd93}
+.intro-orbit svg{position:absolute;width:100%;animation:intro-turn 8s linear infinite;filter:drop-shadow(0 0 7px #f4c77866)}
+.intro-orbit b{font:400 min(22vmin,190px)/1 Georgia,serif;color:#fff4d4;text-shadow:0 0 28px #ffc76788;animation:intro-beat .65s ease-out both}
+.intro-legend{font:500 clamp(16px,3vmin,34px) Georgia,serif;letter-spacing:.1em;text-transform:uppercase;margin:4vmin 0 12px}
+.duel-intro small{color:#d8b77c;letter-spacing:.22em;text-transform:uppercase}
+.intro-sparks{position:absolute;inset:50% auto auto 50%;z-index:-1}
+.intro-sparks i{position:absolute;width:2px;height:12px;background:linear-gradient(transparent,#ffda85);animation:intro-flight 1.4s ease-in var(--delay) infinite}
+.intro-sparks i:nth-child(3n){background:#86eaff;height:3px;box-shadow:0 0 8px #57afff}
+@keyframes intro-flight{from{transform:rotate(var(--angle)) translateY(8vmin);opacity:0}55%{opacity:1}to{transform:rotate(var(--angle)) translateY(var(--travel));opacity:0}}
+@keyframes intro-turn{to{transform:rotate(360deg)}}
+@keyframes intro-beat{from{transform:scale(1.48);opacity:0}22%,78%{opacity:1}to{transform:scale(.88);opacity:0}}
+@media(prefers-reduced-motion:reduce){.duel-intro *{animation:none}}
+.squads{margin-bottom:14px;font-size:14px;color:#aec4d6}
+.squads summary,.squads button,.squads form,.squad-line{display:flex;align-items:center;gap:8px}
+.squads summary,.squads button{color:var(--gold);cursor:pointer}
+.squads summary:after{content:'+';margin-left:auto;font-size:18px}
+.squads[open] summary:after{content:'−'}
+.squads summary span{color:var(--ice)}
+.squads p{line-height:1.35;margin:10px 0}
+.squads form{margin-bottom:8px}
+.squads input{background:#07121e;color:#ecf5ff;border:1px solid #35495a;min-width:0;flex:1;padding:9px;border-radius:6px}
+.squads button{padding:9px 5px}
+.squads button:hover{color:var(--ice)}
+.squads button:disabled{opacity:.5}
+.squads form button{border:1px solid #746347;border-radius:6px;padding:9px}
+.squad-line{border-top:1px solid #324354;overflow-wrap:anywhere;flex-wrap:wrap}
+.squad-line .squad-load{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;text-align:left;min-width:0}
+.squad-load b{color:#f7f3e8}
+.squad-load small{color:#a7c0d4}
+.squad-load span{grid-row:1/3;grid-column:2}
+.squads [role=status]{overflow-wrap:anywhere;color:var(--ice);font-size:13px}

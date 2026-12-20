@@ -5,6 +5,7 @@ import type {Entry} from './lib/model';
 import type {Target} from './lib/feed';
 import {achievementCount,formatDuration,relativeDay} from './lib/activity';
 import {achievementProgress,type pulse,type spotlight} from './lib/spotlight';
+import {beingsOf} from './lib/album';
 import Picture from './picture';
 
 /** Eases from 0 to the target once it is known; jumps straight there when the system asks for less motion. */
@@ -43,6 +44,7 @@ export function PulseStrip({data}:{data:ReturnType<typeof pulse>}){
 
 export function Spotlight({data,open}:{data:ReturnType<typeof spotlight>;open:(t:Target)=>void}){
  const {game,anime,story,movie}=data;
+ const characters=story?beingsOf(story.entry).length:0;
  if(!game&&!anime&&!story&&!movie)return null;
  const progress=game?achievementProgress(game.entry):null;
  const ep=anime?.item;const total=ep?.media.episodes??null;
@@ -86,7 +88,7 @@ export function Spotlight({data,open}:{data:ReturnType<typeof spotlight>;open:(t
     <span className="spot-body">
      <span className="spot-kicker"><BookOpen size={14}/> TU HISTORIA{story.updated?' · '+relativeDay(story.updated).toUpperCase():''}</span>
      <strong>{story.entry.title}</strong>
-     <span className="spot-meta">{story.entry.genre||'Historia original'} · {story.entry.characters.length===1?'1 personaje':story.entry.characters.length+' personajes'}</span>
+     <span className="spot-meta">{story.entry.genre||'Historia original'} · {characters===1?'1 personaje':characters+' personajes'}</span>
      <span className="spot-meta">{story.entry.pdf?'Manuscrito listo para leer':'Sin manuscrito todavía'}</span>
      <span className="spot-cta">{story.entry.pdf?<><Play size={14}/> Seguir leyendo</>:'Abrir historia'} <ArrowUpRight size={15}/></span>
     </span>

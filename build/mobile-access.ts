@@ -21,6 +21,7 @@
 //   (programa/Observador.cs): qué se ha hecho en el PC, con capturas de pantalla. Solo desde este PC
 //   (un móvil emparejado recibe 403), con la clave que el programa deja en `.sites-runtime/rutina.json`
 //   y que añade el servidor; escribir (ajustes, pausa, borrar, leer) exige `x-nexus: 1` y el mismo `Origin`.
+import { assistant } from "./assistant";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -467,6 +468,15 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
         }
         withoutCookie(request, PROGRAM_COOKIE);
       }
+      if (pathname === "/__nexus/ai") {
+        const { headers } = request;
+        if (request.method !== "POST" || !localHosts.has(hostName(request)) ||
+            headers.origin !== "http://" + headers.host || headers["x-nexus"] !== "1" ||
+            headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+            (headers["sec-fetch-site"] && headers["sec-fetch-site"] !== "same-origin"))
+          return json(response, 403, { error: "Solo desde NEXUS en este PC." });
+        return assistant(request, response);
+      }
       if (pathname.startsWith("/__nexus/movil/")) return manage(request, response, pathname, url.searchParams);
       if (pathname.startsWith("/__nexus/bunker/")) {
         const target = request.method === "GET" && localHosts.has(hostName(request)) ? bunkerTarget(pathname) : null;
@@ -513,6 +523,7 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
       const target = request.method === "GET" ? botTarget(pathname) : null;
       return target ? bot(target, response) : json(response, 404, { error: "No existe." });
     }
+    if (pathname === "/__nexus/ai") return json(response, 403, { error: "Solo en el PC." });
     if (pathname.startsWith("/__nexus/rutina/")) return json(response, 403, { error: "La Rutina solo se ve en el PC." });
     return next();
   };

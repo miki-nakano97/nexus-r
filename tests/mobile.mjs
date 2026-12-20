@@ -207,4 +207,13 @@ await test('home screen: manifest, icons and layout metadata',()=>{
  assert.ok(config.indexOf('mobile()')<config.indexOf('vinext()'),'the gate goes first');assert.match(config,/trusted: isPairedRequest/);
 });
 
+await test('local assistant rejects paired phones, missing header and cross-origin calls',()=>{
+ const {gate}=makeGate(storeAt('assistant.json'));
+ const p=pair(gate);
+ const path='/__nexus/ai';
+ const headers={...manageHeaders,'content-type':'application/json'};
+ for(const request of [local(path,'GET',headers),local(path,'POST',{...headers,'x-nexus':''}),local(path,'POST',{...headers,origin:'https://example.org'}),req({url:path,method:'POST',headers:{...headers,cookie:p.cookie}})]){
+  const r=run(gate,request);assert.equal(r.next,false);assert.equal(r.response.statusCode,403);
+ }
+});
 console.log(passed+' mobile tests passed.');

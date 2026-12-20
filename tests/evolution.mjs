@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx',album:'app/lib/album.ts','album-view':'app/stories/album-view.tsx',model:'app/lib/model.ts'};
+const files={calendar:'app/lib/game-calendar.ts',assistant:'app/lib/assistant.ts',preferences:'app/lib/preferences.ts',activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx',album:'app/lib/album.ts','album-view':'app/stories/album-view.tsx',model:'app/lib/model.ts'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -603,5 +603,47 @@ await test('album view: chips with counts, sections, placeholders by section and
  assert.ok(form.includes('Cuernos rojos.'),'opens at the chosen form');assert.ok(form.includes('Carta de personaje'));
  const place=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},focus:{index:1,form:-1}}));
  assert.ok(place.includes('Carta de la ficha'));assert.ok(place.includes('Descripción'));assert.ok(!place.includes('story-form-tabs'),'no form tabs without forms');
+});
+
+
+await test('daily achievements keep separate games and days and count a perfect only once',async()=>{
+ const {achievementDays}=await mod('activity');
+ const rows=achievementDays([ev('a',1,2,'achievements'),ev('a',0,4,'achievements'),ev('a',0,10,'perfect'),ev('b',0,1,'achievements'),ev('a',0,6,'achievements'),ev('a',0,42)]);
+ assert.deepEqual(rows.map(r=>[r.event.game,r.gained,r.perfect]),[['a',10,true],['b',1,false],['a',2,false]]);
+});
+
+await test('home counts characters and excludes places in the same album',()=>{
+ const story={...tale,characters:[{name:'Ada'},{name:'Isla',role:'place'}]};
+ const html=renderToStaticMarkup(createElement(Spotlight,{data:spotlight([story],null,null,now),open(){}}));
+ assert.match(html,/1 personaje/);
+ assert.doesNotMatch(html,/2 personajes/);
+});
+await test('preferences tolerate damaged storage and restore missing widgets',async()=>{
+ const {parsePrefs,defaults}=await mod('preferences');
+ assert.deepEqual(parsePrefs('{'),defaults);
+ assert.equal(parsePrefs('{"color":"menta"}').minimal,true);
+ assert.equal(parsePrefs('{"minimal":false}').minimal,false);
+ const p=parsePrefs(JSON.stringify({color:'bad',order:['badge','badge','other'],hidden:['feed','feed','bogus']}));
+ assert.deepEqual(p.hidden,['feed']);assert.equal(p.color,defaults.color);
+ assert.equal(p.order[0],'badge');assert.equal(p.order.length,defaults.order.length);
+});
+await test('assistant calculates progress and monthly words without counting perfect games or deleted words',async()=>{
+ const {answer}=await mod('assistant');
+ const source={entries:[1,9,10].map(n=>({kind:'game',id:String(n),platform:'Steam',title:'Game '+n,hours:n,achievements:{state:'verified',unlocked:n,total:10}})),anime:null,activity:null,writing:{log:[{delta:120,at:at(1)},{delta:-4,at:at(2)},{delta:22,at:at(35)}]}};
+ assert.deepEqual(answer('close',source).links.map(x=>x.target.id),['9','1']);
+ assert.equal(answer('games',source).links[0].target.id,'10');
+ assert.match(answer('writing',source,now).text,/120 palabras/);
+ assert.match(answer('anime',source).text,/no está disponible/);
+ assert.match(answer('week',source).text,/no está disponible/);
+ assert.match(answer('unknown',source).text,/No he identificado/);
+});
+await test('game calendar: leap day, local midnight, two games, no double count at 100%',async()=>{
+ const {gameCalendar}=await mod('calendar');
+ const stamp=new Date(2024,1,29,23,59).toISOString();
+ const data=gameCalendar([ev('a',0,1.5,'playtime',{at:stamp}),ev('b',0,2,'playtime',{at:stamp}),ev('a',0,1,'achievements',{at:stamp}),ev('a',0,60,'perfect',{at:stamp}),ev('a',0,2,'achievements',{at:new Date(2024,2,1,0,1).toISOString()}),ev('a',0,7,'playtime',{at:new Date(2023,11,31).toISOString()})],2024,new Date(2024,2,2));
+ assert.equal(data.months[1].hours,3.5);assert.equal(data.hours,3.5);assert.equal(data.unlocks,3);
+ assert.equal(data.months[1].unlocks,1);assert.equal(data.days.get('2024-02-29').games.size,2);
+ assert.equal(data.days.get('2024-02-29').games.get('a').perfect,true);
+ assert.equal(data.grid.weeks.flat().filter(c=>c.inYear).length,366);
 });
 console.log(passed+' evolution tests passed.');

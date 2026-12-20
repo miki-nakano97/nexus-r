@@ -1,0 +1,43 @@
+.gc{margin:12px 0 18px;border-block:1px solid var(--line);font-size:15px;color:#d9d8df;container-type:inline-size}
+.gc-toggle,.gc-head,.gc-game,.gc-key,.gc-days,.gc-game button{display:flex;align-items:center;gap:10px}
+.gc-toggle{width:100%;padding:14px 0;text-align:left;font-weight:600}
+.gc-toggle svg:first-child,.gc button:hover{color:var(--red)}
+.gc-toggle svg:last-child{margin-left:auto}
+.gc-toggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.gc-body{padding-bottom:12px}
+.gc-head,.gc-game{justify-content:space-between;flex-wrap:wrap;padding:10px 0;font-variant-numeric:tabular-nums}
+.gc-head strong::first-letter,.gc-months button::first-letter{text-transform:uppercase}
+.gc-key span{display:inline-flex;align-items:center;gap:5px}
+.gc-head select{background:#121216;color:#fafafa;border:1px solid #3b3940;font:inherit;padding:6px 12px;border-radius:6px}
+.gc-map{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:3px;margin:12px 0 5px}
+.gc-map>div{display:grid;gap:3px}
+.gc-map :is(button,span),.gc-key i{display:block;width:100%;padding:0;aspect-ratio:1;border-radius:3px;background:#2c2b32}
+.gc-map .gc-blank{background:transparent}
+.gc .gc-early{background:transparent;border:1px dashed #46434c}
+.gc .gc-level-0{background:#e5bc69}
+.gc .gc-level-1{background:color-mix(in srgb,var(--red) 30%,#222127)}
+.gc .gc-level-2{background:color-mix(in srgb,var(--red) 55%,#222127)}
+.gc .gc-level-3{background:color-mix(in srgb,var(--red) 78%,#222127)}
+.gc .gc-level-4{background:var(--red)}
+.gc-map button:is([aria-pressed=true],:hover),.gc :focus-visible{outline:2px solid white;outline-offset:1px}
+.gc-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+.gc-months button,.gc-days button{font:500 14px Barlow,Arial,sans-serif;min-height:36px;color:#c5c3cb;border-radius:5px}
+.gc-months button:disabled{opacity:.42;cursor:default}
+.gc-months button[aria-pressed=true],.gc-days button[aria-pressed=true]{color:white;background:#323137;box-shadow:inset 0 -2px var(--red)}
+.gc-key{flex-wrap:wrap;gap:5px;font-size:13px;color:#b1afb8;margin:15px 0}
+.gc-key i{width:12px}
+.gc-key :is(.gc-level-0,.gc-early){margin-left:10px}
+.gc-days{gap:4px;flex-wrap:wrap}
+.gc-days button{min-width:36px;background:#1f1f24}
+.gc-detail{margin:14px 0;padding:6px 16px;background:#0e0e12;border-radius:8px}
+.gc-game{border-top:1px solid var(--line);font-size:14px;overflow-wrap:anywhere}
+.gc-game button{font-weight:600;color:white;text-align:left;overflow-wrap:anywhere}
+.gc-game span:last-child{color:#c6c3ce}
+.gc p[role=alert] button{color:var(--red);text-decoration:underline}
+@container(max-width:730px){
+ .gc-map{overflow-x:auto;grid-auto-columns:16px;padding:4px 3px 12px}
+ .gc-months{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .gc-key{font-size:12px}
+ .gc-head,.gc-game{gap:6px;font-size:14px}
+ .gc-game button{min-height:32px}
+}

@@ -5,7 +5,12 @@ import {POSITIONS,CLASSES,MAPS,positionLabel,classLabel,mapLabel,type GameMap,ch
 import {championPool,randomBuild,randomTeams,randomSplit,assignChampions,revealOrder,splitText,type Split,rerollPlayer,wishWarnings,wishKey,type Wishes,type TeamSide,buildText,cleanPlayers,TEAM_SIZES,TEAM_POSITIONS,teamLabel,defaultMap,type Build,type Mode,type Teams,type TeamSize} from './lib/lol';
 import {spinSequence,spinDelays} from './lib/roulette';
 import {sfx} from './lib/sound';
-import {confetti} from './lib/confetti';
+import {Groups} from './lol/groups';
+import {skinArt} from './lol/skins';
+import {Duel} from './lol/duel';
+import {Forge,NameTrack,Roster,type Draw} from './lol/draft';
+import {Astrolabe,Valley} from './lol/astrolabe';
+import {FastForward,RotateCcw,Sparkles} from 'lucide-react';
 import NexusBot from './lol-bot';
 
 /**
@@ -16,12 +21,12 @@ import NexusBot from './lol-bot';
  * La cuarta pestaña (`&t=bot`) es Nexus-R, el bot de Discord (app/lol-bot.tsx): no necesita el catálogo ni la sesión.
  */
 type Tab='champ'|'build'|'teams'|'bot';
-type Prefs={pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean;wishes:Wishes;only:boolean};
+type Prefs={cinema:boolean;skins:boolean;pool:string[];recent:string[];players:string;mode:Mode;teams:1|2;size:TeamSize;map:GameMap;buildMap:GameMap;builds:boolean;usePool:boolean;wishes:Wishes;only:boolean};
 const PREFS='nexus-lol';
-const defaults:Prefs={pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false,wishes:{},only:false};
+const defaults:Prefs={cinema:true,skins:true,pool:[],recent:[],players:'',mode:'coherente',teams:2,size:5,map:'sr',buildMap:'sr',builds:true,usePool:false,wishes:{},only:false};
 const MAX_NAMES=30;
 function loadPrefs():Prefs{try{const saved=JSON.parse(localStorage.getItem(PREFS)||'{}') as Partial<Prefs>,p={...defaults,...saved};return saved.map?p:{...p,map:defaultMap(p.size)};}catch{return defaults;}}
-const reduceMotion=()=>typeof window!=='undefined'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reduceMotion=()=>typeof window!=='undefined'&&(document.documentElement.classList.contains('nx-still')||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
 /** Cuántos juegan, cuántos caben en el formato elegido y qué se reparte (posiciones en la Grieta; en ARAM, solo campeón). */
 export function playersHint(text:string,teams:1|2=2,size:TeamSize=5,map:GameMap='sr'){
@@ -44,8 +49,8 @@ export function BuildView({cat,build,champ}:{cat:Catalog;build:Build;champ:Champ
  return <div className="lol-build" key={build.champion+build.items.map(i=>i.id).join()}>
   <div className="lol-build-head"><ChampFace cat={cat} c={champ}/><span className={'lol-chip'+(build.position?'':' aram')}>{build.position?positionLabel[build.position]:mapLabel[build.map]}</span><span className={'lol-chip '+build.mode}>{build.mode==='caos'?'Caos':'Coherente'}</span>
    <button className="outline" onClick={()=>void copy()}>{copied?<Check size={14}/>:<Copy size={14}/>} {copied?'Copiada':'Copiar'}</button></div>
-  <h4>Objetos</h4>
-  <ol className="lol-items">{items.map((i,n)=><li key={i.id} style={{['--d' as string]:n*70+'ms'}}><img src={itemIcon(cat.version,i.id)} alt="" width={56} height={56}/><span>{i.name}</span></li>)}</ol>
+  <h4 className="forge-total">Objetos <span>{items.reduce((sum,item)=>sum+item.gold,0).toLocaleString('es-ES')} de oro</span></h4>
+  <ol className="lol-items">{items.map((i,n)=><li key={i.id} style={{['--d' as string]:n*70+'ms'}}><img src={itemIcon(cat.version,i.id)} alt="" width={56} height={56}/><span>{i.name}</span><small>{i.gold.toLocaleString("es-ES")} de oro</small></li>)}</ol>
   {!build.boots&&<p className="hint">{champ.name} no puede comprar botas: seis objetos.</p>}
   <div className="lol-runes">
    <div><h4><img src={runeIcon(build.primary.tree.icon)} alt="" width={22} height={22}/> {build.primary.tree.name}</h4>
@@ -82,40 +87,100 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
  const [face,setFace]=useState<Champion|null>(null),[spinning,setSpinning]=useState(false),[landed,setLanded]=useState(false);
  const [buildChamp,setBuildChamp]=useState(''),[buildPos,setBuildPos]=useState<Position|''>(''),[build,setBuild]=useState<Build|null>(null);
  const [teams,setTeams]=useState<Teams|null>(null),[teamsError,setTeamsError]=useState(''),[open,setOpen]=useState<string|null>(null),[copiedTeams,setCopiedTeams]=useState(false);
+ const preload=useRef<HTMLImageElement|null>(null);
+ const [art,setArt]=useState('');
+ const [skin,setSkin]=useState<{url:string;name:string}|null>(null);
+ const [beat,setBeat]=useState(0),[seed,setSeed]=useState(0);
+ const pending=useRef<Champion|null>(null);
+ const [draw,setDraw]=useState<Draw|null>(null);
+ const [deal,setDeal]=useState(0),[champStage,setChampStage]=useState(false),[dealt,setDealt]=useState(0);
+ const dealing=!!teams&&dealt<teams.blue.length+teams.red.length;
+ const [fast,setFast]=useState(false);
  const timers=useRef<number[]>([]),splitTimers=useRef<number[]>([]);
  // Solo equipos: el sorteo sin campeones y cuántos nombres ha sacado ya la ruleta.
- const [split,setSplit]=useState<Split|null>(null),[shown,setShown]=useState(0),[reelName,setReelName]=useState<string|null>(null);
+ const [split,setSplit]=useState<Split|null>(null),[shown,setShown]=useState(0),[presenting,setPresenting]=useState(false),[instant,setInstant]=useState(false),[round,setRound]=useState(0);
  function load(){void fetch('/api/lol/catalog',{cache:'no-store'}).then(async r=>{const d=await r.json() as Catalog&{error?:string};if(!r.ok)throw new Error(d.error||'No se pudo cargar el catálogo.');setCat(d);}).catch(e=>setError((e as Error).message));}
  useEffect(()=>{if(signedIn)load();},[signedIn]);
- useEffect(()=>{const p=loadPrefs();window.setTimeout(()=>setPrefs(p),0);return()=>{timers.current.forEach(clearTimeout);splitTimers.current.forEach(clearTimeout);};},[]);
+ useEffect(()=>{const p=loadPrefs();window.setTimeout(()=>setPrefs(p),0);return()=>{preload.current=null;timers.current.forEach(clearTimeout);splitTimers.current.forEach(clearTimeout);};},[]);
  function update(p:Partial<Prefs>){setPrefs(old=>{const next={...old,...p};try{localStorage.setItem(PREFS,JSON.stringify(next));}catch{/* modo privado */}return next;});}
  const pool=useMemo(()=>cat?championPool(cat,{position,cls,pool:prefs.usePool?prefs.pool:null}):[],[cat,position,cls,prefs.usePool,prefs.pool]);
  const byId=useMemo(()=>new Map(cat?.champions.map(c=>[c.id,c])||[]),[cat]);
 
- function spin(){
-  if(!cat||!pool.length)return;
+ function finishSpin(){
+  const winner=pending.current;
+  if(!winner)return;
+  pending.current=null;
   timers.current.forEach(clearTimeout);timers.current=[];
-  // Los últimos cinco que salieron no repiten (si quedan otros).
+  setDraw(null);setFace(winner);setSpinning(false);setLanded(true);
+  update({recent:[winner.id,...prefs.recent.filter(x=>x!==winner.id)].slice(0,5)});
+  sfx.land();
+ }
+ function spin(){
+  if(!cat||!pool.length||pending.current)return;
   const fresh=championPool(cat,{position,cls,pool:prefs.usePool?prefs.pool:null,avoid:prefs.recent});
-  const final=fresh[Math.floor(Math.random()*fresh.length)];
-  const reduce=reduceMotion(),faces=reduce?[final]:[...spinSequence(pool,20),final],delays=spinDelays(faces.length);
-  for(const f of new Set(faces)){const img=new Image();img.src=champIcon(cat.version,f.id);}
-  { const img=new Image();img.src=champSplash(final.id); }
-  setSpinning(true);setLanded(false);
-  let t=0;
-  faces.forEach((f,i)=>{t+=reduce?0:delays[i];timers.current.push(window.setTimeout(()=>{setFace(f);if(i<faces.length-1){sfx.tick();return;}
-   setSpinning(false);setLanded(true);sfx.land();update({recent:[final.id,...prefs.recent.filter(x=>x!==final.id)].slice(0,5)});
-   const r=document.querySelector('.lol-reel')?.getBoundingClientRect();if(r&&!reduce)confetti({x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight,colors:['#c89b3c','#0ac8b9','#f0e6d2','#ff304a']});},t));});
+  const winner=fresh[Math.floor(Math.random()*fresh.length)];
+  pending.current=winner;
+  setArt('');setSkin(null);
+  const img=new Image();
+  preload.current=img;
+  img.onload=()=>{if(preload.current===img)setArt(winner.id);};
+  img.src=champSplash(winner.id);
+  if(prefs.skins)void skinArt(cat.version,winner.id,Math.floor(Math.random()*4294967296)).then(art=>{
+   if(!art||preload.current!==img)return;
+   setSkin(art);setArt(winner.id);
+  });
+  if(reduceMotion()||pool.length===1){finishSpin();return;}
+  const faces=spinSequence(pool,fast?10:24);
+  if(faces.at(-1)?.id===winner.id)faces.pop();
+  const delays=spinDelays(faces.length,fast?36:50,fast?180:330);
+  const duration=fast?1050:3650;
+  const padding=()=>spinSequence(pool,3);
+  setDraw({faces:[...padding(),...faces,winner,...padding()],delays,duration});
+  setSpinning(true);setLanded(false);setFace(null);sfx.whoosh();
+  timers.current.push(window.setTimeout(finishSpin,duration+85));
+ }
+ function clearFace(){setFace(null);setLanded(false);}
+ function buildFor(c:Champion){
+  const pos=position&&c.positions.includes(position)?position:'';
+  setBuildPos(pos);setTab('build');rollBuild(c.id,pos);
  }
  function rollBuild(champId=buildChamp,pos=buildPos){
   if(!cat)return;
   const c=byId.get(champId)||cat.champions[Math.floor(Math.random()*cat.champions.length)];
   setBuildChamp(c.id);setBuild(randomBuild(cat,c,{mode:prefs.mode,position:pos||null,map:prefs.buildMap},Math.random));sfx.land();
  }
+ function revealTeams(next:Teams){
+  stopSplit();setTeams(next);setDeal(d=>d+1);setChampStage(true);setOpen(null);setCopiedTeams(false);
+  const count=next.blue.length+next.red.length,still=reduceMotion();
+  const cinema=!still&&prefs.cinema;
+  setBeat(cinema?3:0);setSeed(Math.floor(Math.random()*4294967296));
+  setInstant(still);setDealt(still?count:0);
+  if(still){sfx.land();return;}
+  if(cinema){
+   sfx.open();
+   for(let i=1;i<=3;i++)splitTimers.current.push(window.setTimeout(()=>{
+    setBeat(3-i);if(i===3)sfx.whoosh();else sfx.open();
+   },i*650));
+  }else sfx.whoosh();
+  for(let i=1;i<=count;i++){
+   splitTimers.current.push(window.setTimeout(()=>{
+    setDealt(i);
+    if(i===count)sfx.land();else sfx.tick();
+   },(cinema?2200:600)+(i-1)*590+(i===count?220:0)));
+  }
+ }
+ function finishTeams(){
+  if(!teams)return;
+  stopSplit();setBeat(0);setInstant(true);setDealt(teams.blue.length+teams.red.length);sfx.land();
+ }
+ function closeChampStage(){
+  if(dealing)finishTeams();
+  setChampStage(false);bringIntoView('.lol-teams');
+ }
  function makeTeams(){
   if(!cat)return;
   setTeamsError('');setOpen(null);
-  try{setTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));sfx.land();bringIntoView('.lol-teams');}
+  try{revealTeams(randomTeams(cat,cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes,mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));}
   catch(e){setTeamsError((e as Error).message);setTeams(null);}
  }
  /** Baja hasta el resultado: con muchos jugadores el formulario lo deja fuera de la pantalla. */
@@ -126,31 +191,32 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
   let sp:Split;
   try{sp=randomSplit(cleanPlayers(prefs.players,MAX_NAMES),{teams:prefs.teams,size:prefs.size,map:prefs.map,wishes:prefs.wishes},Math.random);}
   catch(e){setTeamsError((e as Error).message);setSplit(null);return;}
-  const order=revealOrder(sp),total=order.length;
-  setSplit(sp);setReelName(null);bringIntoView('.lol-split-result');
-  if(reduceMotion()){setShown(total);sfx.land();return;}
-  setShown(0);
-  // La ruleta saca un nombre cada vez: gira entre los que quedan, se para en uno y lo manda a su equipo.
-  let t=0;
-  order.forEach((o,k)=>{
-   const left=order.slice(k).map(x=>sp[x.side][x.index].player);
-   for(const face of left.length>1?spinSequence(left,4):[]){t+=65;splitTimers.current.push(window.setTimeout(()=>{setReelName(face);sfx.tick();},t));}
-   t+=180;
+  const total=revealOrder(sp).length;
+  setSplit(sp);setPresenting(true);setRound(n=>n+1);
+  const still=reduceMotion();
+  setInstant(still);setShown(still?total:0);
+  if(still){sfx.land();return;}
+  sfx.whoosh();
+  for(let i=1;i<=total;i++){
    splitTimers.current.push(window.setTimeout(()=>{
-    setReelName(sp[o.side][o.index].player);setShown(k+1);
-    if(k<total-1){sfx.click();return;}
-    sfx.land();const r=document.querySelector('.lol-name-reel')?.getBoundingClientRect();
-    if(r)confetti({x:(r.left+r.width/2)/innerWidth,y:(r.top+r.height/2)/innerHeight,colors:['#3c7bd6','#d6453c','#c89b3c','#f0e6d2']});
-   },t));
-   t+=200;
-  });
+    setShown(i);
+    if(i===total)sfx.land();else sfx.tick();
+   },180+(i-1)*490));
+  }
  }
- function skipSplit(){if(!split)return;stopSplit();setShown(revealOrder(split).length);sfx.land();}
+ function skipSplit(){
+  if(!split)return;
+  stopSplit();setInstant(true);setShown(revealOrder(split).length);sfx.land();
+ }
+ function closeDuel(){
+  if(!splitDone)skipSplit();
+  setInstant(true);setPresenting(false);
+ }
  function championsForSplit(){
   if(!cat||!split)return;
   stopSplit();setOpen(null);
-  setTeams(assignChampions(cat,split,{mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));
-  setSplit(null);update({only:false});sfx.land();bringIntoView('.lol-teams');
+  revealTeams(assignChampions(cat,split,{mode:prefs.mode,builds:prefs.builds,pool:prefs.usePool?prefs.pool:null},Math.random));
+  setSplit(null);setPresenting(false);update({only:false});
  }
  async function copySplit(){
   if(!split)return;
@@ -172,8 +238,8 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
   try{await navigator.clipboard.writeText(text);setCopiedTeams(true);window.setTimeout(()=>setCopiedTeams(false),1800);}catch{/* sin portapapeles */}
  }
 
- const heading=<div className="collection-heading"><div><div className="eyebrow">GAMING · LEAGUE OF LEGENDS</div><h1>Ruleta LoL<span className="lol-dot">.</span></h1><p>Campeón, build y equipos al azar, en la Grieta o en ARAM. Y Nexus-R, el bot que organiza las partidas en Discord.</p></div>{cat&&<span className="lol-version">Parche {cat.version}</span>}</div>;
- const pickTab=(id:Tab)=>{setTab(id);try{history.replaceState(history.state,'',id==='bot'?'/?s=lol&t=bot':'/?s=lol');}catch{/* sin historial */}};
+ const heading=<header className="astral-heading"><h1>Ruleta <em>LoL</em></h1>{cat&&<span>Parche {cat.version}</span>}</header>;
+ const pickTab=(id:Tab)=>{if(id===tab)return;if(spinning)finishSpin();if(dealing)finishTeams();if(tab==='teams'&&split&&shown<revealOrder(split).length)skipSplit();setTab(id);try{history.replaceState(history.state,'',id==='bot'?'/?s=lol&t=bot':'/?s=lol');}catch{/* sin historial */}};
  const tabs=<div className="lol-tabs" role="tablist" aria-label="Ruleta LoL">
   {([['champ','Campeón',Dices],['build','Build',Hammer],['teams','Equipos',Users],['bot','Nexus-R',Bot]] as const).map(([id,label,Icon])=><button key={id} role="tab" aria-selected={tab===id} className={tab===id?'selected':''} onClick={()=>pickTab(id)}><Icon size={16}/> {label}</button>)}
  </div>;
@@ -183,46 +249,78 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
 
  const champ=build?byId.get(build.champion):null,pooled=prefs.pool.length;
  const names=cleanPlayers(prefs.players,MAX_NAMES),wishable=TEAM_POSITIONS[prefs.size],warnings=wishWarnings(names,prefs.wishes,prefs.teams,prefs.size,prefs.map);
- const order=split?revealOrder(split):[],splitDone=!!split&&shown>=order.length,revealed=new Set(order.slice(0,shown).map(o=>o.side+o.index));
- const lastOut=split&&shown>0&&!splitDone?order[shown-1]:null;
- const modeToggle=<div className="lol-toggle" role="radiogroup" aria-label="Tipo de build">{(['coherente','caos'] as Mode[]).map(m=><button key={m} role="radio" aria-checked={prefs.mode===m} className={prefs.mode===m?'selected':''} onClick={()=>update({mode:m})}>{m==='coherente'?'Coherente':'Caos'}</button>)}</div>;
+ const splitDone=!!split&&shown>=revealOrder(split).length;
+ const modeToggle=<div className="lol-toggle" role="radiogroup" aria-label="Tipo de build">{(['coherente','caos'] as Mode[]).map(m=><button key={m} role="radio" aria-checked={prefs.mode===m} className={prefs.mode===m?'selected':''} onClick={()=>{if(m!==prefs.mode)setBuild(null);update({mode:m});}}>{m==='coherente'?'Coherente':'Caos'}</button>)}</div>;
  const mapToggle=(value:GameMap,set:(m:GameMap)=>void)=><div className="lol-toggle" role="radiogroup" aria-label="Mapa">{MAPS.map(m=><button key={m} role="radio" aria-checked={value===m} className={value===m?'selected':''} onClick={()=>set(m)}>{mapLabel[m]}</button>)}</div>;
- const poolToggle=<div className="lol-pool-toggle"><label><input type="checkbox" checked={prefs.usePool&&pooled>0} disabled={!pooled} onChange={e=>update({usePool:e.target.checked})}/> Solo mi lista{pooled?' ('+pooled+')':''}</label><button className="text-link" onClick={()=>setPoolOpen(true)}><ListChecks size={14}/> {pooled?'Editar mi lista':'Crear mi lista'}</button></div>;
+ const poolToggle=<div className="lol-pool-toggle"><label><input type="checkbox" checked={prefs.usePool&&pooled>0} disabled={!pooled} onChange={e=>{clearFace();update({usePool:e.target.checked});}}/> Solo mi lista{pooled?' ('+pooled+')':''}</label><button className="text-link" onClick={()=>setPoolOpen(true)}><ListChecks size={14}/> {pooled?'Editar mi lista':'Crear mi lista'}</button></div>;
 
  return <div className="lol">
   {heading}
   {tabs}
 
-  {tab==='champ'&&<section className="lol-panel" aria-label="Campeón al azar">
-   <div className="lol-filters">
-    <div className="pills" role="radiogroup" aria-label="Posición"><button role="radio" aria-checked={!position} className={!position?'selected':''} onClick={()=>setPosition(null)}>Cualquiera</button>{POSITIONS.map(p=><button key={p} role="radio" aria-checked={position===p} className={position===p?'selected':''} onClick={()=>setPosition(p)}>{positionLabel[p]}</button>)}</div>
-    <div className="pills" role="radiogroup" aria-label="Clase"><button role="radio" aria-checked={!cls} className={!cls?'selected':''} onClick={()=>setCls(null)}>Todas</button>{CLASSES.map(c=><button key={c} role="radio" aria-checked={cls===c} className={cls===c?'selected':''} onClick={()=>setCls(c)}>{classLabel[c]}</button>)}</div>
+  {tab==='champ'&&<section className="astral" aria-label="Campeón al azar">
+   <fieldset className="astral-filters" disabled={spinning}>
+    <label>Posición<select value={position||''} onChange={e=>{clearFace();setPosition(e.target.value as Position||null);}}>
+     <option value="">Cualquiera</option>{POSITIONS.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}
+    </select></label>
+    <label>Clase<select value={cls||''} onChange={e=>{clearFace();setCls(e.target.value as ChampClass||null);}}>
+     <option value="">Todas</option>{CLASSES.map(c=><option key={c} value={c}>{classLabel[c]}</option>)}
+    </select></label>
+    <label className="lol-check"><input type="checkbox" checked={prefs.skins} onChange={e=>{clearFace();update({skins:e.target.checked});}}/> Skins aleatorias</label>
     {poolToggle}
+   </fieldset>
+   <div className={'astral-stage '+(spinning?'drawing':landed?'chosen':'waiting')+(fast?' swift':'')+(landed&&art===face?.id?' has-art':'')}>
+    <Valley/>
+    {landed&&face&&art===face.id&&<div className="astral-art" style={{backgroundImage:'url('+(skin?.url||champSplash(face.id))+')'}}/>}
+    <div className="astral-edge" aria-hidden="true"/>
+    <div className="astral-count">{pool.length===1?'1 campeón':pool.length+' campeones'}</div>
+    <button className="astral-speed" aria-pressed={fast} disabled={spinning} onClick={()=>setFast(!fast)}><FastForward size={14}/> Giro rápido</button>
+    <Astrolabe/>
+    <div className="astral-copy">
+     <div className="astral-caption">{spinning?'Eligiendo campeón':landed?(skin?.name||'Tu campeón'):'Selección de campeón'}</div>
+     {draw?<NameTrack draw={draw}/>:<h2 key={face?.id||'start'}>{face?.name||(pool.length?'¿Quién te toca?':'Sin candidatos')}</h2>}
+     <div className="astral-info">{landed&&face?<>{face.title}<span>{[...face.positions.map(p=>positionLabel[p]),...face.tags.map(t=>classLabel[t])].join(' · ')}{face.estimated?' · Posición estimada':''}</span></>:spinning?'':!pool.length?'Prueba otra combinación de filtros.':null}</div>
+    </div>
+    <div className="astral-buttons">
+     {pool.length?<button className="astral-go" onClick={spinning?finishSpin:spin}>{spinning?<FastForward size={18}/>:landed?<RotateCcw size={17}/>:<Sparkles size={18}/>}{spinning?'Saltar giro':landed?'Volver a girar':'Girar'}</button>
+      :<button className="astral-go" onClick={()=>{setPosition(null);setCls(null);update({usePool:false});}}>Quitar filtros</button>}
+     {landed&&face&&<button className="astral-build" onClick={()=>buildFor(face)}><Hammer size={17}/>Crear build</button>}
+    </div>
+    <span className="sr-only" role="status">{spinning?'Eligiendo campeón':landed&&face?'Tu campeón es '+face.name:''}</span>
    </div>
-   <div className={'lol-reel'+(spinning?' spinning':'')+(landed?' landed':'')} aria-live="polite" style={landed&&face?{['--splash' as string]:`url(${champSplash(face.id)})`}:undefined}>
-    {face?<><ChampFace cat={cat} c={face} big/>{landed&&<span className="lol-meta">{face.positions.map(p=><span key={p} className="lol-chip">{positionLabel[p]}</span>)}{face.tags.map(t=><span key={t} className="lol-chip ghost">{classLabel[t]}</span>)}{face.estimated&&<span className="lol-chip ghost" title="Campeón nuevo: posición estimada por su clase">posición estimada</span>}</span>}</>
-     :<span className="lol-empty"><Swords size={46} strokeWidth={1.2}/>{pool.length?pool.length+' campeones en juego. Pulsa girar.':'Ningún campeón cumple estos filtros.'}</span>}
-   </div>
-   <div className="roulette-actions"><button className="primary" disabled={spinning||!pool.length} onClick={spin}><Dices size={18}/> {face?'GIRAR OTRA VEZ':'GIRAR'}</button>
-    {landed&&face&&<button className="outline" onClick={()=>{setTab('build');setBuildPos(position||'');rollBuild(face.id,position||'');}}><Hammer size={16}/> DARLE UNA BUILD</button>}</div>
+   {prefs.recent.length>0&&<div className="astral-recent"><span>Últimos giros</span>
+    {prefs.recent.map(id=>{const c=byId.get(id);return c?<button key={id} disabled={spinning} title={'Crear build de '+c.name} aria-label={'Crear build de '+c.name} onClick={()=>buildFor(c)}>{c.name}</button>:null;})}
+   </div>}
   </section>}
 
-  {tab==='build'&&<section className="lol-panel" aria-label="Build al azar">
+  {tab==='build'&&<section className="lol-panel draft-builder" aria-label="Build al azar">
+   <div className="draft-controls">
    <div className="lol-filters">
     <label className="lol-select">CAMPEÓN<select value={buildChamp} onChange={e=>{setBuildChamp(e.target.value);setBuild(null);}}><option value="">Al azar</option>{cat.champions.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    <label className="lol-select">POSICIÓN<select value={prefs.buildMap==='aram'?'':buildPos} disabled={prefs.buildMap==='aram'} onChange={e=>setBuildPos(e.target.value as Position|'')}><option value="">{prefs.buildMap==='aram'?'No hay en ARAM':'La suya'}</option>{POSITIONS.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></label>
+    <label className="lol-select">POSICIÓN<select value={prefs.buildMap==='aram'?'':buildPos} disabled={prefs.buildMap==='aram'} onChange={e=>{setBuild(null);setBuildPos(e.target.value as Position|'');}}><option value="">{prefs.buildMap==='aram'?'No hay en ARAM':'La suya'}</option>{POSITIONS.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></label>
     {mapToggle(prefs.buildMap,m=>{update({buildMap:m});setBuild(null);})}
     {modeToggle}
    </div>
-   <p className="hint">{prefs.mode==='coherente'?(prefs.buildMap==='aram'?'Coherente en ARAM: objetos de su clase que se venden en el Abismo de los Lamentos, Destello y un segundo hechizo de ARAM (Marca para los que pelean de cerca) y runas de su estilo.':'Coherente: objetos de su clase y su tipo de daño, botas que le pegan, Aplastar en la jungla y runas de su estilo.'):'Caos: cualquier objeto y cualquier hechizo'+(prefs.buildMap==='aram'?' de ARAM':'')+'. Las runas siguen siendo válidas. Suerte.'}</p>
+   {!build&&<Forge name={byId.get(buildChamp)?.name} mode={prefs.mode}/>}
    <div className="roulette-actions"><button className="primary" onClick={()=>rollBuild()}><Shuffle size={18}/> {build?'OTRA BUILD':'SACAR UNA BUILD'}</button>{build&&<button className="outline" onClick={()=>rollBuild('',buildPos)}><Dices size={16}/> OTRO CAMPEÓN</button>}</div>
+   </div>
    {build&&champ&&<BuildView cat={cat} build={build} champ={champ}/>}
   </section>}
 
-  {tab==='teams'&&<section className="lol-panel" aria-label="Equipos al azar">
-   <div className="lol-teams-form">
-    <label>JUGADORES (UNO POR LÍNEA)<textarea rows={5} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
-    <div className="lol-filters">
+  {tab==='teams'&&<section className="lol-panel draft-teams" aria-label="Equipos al azar">
+   <fieldset className="lol-teams-form" disabled={dealing||!!split&&!splitDone&&prefs.only}>
+    <div className="draft-lobby">
+     <div className="draft-players">
+     <div className="draft-title"><Users size={20}/>Sala de jugadores</div>
+    <label>Un nombre por línea<textarea rows={6} value={prefs.players} onChange={e=>update({players:e.target.value})} placeholder={'Ana\nBea\nCarlos\n…'}/></label>
+     <Groups names={names} lobby={prefs} load={group=>{
+      setTeams(null);setSplit(null);setOpen(null);setTeamsError('');update(group);
+     }}/>
+     <Roster count={names.length} size={prefs.size} sides={prefs.teams}/>
+     </div>
+     <div className="draft-format">
+     <div className="draft-title"><Swords size={20}/>Formato de partida</div>
+     <div className="lol-filters">
      <div className="lol-toggle" role="radiogroup" aria-label="Qué se sortea">{([false,true] as const).map(o=><button key={String(o)} role="radio" aria-checked={prefs.only===o} className={prefs.only===o?'selected':''} onClick={()=>update({only:o})}>{o?'Solo equipos':'Equipos y campeones'}</button>)}</div>
      <div className="lol-toggle" role="radiogroup" aria-label="Equipos">{([2,1] as const).map(n=><button key={n} role="radio" aria-checked={prefs.teams===n} className={prefs.teams===n?'selected':''} onClick={()=>update({teams:n})}>{n===2?'Dos equipos':'Un equipo'}</button>)}</div>
      <div className="lol-toggle" role="radiogroup" aria-label="Jugadores por equipo">{TEAM_SIZES.map(n=><button key={n} role="radio" aria-checked={prefs.size===n} className={prefs.size===n?'selected':''} onClick={()=>update({size:n,map:defaultMap(n)})}>{prefs.teams===2?n+' vs '+n:n+' jugadores'}</button>)}</div>
@@ -230,33 +328,50 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
      {!prefs.only&&modeToggle}
      {!prefs.only&&<label className="lol-check"><input type="checkbox" checked={prefs.builds} onChange={e=>update({builds:e.target.checked})}/> Con build para cada uno</label>}
      {!prefs.only&&poolToggle}
+     <div className="duel-options">
+      <label className="lol-check"><input type="checkbox" checked={prefs.cinema} onChange={e=>update({cinema:e.target.checked})}/> Intro cinematográfica</label>
+      <label className="lol-check"><input type="checkbox" checked={prefs.skins} onChange={e=>update({skins:e.target.checked})}/> Skins aleatorias</label>
+     </div>
+     </div></div>
     </div>
     <p className="hint">{prefs.only?playersHint(prefs.players,prefs.teams,prefs.size,prefs.map).replace(' Nadie repite campeón.','')+' Solo se sortea quién va con quién, sin campeones.':playersHint(prefs.players,prefs.teams,prefs.size,prefs.map)+' Si a alguien no le gusta el suyo, el dado de su fila le saca otro solo a él.'}</p>
-    {prefs.map==='sr'&&names.length>0&&<fieldset className="lol-wishes"><legend>¿ALGUIEN QUIERE UNA POSICIÓN? (OPCIONAL)</legend>
+    {prefs.map==='sr'&&names.length>0&&<details className="draft-wishes"><summary>Preferencias de posición {warnings.length>0?' · Revisar solicitudes':''}</summary><fieldset className="lol-wishes"><legend>¿ALGUIEN QUIERE UNA POSICIÓN? (OPCIONAL)</legend>
      <ul>{names.map(n=>{const w=prefs.wishes[wishKey(n)],value=w&&wishable.includes(w)?w:'';return <li key={n} className={value?'on':''}><span>{n}</span>
       <select aria-label={'Posición de '+n} value={value} onChange={e=>setWish(n,e.target.value as Position|'')}><option value="">Cualquiera</option>{wishable.map(p=><option key={p} value={p}>{positionLabel[p]}</option>)}</select></li>;})}</ul>
      <p className="hint">Solo cabe uno por posición en cada equipo: si dos piden la misma, van a equipos distintos.</p>
      {warnings.map(w=><p key={w} className="lol-wish-warning" role="status">{w}</p>)}
-    </fieldset>}
-   </div>
+    </fieldset></details>}
+   </fieldset>
    {prefs.only&&<>
-    <div className="roulette-actions"><button className="primary" disabled={!names.length} onClick={makeSplit}><Dices size={18}/> {split?'SORTEAR OTRA VEZ':'SORTEAR EQUIPOS'}</button>
-     {split&&!splitDone&&<button className="outline" onClick={skipSplit}>Saltar la ruleta</button>}
-     {splitDone&&<button className="outline" onClick={()=>void copySplit()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}
-     {splitDone&&<button className="outline" onClick={championsForSplit}><Swords size={16}/> Sortear campeones para estos equipos</button>}</div>
+    <div className="roulette-actions">
+     <button className="primary" disabled={!names.length} onClick={makeSplit}><Dices size={18}/> {split?'SORTEAR OTRA VEZ':'SORTEAR EQUIPOS'}</button>
+     {split&&<button className="outline" onClick={()=>setPresenting(true)}>Ver último reparto</button>}
+    </div>
     {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
-    {split&&<div className="lol-split-result">
-     {!splitDone&&<div className={'lol-name-reel'+(lastOut?' '+lastOut.side:'')} aria-live="polite"><Dices size={22}/><b>{reelName||'…'}</b><small>{lastOut&&reelName===split[lastOut.side][lastOut.index].player?(split.red.length?(lastOut.side==='blue'?'al equipo azul':'al equipo rojo'):'juega'):'¿a qué equipo?'}</small></div>}
-     <div className={'lol-teams'+(split.red.length?' two':'')} aria-live="polite">
-      {([['blue','Equipo azul',split.blue],['red','Equipo rojo',split.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{split.red.length?label:'Juegan'}<small> · {split.red.length?teamLabel(2,split.size,split.map):list.length+' jugadores'+(split.map==='aram'?' · ARAM':'')}</small></h3>
-       <ul>{list.map((seat,i)=>revealed.has(side+i)?<li key={side+i} className="lol-seat">{seat.position&&<span className={'lol-pos'+(seat.wished?' wished':'')}>{positionLabel[seat.position]}</span>}<b>{seat.player}</b></li>:<li key={side+i} className="lol-seat empty" aria-hidden="true"><b>?</b></li>)}</ul></div>)}
-     </div>
-     {splitDone&&split.denied.length>0&&<p className="lol-bench"><b>Sin su posición (ya estaba cogida):</b> {split.denied.map(d=>d.player+' quería '+positionLabel[d.position]).join(', ')}</p>}
-     {splitDone&&split.bench.length>0&&<p className="lol-bench"><b>Se quedan fuera:</b> {split.bench.join(', ')}</p>}
-    </div>}
+    {split&&presenting&&<Duel key={round} split={split} shown={shown} instant={instant} close={closeDuel}>
+     {!splitDone?<button className="outline" onClick={skipSplit}><FastForward size={16}/> Saltar la ruleta</button>:<>
+      <button className="outline" onClick={makeSplit}><Dices size={18}/> Sortear otra vez</button>
+      <button className="outline" onClick={()=>void copySplit()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>
+      <button className="primary" onClick={championsForSplit}><Swords size={16}/> Sortear campeones para estos equipos</button>
+     </>}
+    </Duel>}
    </>}
-   {!prefs.only&&<><div className="roulette-actions"><button className="primary" disabled={!cleanPlayers(prefs.players,MAX_NAMES).length} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>{teams&&<button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>}</div>
-   {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
+   {!prefs.only&&<>
+    <div className="roulette-actions">
+     <button className="primary" disabled={!names.length||dealing} onClick={makeTeams}><Users size={18}/> {teams?'REPARTIR OTRA VEZ':'HACER EQUIPOS'}</button>
+     {teams&&!dealing&&<>
+      <button className="outline" onClick={()=>{setInstant(true);setChampStage(true);}}>Ver presentación</button>
+      <button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>
+     </>}
+    </div>
+    {teamsError&&<p className="form-error" role="alert">{teamsError}</p>}
+    {teams&&champStage&&<Duel key={deal} split={teams} beat={beat} skinSeed={prefs.skins?seed:undefined} version={cat.version} shown={dealt} instant={instant} close={closeChampStage} reroll={reroll}>
+     {dealing?<button className="outline" onClick={finishTeams}><FastForward size={16}/> Saltar reparto</button>:<>
+      <button className="outline" onClick={()=>revealTeams(assignChampions(cat,teams,teams,Math.random))}><Dices size={16}/> Cambiar campeones</button>
+      <button className="outline" onClick={()=>void copyTeams()}>{copiedTeams?<Check size={14}/>:<Copy size={14}/>} {copiedTeams?'Copiados':'Copiar equipos'}</button>
+      <button className="primary" onClick={closeChampStage}><ListChecks size={16}/> {teams.builds?'Ver builds y equipos':'Ver equipos'}</button>
+     </>}
+    </Duel>}
    {teams&&<div className={'lol-teams'+(teams.red.length?' two':'')}>
     {([['blue','Equipo azul',teams.blue],['red','Equipo rojo',teams.red]] as const).filter(([,,t])=>t.length).map(([side,label,list])=><div key={side} className={'lol-team '+side}><h3>{teams.red.length?label:'Tu equipo'}<small> · {teams.red.length?teamLabel(2,teams.size,teams.map):list.length+' jugadores'+(teams.map==='aram'?' · ARAM':'')}</small></h3>
      <ul>{list.map((s,i)=>{const key=side+s.player,rerolls=s.seen.length-1;return <li key={key}>
@@ -270,7 +385,7 @@ export default function LolRoulette({signedIn,start}:{signedIn:boolean;start?:'b
    </>}
   </section>}
 
-  {poolOpen&&<PoolEditor cat={cat} pool={prefs.pool} save={p=>update({pool:p,usePool:p.length>0})} close={()=>setPoolOpen(false)}/>}
+  {poolOpen&&<PoolEditor cat={cat} pool={prefs.pool} save={p=>{clearFace();update({pool:p,usePool:p.length>0});}} close={()=>setPoolOpen(false)}/>}
   <p className="lol-legal">Datos e imágenes de Data Dragon (Riot Games){cat.meraki?' y posiciones de Meraki Analytics':''}. NEXUS-R no está respaldado por Riot Games y no refleja las opiniones de Riot Games ni de nadie implicado oficialmente en producir o gestionar League of Legends. League of Legends y Riot Games son marcas comerciales o marcas registradas de Riot Games, Inc.</p>
  </div>;
 }

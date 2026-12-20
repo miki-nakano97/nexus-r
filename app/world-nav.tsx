@@ -1,3 +1,5 @@
+import {useEffect} from 'react';
+import {readPrefs,applyPrefs} from './lib/preferences';
 import {Layers,Gamepad2,Flame,BookOpen,CalendarRange,History,ShieldCheck,Clapperboard,Swords,ScanEye} from 'lucide-react';
 
 const worlds=[
@@ -13,9 +15,31 @@ const worlds=[
  {id:'report',label:'Informe',href:'/?s=report',Icon:CalendarRange},
 ] as const;
 
-/** The same ten doors on every NEXUS-R page, so Anime and Historias never feel like separate sites. */
-export default function WorldNav({current}:{current:typeof worlds[number]['id']}){
- return <nav className="world-nav" aria-label="Mundos de NEXUS-R">
-  {worlds.map(({id,label,href,Icon})=><a key={id} href={href} aria-current={id===current?'page':undefined} title={label}><Icon size={15} aria-hidden="true"/><span>{label}</span></a>)}
+
+type World=typeof worlds[number]['id'];
+
+export default function WorldNav({current,navigate}:{current:World;navigate:(id:World)=>void}){
+ return <nav aria-label="Mundos de NEXUS-R">
+  {worlds.map(({id,label,Icon},i)=><button type="button" key={id} title={label} aria-label={label}
+    aria-current={current===id?'page':undefined} className={current===id?'active':''} onClick={()=>navigate(id)}>
+   <Icon size={19} aria-hidden="true"/>{label}<small aria-hidden="true">{String(i).padStart(2,'0')}</small>
+  </button>)}
  </nav>;
+}
+
+export function WorldSidebar({current,canLeave,reset}:{current:'anime'|'story';canLeave:()=>boolean;reset:()=>void}){
+ useEffect(()=>applyPrefs(readPrefs()),[]);
+ function navigate(id:World){
+  if(id===current){reset();return;}
+  const target=worlds.find(w=>w.id===id);
+  if(target&&canLeave())window.location.assign(target.href);
+ }
+ return <aside className="sidebar section-sidebar">
+  <a className="brand" href="/" aria-label="NEXUS-R · Archivo" onClick={e=>{if(!canLeave())e.preventDefault();}}>
+   <span className="brand-icon">N</span>NEXUS<span>-R</span><i/>
+  </a>
+  <span className="nav-caption">MI UNIVERSO</span>
+  <WorldNav current={current} navigate={navigate}/>
+  <div className="side-bottom"><div className="side-quote">NO ES UNA COLECCIÓN.<br/><b>ES MI HISTORIA.</b></div></div>
+ </aside>;
 }
