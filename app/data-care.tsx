@@ -2,6 +2,7 @@
 import BackupsBox from './backups';
 import {useEffect,useState} from 'react';
 import {Download,Trash2,FileText,Film,LoaderCircle} from 'lucide-react';
+import type {Shelves} from './lib/game-shelves';
 
 type Orphan={key:string;url:string;size:number;uploaded:string;type:string};
 const mb=(bytes:number)=>bytes<1024?bytes+' B':bytes<1048576?Math.round(bytes/1024).toLocaleString('es-ES')+' KB':(bytes/1048576).toLocaleString('es-ES',{maximumFractionDigits:1})+' MB';
@@ -21,21 +22,25 @@ function localUrls(value:unknown,found=new Set<string>()){
 const toDataUrl=(blob:Blob)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('No se pudo leer un archivo.'));reader.readAsDataURL(blob);});
 
 /**
- * Whole-archive copy: Gaming and Historias records, the anime archive, gaming history, the chapters written in La Forja and every
- * uploaded file it references (as data: URLs). The Steam key is never included. The videos of Momentos are listed but
- * not embedded: a few of them would make the file too big to build in the page. They are in the automatic backups.
+ * Whole-archive copy: Gaming and Historias records, the favourites and collections of Gaming, the anime archive, gaming history,
+ * the chapters written in La Forja and every uploaded file it references (as data: URLs). The Steam key is never included.
+ * The videos of Momentos are listed but not embedded: a few of them would make the file too big to build in the page. They
+ * are in the automatic backups.
  */
 export async function buildBackup(progress:(done:number,total:number,bytes:number)=>void){
- const [entries,anime,activity,steam,writing]=await Promise.all([
+ const [entries,anime,activity,steam,writing,shelves]=await Promise.all([
   getJson<{entries:unknown[]}>('/api/entries'),getJson<Record<string,unknown>>('/api/anime/library'),
   getJson<{games:unknown[];stories:unknown[]}>('/api/activity?since=1970-01-01T00:00:00.000Z&limit=5000'),
   getJson<{configured:boolean;steamId:string|null;lastSync:string|null}>('/api/steam'),
   getJson<{chapters:unknown[];log:unknown[]}>('/api/chapters?view=export'),
+  // Favourites and collections live in the profile, not in the records. If they cannot be read the copy still
+  // gets made, with `shelves: null`, and the page says so: everything else is worth more than stopping here.
+  getJson<Shelves>('/api/game-shelves').catch(()=>null),
  ]);
  const urls=[...localUrls({entries,anime})];
  const meta={app:'NEXUS-R',format:'copia-completa',version:1,created:new Date().toISOString(),
   steam:{configured:steam.configured,steamId:steam.steamId,lastSync:steam.lastSync,note:'La clave de Steam no se incluye: vuelve a guardarla en Conexiones tras restaurar.'},
-  entries:entries.entries,anime,activity,writing};
+  entries:entries.entries,shelves,anime,activity,writing};
  const parts:BlobPart[]=[JSON.stringify(meta).slice(0,-1)+',"files":{'];
  const missing:string[]=[],videos:string[]=[];let bytes=0,done=0;
  progress(0,urls.length,0);
@@ -46,7 +51,7 @@ export async function buildBackup(progress:(done:number,total:number,bytes:numbe
   progress(done+missing.length+videos.length,urls.length,bytes);
  }
  parts.push('},"missing":'+JSON.stringify(missing)+',"videos":'+JSON.stringify(videos)+'}');
- return {blob:new Blob(parts,{type:'application/json'}),files:done,missing:missing.length,videos:videos.length,bytes};
+ return {blob:new Blob(parts,{type:'application/json'}),files:done,missing:missing.length,videos:videos.length,bytes,shelves:shelves!==null};
 }
 
 export default function DataCare(){
@@ -64,7 +69,7 @@ export default function DataCare(){
    const result=await buildBackup((done,total,bytes)=>setBackup({done,total,bytes}));
    const url=URL.createObjectURL(result.blob),a=document.createElement('a');
    a.href=url;a.download='nexus-r-copia-completa-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
-   setMessage('Copia preparada: '+files(result.files)+' ('+mb(result.bytes)+') y todas tus fichas.'+(result.missing?' '+files(result.missing)+' no se pudieron leer y se indican en la copia.':'')+(result.videos?' '+(result.videos===1?'El vídeo de Momentos no va':'Los '+result.videos+' vídeos de Momentos no van')+' en este archivo (pesan demasiado): están en las copias automáticas.':''));
+   setMessage('Copia preparada: '+files(result.files)+' ('+mb(result.bytes)+') y todas tus fichas.'+(result.shelves?'':' Tus favoritos y colecciones de juegos no se pudieron leer y no van en esta copia: vuelve a intentarlo.')+(result.missing?' '+files(result.missing)+' no se pudieron leer y se indican en la copia.':'')+(result.videos?' '+(result.videos===1?'El vídeo de Momentos no va':'Los '+result.videos+' vídeos de Momentos no van')+' en este archivo (pesan demasiado): están en las copias automáticas.':''));
   }catch(e){setError((e as Error).message);}
   finally{setBackupBusy(false);}
  }
@@ -89,7 +94,7 @@ export default function DataCare(){
   <BackupsBox/>
   <section>
    <h3><Download size={18}/> Copia completa en un archivo</h3>
-   <p>Descarga en un solo archivo todas tus fichas de Gaming, Anime e Historias, tu historial de juego y los archivos que usan (portadas, PDF e imágenes de personajes). La clave de Steam no se incluye.</p>
+   <p>Descarga en un solo archivo todas tus fichas de Gaming, Anime e Historias, tus favoritos y colecciones de juegos, tu historial de juego y los archivos que usan (portadas, PDF e imágenes de personajes). La clave de Steam no se incluye.</p>
    <p className="hint">Guárdala fuera de esta carpeta: en otro disco o en una nube distinta.</p>
    <button className="primary full" disabled={backupBusy} onClick={()=>void download()}>{backupBusy?<LoaderCircle className="spin" size={18}/>:<Download size={18}/>} {backupBusy&&backup?'PREPARANDO '+backup.done+' / '+backup.total+' ARCHIVOS · '+mb(backup.bytes):'DESCARGAR COPIA COMPLETA'}</button>
    {backupBusy&&backup&&backup.total>0&&<progress value={backup.done} max={backup.total} aria-label="Progreso de la copia"/>}

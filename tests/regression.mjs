@@ -423,6 +423,44 @@ test('game shelves: profile edits, revision conflicts, isolation, Steam and remo
  assert.equal((await read()).revision,2);
  assert.ok((await list()).some(x=>x.id==='steam-123'));
 });
+test('game shelves without the profiles table: empty shelves, and saving asks for a restart',async()=>{
+ const api=await mod('game-shelves'),path='/api/game-shelves';
+ db.exec('ALTER TABLE profiles RENAME TO profiles_off');
+ try{
+  const r=await api.GET(req(path));
+  assert.equal(r.status,200);assert.deepEqual(await r.json(),{revision:0,favorites:[],lists:[]});
+  assert.equal((await api.POST(req(path,'POST',{revision:0,favorites:['steam-123'],lists:[]}))).status,503);
+ }finally{db.exec('ALTER TABLE profiles_off RENAME TO profiles');}
+ assert.equal((await (await api.GET(req(path))).json()).revision,2,'what was saved is still there');
+});
+test('full copy carries favourites and collections; unreadable shelves are reported, not fatal',async()=>{
+ await build({entryPoints:[path.join(root,'app/data-care.tsx')],outfile:path.join(out,'data-care.mjs'),bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
+ const {buildBackup}=await mod('data-care'),api=await mod('game-shelves'),shelfPath='/api/game-shelves';
+ const before=await (await api.GET(req(shelfPath))).json();
+ const saved=await (await api.POST(req(shelfPath,'POST',{...before,lists:[{id:crypto.randomUUID(),name:'Para la copia',games:['steam-123']}]}))).json();
+ assert.equal(saved.revision,before.revision+1);
+ // The page's own code, reading from the real routes: what the route answers is what ends up in the file.
+ const routes={'/api/entries':entries,'/api/activity':activityRoute,'/api/steam':steam,'/api/chapters':chaptersApi,[shelfPath]:api,'/api/files':files};
+ const previous=globalThis.fetch;let broken=false;
+ globalThis.FileReader??=class{readAsDataURL(blob){blob.arrayBuffer().then(b=>{this.result='data:'+blob.type+';base64,'+Buffer.from(b).toString('base64');this.onload?.();},e=>this.onerror?.(e));}};
+ globalThis.fetch=async url=>{
+  const u=String(url),p=u.split('?')[0];
+  if(p==='/api/anime/library')return Response.json({});
+  if(p===shelfPath&&broken)return new Response('',{status:500});
+  return routes[p]?routes[p].GET(req(u)):new Response('',{status:404});
+ };
+ try{
+  const full=await buildBackup(()=>{}),copy=JSON.parse(await full.blob.text());
+  assert.equal(full.shelves,true);assert.deepEqual(copy.shelves,saved);
+  assert.equal(copy.shelves.lists[0].name,'Para la copia');assert.deepEqual(copy.shelves.favorites,['steam-123']);
+  assert.ok(copy.entries.some(e=>e.id==='steam-123'),'the game the shelves point to is in the same copy');
+  assert.equal(full.missing,0);
+  broken=true;
+  const partial=await buildBackup(()=>{}),rest=JSON.parse(await partial.blob.text());
+  assert.equal(partial.shelves,false);assert.equal(rest.shelves,null);
+  assert.equal(rest.entries.length,copy.entries.length);assert.equal(partial.files,full.files);
+ }finally{globalThis.fetch=previous;}
+});
 test('delete records and then unreferenced uploads',async()=>{for(const e of await list())assert.equal((await entries.DELETE(req('/api/entries?id='+e.id,'DELETE'))).status,200);assert.equal((await list()).length,0);for(const url of [pdfUrl,pngUrl]){assert.equal((await files.DELETE(req(url,'DELETE'))).status,200);assert.equal((await files.GET(req(url))).status,404);}});
 let failed=0;
 try{for(const [name,fn] of tests){try{await fn();console.log('PASS '+name);}catch(error){failed++;console.error('FAIL '+name,error);}}}finally{globalThis.fetch=realFetch;db.close();}
