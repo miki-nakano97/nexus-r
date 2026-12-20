@@ -21,10 +21,10 @@ type Theme=typeof themes[number][0];
 function stored<T>(key:string,fallback:T,valid:(v:unknown)=>boolean):T{try{const raw=localStorage.getItem(key);if(raw===null)return fallback;const v=JSON.parse(raw);return valid(v)?v as T:fallback;}catch{return fallback;}}
 
 /** Reads the chapters written in La Forja like a book: contents, size, three backgrounds and printing to PDF. */
-export default function ChapterReader({story,pdf}:{story:Entry;pdf?:()=>void}){
+export default function ChapterReader({story,pdf,start=null}:{story:Entry;pdf?:()=>void;start?:string|null}){
  const [chapters,setChapters]=useState<Chapter[]|null>(null),[error,setError]=useState(''),[index,setIndex]=useState(0),[size,setSize]=useState(19),[theme,setTheme]=useState<Theme>('night'),[printing,setPrinting]=useState(false);
  useEffect(()=>{setSize(stored('nexus-read-size',19,v=>typeof v==='number'&&v>=14&&v<=28));setTheme(stored<Theme>('nexus-read-theme','night',v=>themes.some(t=>t[0]===v)));},[]);
- useEffect(()=>{let live=true;request<{chapters:Chapter[]}>('/api/chapters?story='+encodeURIComponent(story.id)+'&full=1').then(r=>{if(!live)return;setChapters(r.chapters);const at=stored('nexus-read-'+story.id,0,v=>typeof v==='number');setIndex(Math.min(Math.max(0,at),Math.max(0,r.chapters.length-1)));}).catch(e=>{if(live)setError((e as Error).message);});return()=>{live=false;};},[story.id]);
+ useEffect(()=>{let live=true;request<{chapters:Chapter[]}>('/api/chapters?story='+encodeURIComponent(story.id)+'&full=1').then(r=>{if(!live)return;setChapters(r.chapters);const jump=start?r.chapters.findIndex(c=>c.id===start):-1,at=jump>=0?jump:stored('nexus-read-'+story.id,0,v=>typeof v==='number');setIndex(Math.min(Math.max(0,at),Math.max(0,r.chapters.length-1)));}).catch(e=>{if(live)setError((e as Error).message);});return()=>{live=false;};},[story.id]);
  useEffect(()=>{try{localStorage.setItem('nexus-read-'+story.id,String(index));}catch{/* private mode */}},[index,story.id]);
  useEffect(()=>{try{localStorage.setItem('nexus-read-size',String(size));localStorage.setItem('nexus-read-theme',JSON.stringify(theme));}catch{/* private mode */}},[size,theme]);
  useEffect(()=>{if(!printing)return;const done=()=>setPrinting(false);window.addEventListener('afterprint',done);const t=window.setTimeout(()=>window.print(),60);return()=>{window.clearTimeout(t);window.removeEventListener('afterprint',done);};},[printing]);

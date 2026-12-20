@@ -1,0 +1,85 @@
+/* Minimal view. Keep the full layout available from Personalizar. */
+.quiet-menu{position:relative;flex:none}
+.quiet-menu summary,.quiet-active button{list-style:none;display:grid;place-items:center;cursor:pointer;color:#bbb9c1;width:40px;height:40px;border-radius:8px}
+.quiet-menu summary::-webkit-details-marker{display:none}
+.quiet-menu[open]{z-index:16}
+.quiet-menu[open] summary,.quiet-menu summary:hover,.quiet-menu button:hover,.quiet-active button:hover{background:#242429;color:white}
+.quiet-menu>div{position:absolute;right:0;top:calc(100% + 6px);display:grid;min-width:204px;padding:6px;border:1px solid #343438;border-radius:12px;background:#19191d;box-shadow:0 12px 32px #0007}
+.quiet-menu button{display:flex;align-items:center;text-align:left;gap:12px;padding:12px;font:500 15px/1.2 Barlow,Arial,sans-serif;color:#e3e1e6;border-radius:6px;white-space:nowrap}
+.quiet-menu button:disabled{opacity:.5}
+.nx-minimal :is(.side-quote,.nav-caption,.sidebar nav small,.side-bottom,.breadcrumb,.return-home .eyebrow,.workspace>main>footer,.spotlight .section-heading .mono){display:none}
+.nx-minimal .sidebar{background:#0e0e11;border-color:#202025}
+.nx-minimal .sidebar nav{gap:4px}
+.nx-minimal .sidebar nav button{border:0;border-radius:7px;min-height:39px}
+.nx-minimal .sidebar nav button.active,.nx-minimal .sidebar nav button.active small{background:#1c1c21;color:var(--text)}
+.nx-minimal .sidebar nav button.active svg{color:var(--red)}
+.nx-minimal .sidebar nav svg{width:17px}
+.nx-minimal .sidebar .owner{border-color:transparent;margin:10px 0}
+.nx-minimal .section-sidebar nav{margin-top:32px}
+.nx-minimal .workspace .topbar{height:64px;justify-content:flex-end;border-bottom:0;background:none}
+.nx-minimal .top-actions{gap:6px}
+.nx-minimal .top-actions .nx-ai{border:0;color:#d4d2da;width:40px;height:40px}
+.nx-minimal .global-search label{background:transparent;border-color:transparent;border-radius:8px}
+.nx-minimal .global-search label:focus-within,.nx-minimal .global-search label:hover{background:#151519;border-color:#333339}
+.nx-minimal .global-search input{font-size:14px}
+.nx-minimal .workspace>main{padding-top:16px}
+html.nx-minimal .workspace .return-home,.quiet-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:nowrap;background:none;border:none;padding:0 0 15px}
+html.nx-minimal .return-home h1,.quiet-heading h1{font:650 clamp(30px,3vw,46px)/1.16 Barlow,Arial,sans-serif;letter-spacing:-.035em;text-transform:none;margin:0}
+.quiet-heading span{color:var(--red)}
+.nx-minimal .workspace .spotlight .section-heading{margin:0 0 15px}
+.nx-minimal .workspace .spotlight h2{font:500 18px Barlow,Arial,sans-serif;letter-spacing:0;color:#bbb9c2}
+.nx-minimal .spotlight .spot{border:0;border-radius:12px;background:#151518}
+.nx-minimal .spot .spot-cta,.nx-minimal .spot .spot-meta~.spot-meta{display:none}
+.nx-minimal .spotlight .spot-kicker{color:#d8d6dd;font:500 12px Barlow,Arial,sans-serif;letter-spacing:.02em}
+.nx-minimal .spotlight .spot strong{font:600 22px/1.18 Barlow,Arial,sans-serif;letter-spacing:-.02em}
+.nx-minimal .spotlight .spot-game strong{font-size:28px}
+.nx-minimal .spotlight .spot-meter{height:3px;margin-top:8px}
+.quiet-more{display:flex;align-items:center;gap:9px;margin:26px auto;padding:12px 18px;color:#b9b6bf;font-size:15px}
+.quiet-more:hover{color:white}
+.quiet-more[aria-expanded=true] svg{transform:rotate(180deg)}
+.nx-minimal .workspace .game-switch{margin:4px 0 18px;border-color:#26262a;gap:22px}
+.nx-minimal .workspace .game-switch button{padding:10px 0;background:none;font-size:15px;font-weight:500;border-bottom-width:2px}
+.nx-minimal .workspace .game-switch button small{color:#aba9b1}
+.quiet-tools,.quiet-tools button,.quiet-tools .search,.quiet-active{display:flex;align-items:center;gap:9px}
+.quiet-tools{justify-content:space-between;margin:0 0 18px}
+.quiet-tools .search{flex:1;min-width:0;max-width:380px;color:#a6a4ae;padding:0 12px;background:#16161a;border:1px solid #25252a;border-radius:8px}
+.quiet-tools .search input{padding:12px 0;min-width:0;width:100%;border:0;background:transparent;color:var(--text);font-size:15px}
+.quiet-tools .search:focus-within{border-color:var(--red)}
+.quiet-tools button{color:#c8c6ce;font-size:14px;padding:12px 0 12px 6px}
+.quiet-tools button[aria-expanded=true]{color:var(--red)}
+.quiet-active{width:fit-content;max-width:100%;padding-left:12px;margin-bottom:16px;border-radius:8px;background:#202025;color:#ecebf0;overflow-wrap:anywhere}
+.nx-minimal .quiet-filters .filters{margin:14px 0}
+.nx-minimal .quiet-filters .gs-bar{margin-bottom:10px}
+.nx-minimal #library-results{height:1px;overflow:hidden;clip-path:inset(50%);margin:0;scroll-margin-top:70px}
+.nx-minimal .gs-card{position:relative;align-self:start}
+.nx-minimal .gs-card .game-card{padding:0 0 6px;background:none;border:0;box-shadow:none}
+.nx-minimal .gs-card .cover{border:0;border-radius:10px}
+.nx-minimal .gs-card .cover .status,.nx-minimal .gs-card .card-meta{display:none}
+.nx-minimal .gs-card .game-card h3{margin:12px 0 4px;min-height:0;font:600 18px/1.25 Barlow,Arial,sans-serif;letter-spacing:-.01em;color:var(--text)}
+.nx-minimal .gs-card .game-card>p{margin:0;color:#aaa9b2;font:400 14px/1.4 Barlow,Arial,sans-serif}
+.nx-minimal .gs-card .gs-actions{position:absolute;top:9px;left:9px;gap:6px;z-index:2}
+.nx-minimal .gs-card .gs-actions button{background:#0b0b10dc;color:white;border:1px solid #ffffff26;display:grid;place-items:center;font-size:0;gap:0;min-height:36px;width:36px;height:36px;border-radius:50%;padding:0;flex:none}
+.nx-minimal .gs-card .gs-actions button:hover{border-color:white}
+.nx-minimal :is(.quiet-menu,.gs-card,.quiet-tools,.quiet-more) :focus-visible{outline:2px solid var(--red);outline-offset:2px}
+@media(hover:hover) and (pointer:fine){
+ .nx-minimal .gs-card:not(:hover):not(:focus-within) .gs-actions button:not([aria-pressed=true]){opacity:0;pointer-events:none}
+}
+@media(min-width:851px){
+ .nx-minimal .sidebar{width:192px;padding-inline:16px}
+ .nx-minimal .workspace{margin-left:192px}
+ .nx-minimal .brand{font-size:21px}
+ .nx-minimal .spotlight .spot-poster{height:195px}
+}
+@media(max-width:600px){
+ .nx-minimal .sidebar nav,.nx-minimal .section-sidebar nav{margin:0 0 0 auto;gap:2px}
+ .nx-minimal .sidebar .owner{margin:0}
+ .nx-minimal .workspace .topbar{height:54px;padding-inline:12px}
+ .nx-minimal .top-actions .global-search{max-width:none}
+ .nx-minimal .workspace .game-switch{gap:14px;flex-wrap:wrap}
+ .nx-minimal .workspace .game-switch button{font-size:14px}
+ .quiet-tools{gap:6px}
+ .quiet-tools button{font-size:13px;gap:5px}
+ .quiet-tools .search{padding-inline:7px;gap:5px}
+ .quiet-tools .search input{font-size:14px}
+ .nx-minimal .gs-card .gs-actions button{width:40px;height:40px}
+}

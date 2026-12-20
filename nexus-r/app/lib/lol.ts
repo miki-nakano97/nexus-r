@@ -172,7 +172,7 @@ export function buildText(b: Build, champ: Champion) {
 
 // ---- equipos
 /** `seen`: los campeones que ya le han salido a este jugador en este reparto (el actual, el último). */
-export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null; seen: string[]; wished?: boolean };
+export type TeamSlot = { player: string; position: Position | null; champion: Champion; build: Build | null; seen: string[]; wished: boolean };
 /** Posición que cada jugador quiere, por su nombre en minúsculas. */
 export type Wishes = Record<string, Position>;
 export const wishKey = (player: string) => player.trim().toLowerCase();

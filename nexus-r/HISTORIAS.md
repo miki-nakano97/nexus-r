@@ -8,6 +8,30 @@
 - **Carta de personaje**: desde la ficha de cada personaje, una carta PNG lista para descargar. Las imágenes subidas a NEXUS-R aparecen en ella; las de enlaces externos no se pueden exportar.
 - Borrar una historia borra también sus capítulos. Tus datos → Copia completa incluye los capítulos y el historial de escritura.
 
+## El álbum (15/12/2026)
+
+Las pestañas Personajes y Antagonistas son ahora una sola, **Álbum**, con nueve secciones: Personajes principales, Aliados y personajes secundarios, Antagonistas, Demonios y posesiones, Participantes del torneo regional, Transformaciones y variantes, Criaturas e invocaciones, Objetos, símbolos y reliquias, y Escenarios y localizaciones. Arriba hay un chip por sección con su recuento (pulsa uno para ver solo esa sección) y una búsqueda que lee nombres, descripciones y formas, sin tildes ni mayúsculas.
+
+- Cada ficha elige su sección en Editar historia → Álbum de la historia (selector «Sección»). Para añadir una, elige la sección junto a «+ Añadir ficha». Caben 300 fichas por historia.
+- «Transformaciones y variantes» reúne todas las formas de todas las fichas (al pulsar una se abre la ficha de su dueño en esa forma) y las variantes sueltas.
+- Las fichas sin imagen llevan el icono de su sección. La carta PNG usa el color de su sección.
+- Solo los seres (principales, aliados, antagonistas, demonios, participantes y criaturas) cuentan como personajes en el nivel, la insignia Creador, el Recap, el Informe y la galaxia. Los objetos, lugares y variantes dan su propia XP (40 cada uno). Las relaciones y la cronología solo enlazan seres.
+- Las fichas anteriores sin sección siguen siendo personajes principales. Los enlaces antiguos `?tab=characters` y `?tab=antagonists` abren el álbum; `?tab=album&section=demon` abre una sección.
+
+«Cuando el Cielo Olvidó Nuestro Nombre» se indexó el 15/12/2026 a partir de su PDF (1209 páginas). Tiene 51 capítulos en La Forja, con 167.280 palabras (41 Terminados y 42–51 en Borrador). Su álbum tiene 132 fichas y 67 relaciones. Las 7 fichas y las 11 relaciones que ya existían se conservan tal cual, con el texto de la novela añadido debajo. Las imágenes de la carpeta LCA están colocadas, una por ficha o forma, y no hay personajes repetidos: Diray es una sola ficha (la posesión de Darius va dentro), y las posesiones de Cristof, Emy y Milio son las fichas de los tres demonios altos. La segunda tanda de LCA (18/12/2026) y la imagen que llegó después dieron imagen a los 36 objetos, símbolos y reliquias. La ficha anterior está en `Documents\NEXUS-copias\2026-12-15_album-cielo`.
+
+## Momentos (18/12/2026)
+
+La pestaña **Momentos** reúne las escenas de la historia en vídeo, agrupadas por capítulo en el orden de la novela. Cada momento tiene portada, duración, título, qué ocurre y quién sale (con la forma que lleva en ese momento). Los que se inspiran en una escena pero no ocurren exactamente así llevan la marca **Versión libre**. Los de otras historias del mismo universo son **No canon**: no tienen capítulo y van juntos al final, en «Mismo universo, otras historias».
+
+- Pulsa una tarjeta para verlo. En el reproductor, ← y → pasan al anterior y al siguiente, y Escape lo cierra. «Verlos seguidos» los encadena todos; «Leer el capítulo» abre el lector en su capítulo, y cada personaje abre su ficha del álbum en esa forma.
+- Arriba puedes ver solo los que son como en la historia, solo las versiones libres, solo los no canon, o los de un personaje. Los personajes que salen sin ficha en el álbum (los de otras historias) se escriben por su nombre y también se pueden filtrar.
+- «Añadir momento» sube un MP4 (hasta 250 MB). Eliges el fotograma de la portada, cómo encaja (como en la historia, versión libre o no canon), el capítulo, el texto y quién sale. El lápiz de cada tarjeta lo edita o lo quita (el vídeo queda en Tus datos → Archivos sin usar).
+- En el álbum, la ficha de cada personaje enseña sus momentos.
+- La copia completa en un archivo no lleva los vídeos, para no hacerla enorme; están en las copias automáticas.
+
+En «Cuando el Cielo Olvidó Nuestro Nombre» hay 11 momentos (unos 6 minutos), de las alas de Xer en el capítulo 7 al entrenamiento con Riu del 45: el Guerrero del Dios Zorro y el despertar del Oni (16–19), el combate de Annie contra Darius y Diray en el torneo (29–31) y la Luna Sangrienta (32). Al final hay 4 no canon: El metal contra el tiempo, El puño de la esperanza (Sol), Emperador del Crepúsculo (Fran y Ciscou) y Horizonte Final (Amika).
+
 ## Fichas de personajes y transformaciones
 
 La pestaña Antagonistas reúne sus fichas por separado. En Editar historia puedes usar Añadir antagonista o cambiar la Sección de un personaje existente; conserva su descripción, imágenes y transformaciones. Los personajes anteriores permanecen en Personajes hasta que elijas cambiarlos. Verificación: TypeScript, compilación y 63 pruebas de regresión superadas.

@@ -1,0 +1,113 @@
+/* Momentos: las escenas de una historia en vídeo, por capítulos (app/stories/moments.tsx). */
+.moments .story-heading{margin-bottom:18px}
+.moment-actions{display:flex;flex-wrap:wrap;gap:10px}
+.moment-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 26px}
+.moment-toolbar .album-chips{margin:0}
+.story-app .moment-toolbar .album-chips button{--album-accent:var(--st-red)}
+.story-app .moment-who{margin:0;flex-direction:row}
+.story-app .moment-who select{width:auto;padding:8px 12px;font-size:13px}
+
+/* Los capítulos se reparten en filas: cada uno ocupa lo que piden sus vídeos (--n). */
+.moment-groups{display:flex;flex-wrap:wrap;gap:34px 26px}
+.moment-group{flex:var(--n,1) 1 calc(var(--n,1) * 300px);min-width:min(100%,300px);max-width:max(min(100%,300px),calc(var(--n,1) * 440px + (var(--n,1) - 1) * 22px))}
+.moment-group>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;border-top:2px solid color-mix(in srgb,var(--st-red) 45%,transparent);padding-top:16px;margin-bottom:18px}
+.moment-cap{font-size:11px;font-weight:700;letter-spacing:2px;color:#e58b9a}
+.story-app .moment-group>header h3{margin:0;font-family:var(--forge-serif);font-size:22px}
+.story-app .moment-group>header button{margin-left:auto;padding:6px 12px;font-size:12px;background:transparent}
+.moment-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:22px}
+
+.moment-card{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--st-panel);border:1px solid var(--st-line);border-radius:10px;overflow:hidden}
+.moment-card.free{border-style:dashed;border-color:color-mix(in srgb,var(--forge-gold) 45%,var(--st-line))}
+/* No canon: otras historias del mismo universo. Azul frío, y siempre con su nombre escrito. */
+.moment-card.noncanon{border-style:dashed;border-color:color-mix(in srgb,#8fb3e0 40%,var(--st-line))}
+.moment-card.noncanon .moment-free{border-color:#8fb3e0;color:#b9d0ee}
+.moment-group.noncanon>header{border-top-color:color-mix(in srgb,#8fb3e0 50%,transparent)}
+.moment-group.noncanon .moment-cap{color:#a9c4ea}
+.story-app .moment-group>header p{flex-basis:100%;margin:0;font-size:13px;color:var(--st-muted)}
+.moment-guest{display:inline-flex;align-items:center;min-height:28px;padding:3px 10px;border:1px dashed var(--st-line);border-radius:999px;font-size:12px;color:var(--st-muted)}
+.moment-kind{display:flex;flex-direction:column;gap:4px;margin:0;padding:0;border:0}
+.moment-kind legend{font-size:13px;color:var(--st-muted);margin-bottom:6px}
+.story-app .moment-shot{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;border-radius:0;overflow:hidden;background:#000}
+.story-app .moment-shot:hover{border-color:transparent}
+.moment-shot img,.moment-shot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.moment-shot video{opacity:0;transition:opacity .35s}
+.moment-shot video.on{opacity:1}
+.moment-noposter{position:absolute;inset:0;display:grid;place-items:center;color:var(--st-muted);background:#120f16}
+.moment-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#fff;background:rgba(13,11,16,.7);border:1px solid rgba(255,255,255,.35);transition:background .2s,border-color .2s,opacity .3s}
+.moment-play svg{margin-left:3px}
+.moment-shot:hover .moment-play,.moment-shot:focus-visible .moment-play{background:var(--st-red);border-color:var(--st-red)}
+.moment-shot:hover video.on~.moment-play{opacity:0}
+.moment-time{position:absolute;right:8px;bottom:8px;padding:1px 7px;border-radius:4px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+.moment-free{position:absolute;left:8px;top:8px;padding:2px 9px;border-radius:999px;border:1px solid var(--forge-gold);background:rgba(13,11,16,.86);color:var(--forge-gold);font-size:11px;letter-spacing:.3px}
+.moment-info{position:relative;display:flex;flex-direction:column;gap:8px;padding:14px 16px 16px}
+.story-app .moment-info h4{margin:0;padding-right:34px;font-size:17px;line-height:1.3}
+.story-app .moment-info p{margin:0;font-size:13.5px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.story-app .moment-edit{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;background:transparent;color:var(--st-muted)}
+.story-app .moment-edit:hover{color:#fff}
+
+.moment-cast{list-style:none;margin:2px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.story-app .moment-cast button{gap:6px;padding:3px 10px 3px 3px;border-radius:999px;font-size:12px;background:transparent}
+.story-app .moment-cast button.dark{border-color:#4a2633}
+.story-app .moment-cast img,.moment-cast i{flex:none;width:22px;height:22px;border-radius:50%}
+.moment-cast i{display:grid;place-items:center;background:#2a2230;font-style:normal;font-size:11px}
+
+/* Reproductor */
+.moment-player{position:fixed;inset:0;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr) 380px;background:rgba(5,4,7,.97);color:#f7f1f4}
+.moment-stage{display:flex;align-items:center;justify-content:center;min-width:0;padding:24px}
+.moment-stage video{display:block;width:100%;max-height:calc(100vh - 48px);border-radius:8px;background:#000}
+.moment-side{display:flex;flex-direction:column;gap:12px;padding:22px;overflow-y:auto;border-left:1px solid var(--st-line);background:var(--st-panel)}
+.moment-side-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--st-muted)}
+.story-app .moment-side-top button{width:36px;height:36px;padding:0}
+.story-app .moment-side .story-kicker{margin:6px 0 0}
+.story-app .moment-side h2{margin:0;font-family:var(--forge-serif);font-size:26px}
+.story-app .moment-side p{margin:0;line-height:1.6}
+.story-app .moment-free-note{padding:10px 12px;border:1px dashed color-mix(in srgb,var(--forge-gold) 55%,transparent);border-radius:8px;color:#e8cf9c;font-size:13px}
+.story-app .moment-free-note.noncanon{border-color:color-mix(in srgb,#8fb3e0 55%,transparent);color:#b9d0ee}
+.moment-side-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.story-app .moment-check{flex-direction:row;align-items:center;gap:8px;margin:2px 0;color:var(--st-muted)}
+.story-app .moment-check input{width:auto;accent-color:var(--st-red)}
+.moment-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding-top:10px}
+
+/* Editor */
+.moment-editor{position:fixed;inset:0;z-index:1000;overflow-y:auto;padding:4vh 16px;background:rgba(5,4,7,.9)}
+.moment-editor form{max-width:1060px;margin:0 auto;padding:22px 24px;border:1px solid var(--st-line);border-radius:12px;background:var(--st-panel)}
+.moment-editor-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.story-app .moment-editor-top h2{margin:0}
+.story-app .moment-editor-top button{width:36px;height:36px;padding:0}
+.moment-editor-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;margin-top:16px}
+.moment-editor-media{display:flex;flex-direction:column;gap:10px}
+.moment-editor-media video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:8px;background:#000}
+.moment-editor-media small{color:var(--st-muted)}
+.moment-drop{aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px dashed var(--st-line);border-radius:8px;color:var(--st-muted);text-align:center;padding:16px}
+.story-app .moment-file{margin:0;align-self:flex-start;flex-direction:row}
+.moment-file span{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--st-line);border-radius:8px;color:#f7f1f4;cursor:pointer}
+.moment-file:focus-within span,.moment-file span:hover{border-color:var(--st-red)}
+.story-app .moment-file input{position:absolute;width:1px;height:1px;opacity:0}
+.story-app .moment-editor-media input[type=range]{padding:0;accent-color:var(--st-red)}
+.moment-cast-pick{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.moment-cast-pick legend{font-size:13px;color:var(--st-muted);margin-bottom:8px}
+.story-app .moment-cast-pick input[type=search]{padding:8px 12px}
+.moment-cast-pick .forge-cast-pick{max-height:210px;overflow-y:auto;padding:2px}
+.story-app .moment-cast-pick .forge-cast-pick label{margin:0;flex-direction:row}
+.story-app .moment-cast-pick .forge-cast-pick input{width:auto}
+.story-app .moment-form-pick{margin:4px 0}
+.moment-editor-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--st-line)}
+.moment-editor-actions>span{margin-right:auto;font-size:13px;color:var(--st-muted)}
+.moment-editor-actions .story-danger{margin-right:6px}
+
+/* En la ficha del álbum */
+.moment-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.story-app .moment-strip button{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:0;overflow:hidden;text-align:left;background:#120f16}
+.moment-strip img,.moment-strip span{aspect-ratio:16/9;width:100%}
+.moment-strip span{display:grid;place-items:center;color:var(--st-muted)}
+.moment-strip b{padding:7px 9px;font-size:12px;font-weight:600;line-height:1.35}
+
+@media (max-width:900px){
+ .moment-player{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow-y:auto}
+ .moment-stage{padding:0}
+ .moment-stage video{max-height:56vh;border-radius:0}
+ .moment-side{border-left:0;border-top:1px solid var(--st-line);overflow:visible}
+ .moment-editor-grid{grid-template-columns:1fr}
+ .story-app .moment-group>header button{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){.moment-shot video,.moment-play{transition:none}}

@@ -1,11 +1,28 @@
 import { env } from 'cloudflare:workers';
 import { authorize, failure, HttpError, readBody } from '../../lib/server';
-import { byteRange, sniffFile } from '../../lib/assets';
+import { byteRange, sniffFile, sniffVideo } from '../../lib/assets';
 import { ownKey, referencedKeys } from '../../lib/references';
+
+// Momentos: un vídeo va como cuerpo de la petición (sin multipart) para no copiarlo dos veces en memoria.
+export const VIDEO_LIMIT = 250 * 1024 * 1024;
+
+async function uploadVideo(req: Request, user: string) {
+  const type = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (type !== 'video/mp4') throw new HttpError(415, 'Selecciona un vídeo MP4.');
+  const bytes = await readBody(req, VIDEO_LIMIT);
+  if (!bytes.length) throw new HttpError(400, 'Selecciona un vídeo MP4 de hasta 250 MB.');
+  if (sniffVideo(bytes) !== 'video/mp4')
+    throw new HttpError(400, 'El vídeo está incompleto o no es un MP4 que se pueda reproducir.');
+  const key = encodeURIComponent(user) + '/' + crypto.randomUUID();
+  await env.BUCKET!.put(key, bytes, { httpMetadata: { contentType: 'video/mp4' } });
+  return Response.json({ url: '/api/files?key=' + encodeURIComponent(key), size: bytes.length },
+    { headers: { 'Cache-Control': 'no-store' } });
+}
 
 export async function POST(req: Request) {
   try {
     const user = await authorize(req);
+    if (new URL(req.url).searchParams.get('purpose') === 'video') return await uploadVideo(req, user);
     const contentType = req.headers.get('content-type') || '';
     if (!contentType.toLowerCase().startsWith('multipart/form-data'))
       throw new HttpError(415, 'Selecciona un archivo para subir.');

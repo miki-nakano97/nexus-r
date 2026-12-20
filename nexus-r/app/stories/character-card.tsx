@@ -4,6 +4,7 @@ import {Download,X} from 'lucide-react';
 import type {Entry} from '../lib/model';
 import {fileName} from '../lib/writing';
 import {relationsOf,relationStyle} from '../lib/forge';
+import {sectionOf} from '../lib/album';
 
 type Character=Entry['characters'][number];
 export const CARD_W=1080,CARD_H=1512;
@@ -28,7 +29,7 @@ export async function drawCard(character:Character,story:Entry){
  const canvas=document.createElement('canvas');canvas.width=CARD_W;canvas.height=CARD_H;
  const ctx=canvas.getContext('2d')!;
  try{await Promise.all([document.fonts.load('800 90px "Barlow Condensed"'),document.fonts.load('500 30px Barlow'),document.fonts.load('500 24px "IBM Plex Mono"')]);}catch{/* system fonts are fine */}
- const villain=character.role==='antagonist',accent=villain?'#e8364d':'#d9a441';
+ const section=sectionOf(character),villain=character.role==='antagonist'||character.role==='demon',accent=section.accent;
  const bg=ctx.createLinearGradient(0,0,CARD_W,CARD_H);bg.addColorStop(0,villain?'#24080f':'#1d1408');bg.addColorStop(.55,'#100c12');bg.addColorStop(1,'#0b0a0e');
  ctx.fillStyle=bg;ctx.fillRect(0,0,CARD_W,CARD_H);
  // Frame
@@ -36,7 +37,7 @@ export async function drawCard(character:Character,story:Entry){
  ctx.strokeStyle=accent+'55';ctx.lineWidth=2;ctx.strokeRect(58,58,CARD_W-116,CARD_H-116);
  // Header
  ctx.fillStyle=accent;ctx.font='500 26px "IBM Plex Mono", monospace';ctx.textBaseline='alphabetic';
- ctx.fillText((villain?'ANTAGONISTA':'PERSONAJE')+' · '+story.title.toUpperCase().slice(0,38),90,124);
+ ctx.fillText(section.one.toUpperCase().slice(0,26)+' · '+story.title.toUpperCase().slice(0,Math.max(12,52-section.one.length)),90,124);
  ctx.fillStyle='#f7f1f4';ctx.font='800 96px "Barlow Condensed", Arial Narrow, sans-serif';
  const name=character.name.trim()||'Sin nombre';let size=96;while(ctx.measureText(name.toUpperCase()).width>CARD_W-180&&size>48){size-=4;ctx.font='800 '+size+'px "Barlow Condensed", Arial Narrow, sans-serif';}
  ctx.fillText(name.toUpperCase(),90,222);
@@ -63,7 +64,7 @@ export async function drawCard(character:Character,story:Entry){
  if(ties.length&&y<CARD_H-200){y+=74;ctx.font='500 26px Barlow, sans-serif';for(const t of ties){ctx.fillStyle=relationStyle[t.kind].color;ctx.fillRect(90,y-18,16,16);ctx.fillStyle='#cfc6d1';ctx.fillText(relationStyle[t.kind].label+' de '+t.name,118,y);y+=40;}}
  // Footer
  ctx.fillStyle='#8f8696';ctx.font='500 22px "IBM Plex Mono", monospace';ctx.fillText('NEXUS-R · LA FORJA',90,CARD_H-86);
- ctx.textAlign='right';ctx.fillStyle=accent;ctx.fillText(villain?'✦ ANTAGONISTA':'✦ '+(forms.length?forms.length+(forms.length===1?' FORMA':' FORMAS'):'ORIGINAL'),CARD_W-90,CARD_H-86);ctx.textAlign='left';
+ ctx.textAlign='right';ctx.fillStyle=accent;ctx.fillText(villain?'✦ '+section.one.toUpperCase():'✦ '+(forms.length?forms.length+(forms.length===1?' FORMA':' FORMAS'):'ORIGINAL'),CARD_W-90,CARD_H-86);ctx.textAlign='left';
  return {canvas,usedImage:!!img};
 }
 

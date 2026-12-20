@@ -4,6 +4,7 @@ import type { Badge } from './badges';
 import type { Archive } from '../anime/model';
 import { bunkerXp, type BunkerData } from './bunker';
 import { viewings } from './movies';
+import { countBeings, countLore } from './album';
 
 /** Level titles: the first level of each rank. */
 export const ranks: [number, string][] = [
@@ -38,7 +39,8 @@ export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: B
     source('episodes', 'Episodios de anime', library.reduce((n, x) => n + x.personal.watched, 0), 15),
     source('anime', 'Temporadas terminadas', library.filter(x => x.personal.status === 'Completado').length, 100),
     source('stories', 'Historias', stories.length, 300),
-    source('characters', 'Personajes', stories.reduce((n, e) => n + e.characters.length, 0), 150),
+    source('characters', 'Personajes', countBeings(stories), 150),
+    source('lore', 'Objetos, lugares y variantes del álbum', countLore(stories), 40),
     source('forms', 'Transformaciones', stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0), 75),
     source('words', 'Cada 100 palabras escritas', Math.floor(totalWords(writing) / 100), 5),
     source('chapters', 'Capítulos escritos', totalChapters(writing), 60),
@@ -47,7 +49,10 @@ export function nexusLevel(entries: Entry[], anime: Archive | null, badgeList: B
     source('bunker', 'Días de búnker completados', bx.days, 50),
     source('weighins', 'Pesajes', bx.weighins, 30),
     source('training', 'Días de entrenamiento', bx.sessions, 15),
-    source('badges', 'Niveles de insignia', badgeList.reduce((n, b) => n + (b.tier + 1), 0), 400),
+    // Since 17/12/2026 a badge has 20 tiers and the old five sit at the even ones: 200 for unlocking it plus
+    // 200 per tier earned gives every old tier exactly its old 400 per tier, and the new ones add on top.
+    source('unlocked', 'Insignias desbloqueadas', badgeList.filter(b => b.tier >= 0).length, 200),
+    source('badges', 'Niveles de insignia', badgeList.reduce((n, b) => n + (b.tier + 1), 0), 200),
     source('missions', 'Misiones completadas', missionsDone, 300),
   ];
   const xp = sources.reduce((n, s) => n + s.xp, 0);

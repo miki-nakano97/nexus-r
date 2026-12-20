@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
 const out='.sites-runtime/lol-test/';
-for(const [n,f] of [['catalog','app/lol/catalog.ts'],['lol','app/lib/lol.ts'],['view','app/lol.tsx']])
+for(const [n,f] of [['catalog','app/lol/catalog.ts'],['lol','app/lib/lol.ts'],['view','app/lol.tsx'],['draft','app/lol/draft.tsx'],['duel','app/lol/duel.tsx'],['skins','app/lol/skins.ts']])
  await build({entryPoints:[f],outfile:out+n+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=n=>import(pathToFileURL(resolve(out+n+'.mjs')).href);
 const C=await mod('catalog'),L=await mod('lol'),V=await mod('view');
@@ -191,7 +191,10 @@ await test('build view: items, runes, shards, spells and skills, with Data Drago
  assert.equal(html.split('<img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/').length-1,6,'six items (React 19 also adds preload links)');
  assert.ok(html.includes('https://ddragon.leagueoflegends.com/cdn/img/perk-images/'));
  const nx=readFileSync('app/nexus.tsx','utf8');
- for(const t of ["section==='lol'?<LolRoulette","s==='lol'","{id:'lol',label:'Ruleta LoL'","'home','game','lol','anime'"])assert.ok(nx.includes(t),t);
+ for(const t of ["section==='lol'?<LolRoulette","s==='lol'","{id:'lol',label:'Ruleta LoL'"])assert.ok(nx.includes(t),t);
+ assert.match(nx,/<WorldNav current=\{section\}/);
+ const nav=readFileSync('app/world-nav.tsx','utf8');
+ assert.deepEqual([...nav.matchAll(/\{id:'([^']+)',label:/g)].slice(0,4).map(x=>x[1]),['home','game','lol','anime']);
  assert.match(readFileSync('app/lol.tsx','utf8'),/no está respaldado por Riot Games/,'Riot’s fan-project notice');
 });
 
@@ -331,4 +334,48 @@ await test('the name wheel alternates teams; the text to paste; champions can be
  for(const piece of ['aria-label="Qué se sortea"','Solo equipos','Saltar la ruleta','Sortear campeones para estos equipos','assignChampions(cat,split,'])assert.ok(view.includes(piece),piece);
 });
 
+await test('lobby shows occupied seats, overflow and single-team formats',async()=>{
+ const {Roster}=await mod('draft');
+ const render=(count,sides=2)=>renderToStaticMarkup(createElement(Roster,{count,size:5,sides}));
+ assert.equal(render(7).match(/blue filled/g).length,4);
+ assert.equal(render(7).match(/red filled/g).length,3);
+ assert.match(render(12),/2 fuera del reparto/);
+ assert.equal(render(12).match(/ filled/g).length,10);
+ assert.doesNotMatch(render(4,1),/red filled/);
+ assert.equal(render(4,1).match(/blue filled/g).length,4);
+});
+await test('champion presentation reveals alternate sides and keeps seats on a new draw',async()=>{
+ const {Duel}=await mod('duel'),rng=L.seeded(44);
+ const first=L.randomTeams(cat,['Alice','Bob','Caro','Daniel','Eli','Fede'],{teams:2,size:3,map:'aram',mode:'caos',builds:false},rng);
+ const next=L.assignChampions(cat,first,first,rng);
+ const seat=({player,position,wished})=>[player,position,wished];
+ for(const side of ['blue','red'])assert.deepEqual(next[side].map(seat),first[side].map(seat));
+ const render=shown=>renderToStaticMarkup(createElement(Duel,{split:next,shown,instant:false,reroll:()=>{},close:()=>{}}));
+ const early=render(2);
+ assert.ok(!early.includes('duel-portrait'));
+ assert.ok(early.includes(C.champSplash(next.blue[0].champion.id)));
+ assert.ok(early.includes(C.champSplash(next.red[0].champion.id)));
+ assert.equal(early.match(/class="duel-champion"/g).length,2);
+ assert.equal(early.match(/class="duel-player"/g).length,2);
+ assert.equal(early.match(/class="duel-wait/g).length,4);
+ assert.ok(!early.includes('duel-dice'));
+ assert.equal(render(6).match(/class="duel-dice"/g).length,6);
+});
+await test('cinema intro, unavailable skin fallback and stable art for the same deal',async()=>{
+ const {Duel}=await mod('duel'),{skinArt}=await mod('skins');
+ const split=L.randomSplit(['A','B'],{teams:2},L.seeded(3));
+ const intro=renderToStaticMarkup(createElement(Duel,{split,beat:3,shown:0,instant:false}));
+ assert.match(intro,/duel-intro/);
+ assert.doesNotMatch(intro,/duel-card/);
+ const request=globalThis.fetch,image=globalThis.Image;
+ let attempts=0;
+ try{
+  globalThis.fetch=async()=>Response.json({data:{Demo:{skins:[{num:0,name:'default'},{num:4,name:'A'},{num:32,name:'B'}]}}});
+  globalThis.Image=class{set src(url){attempts++;if(attempts===1)this.onerror();else this.onload()}};
+  const art=await skinArt('test','Demo',42);
+  assert.match(art.url,/Demo_(4|32)\.jpg$/);
+  assert.equal(art,await skinArt('test','Demo',42));
+  assert.equal(attempts,2);
+ }finally{globalThis.fetch=request;if(image)globalThis.Image=image;else delete globalThis.Image}
+});
 console.log(passed+' LoL tests passed.');

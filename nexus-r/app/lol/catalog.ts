@@ -110,7 +110,7 @@ export function buildCatalog(src: Sources, built = new Date()): Catalog {
 // ---- imágenes (CDN público de Data Dragon)
 const DD = 'https://ddragon.leagueoflegends.com/cdn';
 export const champIcon = (v: string, id: string) => `${DD}/${v}/img/champion/${id}.png`;
-export const champSplash = (id: string) => `${DD}/img/champion/splash/${id}_0.jpg`;
+export const champSplash = (id: string, skin=0) => `${DD}/img/champion/splash/${id}_${skin}.jpg`;
 export const champLoading = (id: string) => `${DD}/img/champion/loading/${id}_0.jpg`;
 export const itemIcon = (v: string, id: string) => `${DD}/${v}/img/item/${id}.png`;
 export const runeIcon = (path: string) => `${DD}/img/${path}`;

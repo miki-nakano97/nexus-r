@@ -4,6 +4,7 @@ import { groups, type Archive } from '../anime/model';
 import { dated, perfectTimeline, type AchievementLog } from './chronicle';
 import type { WritingEvent } from './writing';
 import { info, isSeen } from './movies';
+import { countBeings } from './album';
 
 export const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
@@ -100,7 +101,7 @@ export function yearReport(year: number, entries: Entry[], activity: ActivityDat
       edited: storiesEdited.length,
       words: wroteYear.reduce((n, w) => n + w.delta, 0),
       writingDays: new Set(wroteYear.map(w => localDay(w.at))).size,
-      characters: stories.reduce((n, e) => n + e.characters.length, 0),
+      characters: countBeings(stories),
       transformations: stories.reduce((n, e) => n + e.characters.reduce((m, c) => m + (c.transformations?.length || 0), 0), 0),
     },
     movies: {

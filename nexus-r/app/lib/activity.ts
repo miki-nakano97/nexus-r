@@ -95,3 +95,18 @@ export function relativeDay(iso: string, now = new Date()) {
   if (diff < 7) return 'hace ' + diff + ' días';
   return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
+
+/** One row per game and local day. A perfect event marks a milestone, not extra unlocks. */
+export function achievementDays(events: GameEvent[]) {
+  const rows = new Map<string, { event: GameEvent; gained: number; perfect: boolean }>();
+  for (const event of events) {
+    if (event.kind === 'playtime') continue;
+    const key = localDay(event.at) + '/' + event.game;
+    const row = rows.get(key) ?? { event, gained: 0, perfect: false };
+    if (event.at > row.event.at) row.event = event;
+    if (event.kind === 'perfect') row.perfect = true;
+    else row.gained += event.delta;
+    rows.set(key, row);
+  }
+  return [...rows.values()].sort((a, b) => b.event.at.localeCompare(a.event.at));
+}

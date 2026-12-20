@@ -120,3 +120,66 @@
  .sidebar nav button{padding-top:7px;padding-bottom:7px}
  .connection-button{padding:10px 0}
 }
+
+.workspace :is(h1,h2,h3,.a-simple-brand,.story-card strong){font-synthesis-weight:none}
+.workspace .spotlight-grid:has(> :only-child){grid-template-columns:1fr}
+@media(min-width:851px){.workspace .spotlight-grid:has(> :nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.workspace .result-count{color:#bcb8c3;font-size:12px}
+.workspace .game-switch{scroll-margin:80px}
+/* Shared navigation and everyday archive view */
+.section-sidebar .nav-caption{margin-top:42px}
+.sidebar nav button small{color:#96919e}
+.sidebar nav button.active,.sidebar nav button.active small{color:#ff6277}
+.sidebar nav button:focus-visible,.game-switch button:focus-visible,.return-toggle:focus-visible{outline:2px solid #ff7587;outline-offset:2px}
+.workspace .eyebrow,.workspace .spot-meta,.workspace .gaming-note,.workspace .integration-strip small{color:#bcb8c3}
+.workspace .gaming-note,.workspace .spot-meta,.workspace .integration-strip small{font-size:13px}
+.return-home,.return-actions,.game-switch{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.return-home{justify-content:space-between;padding:24px 28px;border:1px solid #3c262d;border-left:3px solid var(--red);background:linear-gradient(110deg,#161419 50%,#30151e)}
+.return-home h1,.workspace.story-app .story-heading h1,.workspace.anime-simple .a-simple-brand{font:800 clamp(36px,4vw,60px)/1 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:-.02em;text-transform:uppercase;margin:8px 0 0;overflow-wrap:anywhere}
+.return-home>div{min-width:0}
+.return-toggle{font-size:14px;color:#dedbe1;text-decoration:underline;text-underline-offset:4px;padding:12px}
+.return-home+.spotlight{margin-top:26px}
+.workspace .spotlight+.pulse-strip{margin-top:20px}
+.game-switch{border-bottom:1px solid var(--line);margin:0 0 24px;gap:6px}
+.game-switch button{padding:12px 16px;color:#bcb8c3;font-size:16px;font-weight:600;border-bottom:3px solid transparent}
+.game-switch button[aria-pressed=true]{color:white;border-color:var(--red);background:#24151b}
+.game-switch button:hover{background:#242429}
+.game-switch small{color:#ff8596;margin-left:6px}
+.workspace.story-app,.workspace.anime-simple{font-family:Barlow,Arial,sans-serif}
+.workspace.story-app{--st-bg:var(--bg);--st-panel:var(--panel);--st-red:var(--red);--st-line:var(--line)}
+.workspace.anime-simple:not(.a-light){--a-bg:var(--bg);--a-surface:var(--panel);--a-border:var(--line);--a-muted:#bcb8c3}
+.workspace.anime-simple .a-simple-header{flex-wrap:wrap;gap:18px}
+.workspace.anime-simple .a-simple-brand{font-size:38px;margin:0}
+.workspace.anime-simple .a-simple-brand span{color:var(--red);font:inherit;margin:0}
+.workspace.anime-simple .a-simple-header nav{flex-wrap:wrap;min-width:0}
+.workspace.anime-simple .a-simple-header nav button{font-size:14px}
+.workspace.story-app .story-primary,.workspace.anime-simple .a-button{border-radius:3px;font-weight:700}
+.workspace.story-app .story-primary{color:#110e11}
+.workspace.story-app .story-kicker{color:#ff7487}
+@media(min-width:761px){
+ .workspace.story-app .solo-story{grid-template-columns:1fr}
+ .workspace.story-app .solo-story .story-card{display:grid;grid-template-columns:minmax(180px,28%) minmax(0,1fr);aspect-ratio:auto;background:linear-gradient(105deg,#17151b,#29141c);padding:0;gap:0}
+ .solo-story .story-card>:is(img,.story-placeholder){width:100%;height:auto;aspect-ratio:2/3;object-fit:cover}
+ .workspace.story-app .solo-story .story-card>span{position:static;background:none;padding:clamp(20px,4vw,64px);gap:16px}
+ .solo-story .story-card strong{font:700 clamp(30px,3.8vw,60px)/1.07 'Barlow Condensed','Arial Narrow',Arial,sans-serif;overflow-wrap:anywhere}
+ .solo-story .story-card small{font-size:15px}
+ .solo-story .story-card>span:after{content:'Abrir historia ↗';color:#ff7184;font-weight:700;margin-top:12px}
+}
+@media(max-width:600px){
+ .return-home{padding:16px}
+ .return-actions{gap:6px}
+ .return-actions :is(.primary,.outline){padding:10px;font-size:11px}
+ .return-toggle{padding:8px 0}
+ .game-switch button{font-size:14px;padding:12px 6px}
+ .workspace.anime-simple .a-simple-header nav button{font-size:12px}
+}
+
+.story-card .story-placeholder span{display:none}
+@media(max-width:760px){
+ .workspace.story-app .solo-story{grid-template-columns:1fr}
+ .workspace.story-app .solo-story .story-card{display:flex;flex-direction:column;align-items:stretch;aspect-ratio:auto;padding:0;gap:0}
+ .workspace.story-app .solo-story .story-card>:is(img,.story-placeholder){width:100%;height:clamp(150px,55vw,290px);object-fit:cover;object-position:center 30%}
+ .workspace.story-app .solo-story .story-card>span{position:static;background:#19151c;padding:18px}
+ .solo-story .story-card strong{font-size:23px;overflow-wrap:anywhere}
+ .solo-story .story-card small{font-size:14px}
+}

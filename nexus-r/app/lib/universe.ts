@@ -3,6 +3,7 @@ import type { Target, World } from './feed';
 import { groups, type Archive } from '../anime/model';
 import { formatDuration } from './activity';
 import { info, isSeen, viewings, runtime } from './movies';
+import { beingsOf } from './album';
 
 /** Categorical hues, validated together on the NEXUS dark surface (lightness band, CVD and contrast). */
 // Películas (#8a4ff7) was validated with the other three: ΔE 9.7 against anime under deuteranopia, inside the lightness band.
@@ -51,9 +52,10 @@ export function galaxy(entries: Entry[], anime: Archive | null): Star[] {
         detail: [m.year, runtime(m.minutes), seen ? (e.rating > 0 ? e.rating.toLocaleString('es-ES') + ' / 10' : 'Vista') : 'Por ver'].filter(Boolean).join(' · '),
         r: seen ? 2 + 1.4 * Math.min(4, viewings(e)) * 0.5 + e.rating * 0.15 : 1.4, weight: viewings(e) * 10 + e.rating, perfect: m.favorite });
     } else if (e.kind === 'story') {
+      const cast = beingsOf(e).length;
       seeds.story.push({ id: e.id, target: { kind: 'story', id: e.id }, world: 'story', title: e.title,
-        detail: (e.genre || 'Historia original') + ' · ' + (e.characters.length === 1 ? '1 personaje' : e.characters.length + ' personajes'),
-        r: 3 + Math.min(3, e.characters.length * 0.4), weight: 1 + e.characters.length, perfect: false });
+        detail: (e.genre || 'Historia original') + ' · ' + (cast === 1 ? '1 personaje' : cast + ' personajes'),
+        r: 3 + Math.min(3, cast * 0.4), weight: 1 + cast, perfect: false });
     }
   }
   for (const group of anime ? groups(anime.library) : []) {

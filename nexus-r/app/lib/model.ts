@@ -42,7 +42,8 @@ export const entrySchema = z.object({
   }).refine(s => s.watched <= s.total, 'Los episodios vistos no pueden superar el total.')).max(100).default([]),
   characters: z.array(z.object({
     id: characterId.optional(),
-    role: z.enum(['character','antagonist']).optional(),
+    // Sección del álbum; sin role es un personaje principal (ver app/lib/album.ts).
+    role: z.enum(['character', 'ally', 'antagonist', 'demon', 'tournament', 'variant', 'creature', 'object', 'place']).optional(),
     name: z.string().trim().min(1, 'Escribe el nombre del personaje.').max(100),
     description: z.string().max(3000),
     image,
@@ -53,7 +54,7 @@ export const entrySchema = z.object({
       abilities: z.string().max(3000).default(''),
       trigger: z.string().max(1500).default(''),
     })).max(30).optional(),
-  })).max(100).default([]),
+  })).max(300, 'El álbum de una historia admite hasta 300 fichas.').default([]),
   pdf: z.string().max(2000).refine(s => !s || !!localFileKey(s), 'Selecciona un PDF subido.').default(''),
   relations: z.array(z.object({
     a: characterId, b: characterId,
@@ -67,6 +68,25 @@ export const entrySchema = z.object({
     text: z.string().max(2000).default(''),
     characters: z.array(characterId).max(30).default([]),
   })).max(200).optional(),
+  // Momentos: vídeos de escenas de la historia, cada uno en su capítulo de La Forja (ver app/lib/moments.ts).
+  moments: z.array(z.object({
+    id: characterId,
+    title: z.string().trim().min(1, 'Escribe el título del momento.').max(120, 'El título de un momento admite hasta 120 caracteres.'),
+    video: z.string().max(2000).refine(s => !!localFileKey(s), 'Sube el vídeo del momento.'),
+    poster: image.default(''),
+    chapter: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/, 'Capítulo no válido.').optional(),
+    text: z.string().max(2000, 'La descripción de un momento admite hasta 2000 caracteres.').default(''),
+    characters: z.array(characterId).max(30).default([]),
+    // La forma con la que sale cada personaje (el nombre de su transformación).
+    forms: z.record(characterId, z.string().trim().max(100)).optional(),
+    // Versión libre: el vídeo se inspira en la escena, pero en la historia no ocurre así.
+    free: z.boolean().default(false),
+    // No canon: una escena de otra historia del mismo universo. No ocurre en esta, así que no tiene capítulo.
+    noncanon: z.boolean().optional(),
+    // Quién sale sin ficha en el álbum (personajes de otras historias del universo), por su nombre.
+    guests: z.array(z.string().trim().min(1).max(60, 'El nombre de un personaje admite hasta 60 caracteres.')).max(12, 'Un momento admite hasta 12 nombres de otros personajes.').optional(),
+    seconds: z.number().finite().min(0).max(86400).optional(),
+  })).max(200, 'Una historia admite hasta 200 momentos.').optional(),
   // Películas: datos del catálogo (Wikidata) y tu historial de visionados.
   movie: z.object({
     qid: z.string().regex(/^Q\d{1,12}$/, 'Identificador de Wikidata no válido.').optional(),

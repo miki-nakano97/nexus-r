@@ -140,8 +140,9 @@ await test('launcher: opens the program instead of the browser, can restart and 
 
 await test('program: source fits the Windows C# compiler, uses the lock cookie, and keeps NEXUS inside its window',()=>{
  const cs=readFileSync('programa/NexusR.cs','utf8');
- for(const [bad,why] of [[/\$"/,'string interpolation'],[/\?\./,'null-conditional'],[/\bnameof\(/,'nameof'],[/\bout var\b/,'out var'],[/=> *[^;{]+;\s*\n\s*(public|private|internal)/,'expression-bodied member']])
-  assert.ok(!bad.test(cs),'C# 5: no '+why);
+ for(const file of ['programa/NexusR.cs','programa/Observador.cs']){const code=readFileSync(file,'utf8');
+ for(const [bad,why] of [[/(^|[\s(=,+:])\$"/m,'string interpolation'],[/\?\.[A-Za-z]/,'null-conditional'],[/\bnameof\(/,'nameof'],[/\bout var\b/,'out var'],[/=> *[^;{]+;\s*\n\s*(public|private|internal)/,'expression-bodied member']])
+  assert.ok(!bad.test(code),file+' C# 5: no '+why);}
  assert.ok(cs.includes('CreateCookie("'+A.PROGRAM_COOKIE+'"'));assert.ok(cs.includes('"'+A.PROGRAM_KEY_FILE+'"'));assert.ok(cs.includes('"'+A.PROGRAM_MARK+'"'));
  assert.match(cs,/cookie\.IsHttpOnly = true/);assert.match(cs,/SameSite = CoreWebView2CookieSameSiteKind\.Strict/);
  assert.match(cs,/AreDevToolsEnabled = false/);assert.match(cs,/IsPasswordAutosaveEnabled = false/);

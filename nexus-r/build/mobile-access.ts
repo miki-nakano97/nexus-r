@@ -17,6 +17,11 @@
 //   `.sites-runtime/programa.clave`, que el servidor crea en cada arranque y que pone la ventana
 //   del programa NEXUS-R (programa/NexusR.cs). Un navegador recibe un 403 con una explicación.
 //   Sin clave solo responden `/api/health` y `/__nexus/programa/estado` (para el lanzador).
+// - `/__nexus/rutina/v1/*` (15/12/2026): la Rutina, es decir, el observador que vive en el programa
+//   (programa/Observador.cs): qué se ha hecho en el PC, con capturas de pantalla. Solo desde este PC
+//   (un móvil emparejado recibe 403), con la clave que el programa deja en `.sites-runtime/rutina.json`
+//   y que añade el servidor; escribir (ajustes, pausa, borrar, leer) exige `x-nexus: 1` y el mismo `Origin`.
+import { assistant } from "./assistant";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -316,8 +321,82 @@ export function proxyBunker(path: string, response: ServerResponse, port = 47913
   upstream.end();
 }
 
+// ---------- la Rutina: el observador del programa NEXUS-R (programa/Observador.cs) ----------
+const ROUTINE_READS = new Set(["estado", "dia", "dias", "captura", "texto", "icono"]);
+const ROUTINE_WRITES = new Set(["ajustes", "pausa", "borrar", "leer"]);
+export const ROUTINE_FILE = "rutina.json";
+const ROUTINE_BODY = 64 * 1024;
+
+/** Ruta del observador para una ruta del proxy y su método, o null si no es una de las suyas. */
+export function routineTarget(pathname: string, method: string | undefined, search = "") {
+  const match = /^\/__nexus\/rutina\/v1\/([a-z]+)$/.exec(pathname);
+  if (!match) return null;
+  const allowed = method === "GET" ? ROUTINE_READS : method === "POST" ? ROUTINE_WRITES : null;
+  if (!allowed?.has(match[1])) return null;
+  if (search.length > 300 || !/^(\?[A-Za-z0-9=&%._~+-]*)?$/.test(search)) return null;
+  return `/v1/${match[1]}${method === "GET" ? search : ""}`;
+}
+
+/** Puerto y clave que el programa deja al arrancar su observador; null si no está encendido. */
+export function readRoutineRuntime(dir: string): { port: number; key: string } | null {
+  try {
+    const saved = JSON.parse(readFileSync(resolve(dir, ROUTINE_FILE), "utf8").replace(/^﻿/, "")) as { puerto?: unknown; clave?: unknown };
+    const port = Number(saved.puerto), key = typeof saved.clave === "string" ? saved.clave : "";
+    return Number.isInteger(port) && port >= 1024 && port <= 65535 && /^[A-Za-z0-9_-]{20,100}$/.test(key) ? { port, key } : null;
+  } catch { return null; }
+}
+
+/**
+ * Reenvía una petición al observador. La clave la pone el servidor: la página nunca la ve. Solo
+ * se llega aquí desde este PC (el portero lo comprueba antes); escribir exige además `x-nexus: 1`,
+ * el mismo `Origin` y JSON. Las capturas no se guardan en ninguna caché.
+ */
+export function proxyRoutine(request: IncomingMessage, response: ServerResponse, target: string, runtime: { port: number; key: string } | null) {
+  if (!runtime) return json(response, 503, { error: "El observador no está encendido: abre NEXUS-R desde su programa.", programa: false });
+  const fail = () => {
+    if (!response.headersSent) json(response, 503, { error: "El observador de NEXUS-R no responde.", programa: false });
+    else response.destroy();
+  };
+  const forward = (body: Buffer | null) => {
+    const headers: Record<string, string> = { host: `127.0.0.1:${runtime.port}`, authorization: `Bearer ${runtime.key}` };
+    if (body) { headers["content-type"] = "application/json"; headers["content-length"] = String(body.length); }
+    const upstream = httpRequest({ host: "127.0.0.1", port: runtime.port, path: target, method: body ? "POST" : "GET", timeout: 20_000, headers }, answer => {
+      response.statusCode = answer.statusCode ?? 502;
+      const type = answer.headers["content-type"];
+      if (type) response.setHeader("Content-Type", type);
+      response.setHeader("Cache-Control", "private, no-store");
+      response.setHeader("X-Content-Type-Options", "nosniff");
+      answer.pipe(response);
+      answer.on("error", fail);
+    });
+    upstream.on("timeout", () => upstream.destroy(new Error("timeout")));
+    upstream.on("error", fail);
+    upstream.end(body ?? undefined);
+  };
+  if (request.method !== "POST") return forward(null);
+  if (Number(request.headers["content-length"] ?? 0) > ROUTINE_BODY) return json(response, 413, { error: "Demasiado grande." });
+  const chunks: Buffer[] = [];
+  let size = 0, rejected = false;
+  request.on("data", (chunk: Buffer) => {
+    if (rejected) return;
+    size += chunk.length;
+    if (size > ROUTINE_BODY) { rejected = true; json(response, 413, { error: "Demasiado grande." }); return; }
+    chunks.push(chunk);
+  });
+  request.on("error", fail);
+  request.on("end", () => {
+    if (rejected) return;
+    const body = Buffer.concat(chunks);
+    try { if (body.length) JSON.parse(body.toString("utf8")); }
+    catch { return json(response, 400, { error: "JSON no válido." }); }
+    forward(body.length ? body : Buffer.from("{}"));
+  });
+}
+
 export type GateOptions = {
   store: DeviceStore;
+  /** La Rutina (el observador del programa). Sin ella, esas rutas no existen. */
+  routine?: (request: IncomingMessage, response: ServerResponse, target: string) => void;
   /** Dirección y puerto en los que escucha el servidor (para saber si el móvil puede llegar). */
   address: () => { host: string; port: number } | null;
   tailscale?: () => string | null;
@@ -328,7 +407,20 @@ export type GateOptions = {
 };
 
 /** El portero: va antes que Vite, vinext y el simulador de inicio de sesión. */
-export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker, bot = proxyBot, lock }: GateOptions) {
+export function createGate({ store, address, tailscale = () => tailscaleAddress(), bunker = proxyBunker, bot = proxyBot, lock, routine }: GateOptions) {
+  // La Rutina son capturas de la pantalla de este PC: solo se sirve aquí, a la propia página de NEXUS.
+  function watch(request: Req, response: ServerResponse, pathname: string, search: string) {
+    const host = request.headers.host ?? "";
+    const target = routine && localHosts.has(hostName(request)) ? routineTarget(pathname, request.method, search) : null;
+    if (!routine || !target) return json(response, 404, { error: "No existe." });
+    const site = request.headers["sec-fetch-site"];
+    if (site !== undefined && site !== "same-origin") return json(response, 403, { error: "Solo desde NEXUS en este PC." });
+    if (request.method !== "GET" && (request.headers["x-nexus"] !== "1" || request.headers.origin !== `http://${host}`
+      || !(request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")))
+      return json(response, 403, { error: "Solo desde NEXUS en este PC." });
+    return routine(request, response, target);
+  }
+
   function reachable() {
     const a = address();
     if (!a) return false;
@@ -376,6 +468,15 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
         }
         withoutCookie(request, PROGRAM_COOKIE);
       }
+      if (pathname === "/__nexus/ai") {
+        const { headers } = request;
+        if (request.method !== "POST" || !localHosts.has(hostName(request)) ||
+            headers.origin !== "http://" + headers.host || headers["x-nexus"] !== "1" ||
+            headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "application/json" ||
+            (headers["sec-fetch-site"] && headers["sec-fetch-site"] !== "same-origin"))
+          return json(response, 403, { error: "Solo desde NEXUS en este PC." });
+        return assistant(request, response);
+      }
       if (pathname.startsWith("/__nexus/movil/")) return manage(request, response, pathname, url.searchParams);
       if (pathname.startsWith("/__nexus/bunker/")) {
         const target = request.method === "GET" && localHosts.has(hostName(request)) ? bunkerTarget(pathname) : null;
@@ -385,6 +486,7 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
         const target = request.method === "GET" && localHosts.has(hostName(request)) ? botTarget(pathname) : null;
         return target ? bot(target, response) : json(response, 404, { error: "No existe." });
       }
+      if (pathname.startsWith("/__nexus/rutina/")) return watch(request, response, pathname, url.search);
       return next();
     }
 
@@ -421,6 +523,8 @@ export function createGate({ store, address, tailscale = () => tailscaleAddress(
       const target = request.method === "GET" ? botTarget(pathname) : null;
       return target ? bot(target, response) : json(response, 404, { error: "No existe." });
     }
+    if (pathname === "/__nexus/ai") return json(response, 403, { error: "Solo en el PC." });
+    if (pathname.startsWith("/__nexus/rutina/")) return json(response, 403, { error: "La Rutina solo se ve en el PC." });
     return next();
   };
 }
@@ -435,9 +539,11 @@ export function mobile(): Plugin {
       const store = new DeviceStore(resolve(server.config.root, ".sites-runtime", "movil.json"));
       const lock = new ProgramLock(resolve(server.config.root, ".sites-runtime"));
       lock.current();
+      const runtimeDir = resolve(server.config.root, ".sites-runtime");
       const gate = createGate({
         store,
         lock,
+        routine: (request, response, target) => proxyRoutine(request, response, target, readRoutineRuntime(runtimeDir)),
         address: () => {
           const a = server.httpServer?.address();
           return a && typeof a === "object" ? { host: a.address, port: a.port } : null;

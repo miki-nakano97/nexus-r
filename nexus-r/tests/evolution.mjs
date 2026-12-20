@@ -5,7 +5,7 @@ import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createElement} from 'react';
-const files={activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx'};
+const files={calendar:'app/lib/game-calendar.ts',assistant:'app/lib/assistant.ts',preferences:'app/lib/preferences.ts',activity:'app/lib/activity.ts',feed:'app/lib/feed.ts',report:'app/lib/report.ts',chart:'app/column-chart.tsx','gaming-activity':'app/gaming-activity.tsx','year-report':'app/year-report.tsx','archive-feed':'app/archive-feed.tsx',spotlight:'app/lib/spotlight.ts',artwork:'app/lib/artwork.ts',palette:'app/global-search.tsx',showcase:'app/home-showcase.tsx','game-detail':'app/game-detail.tsx',badges:'app/lib/badges.ts','badges-view':'app/badges.tsx',roulette:'app/lib/roulette.ts','roulette-view':'app/backlog-roulette.tsx',cinema:'app/cinema.tsx',ambient:'app/lib/ambient.ts',level:'app/lib/level.ts','level-view':'app/level-view.tsx',missions:'app/lib/missions.ts','missions-view':'app/missions.tsx',universe:'app/lib/universe.ts','universe-view':'app/universe.tsx',recap:'app/lib/recap.ts','recap-view':'app/recap.tsx',sound:'app/lib/sound.ts',confetti:'app/lib/confetti.ts',holo:'app/lib/holo.ts',chronicle:'app/lib/chronicle.ts','chronicle-view':'app/chronicle.tsx','game-achievements':'app/game-achievements.tsx',writing:'app/lib/writing.ts',forge:'app/lib/forge.ts',workshop:'app/stories/workshop.tsx','chapter-reader':'app/stories/chapter-reader.tsx',relations:'app/stories/relations.tsx',timeline:'app/stories/timeline.tsx','character-card':'app/stories/character-card.tsx',album:'app/lib/album.ts','album-view':'app/stories/album-view.tsx',model:'app/lib/model.ts'};
 for(const [name,file] of Object.entries(files))
  await build({entryPoints:[file],outfile:'.sites-runtime/evolution/'+name+'.mjs',bundle:true,platform:'node',format:'esm',packages:'external',jsx:'automatic',logLevel:'silent'});
 const mod=name=>import(pathToFileURL(resolve('.sites-runtime/evolution/'+name+'.mjs')).href);
@@ -94,7 +94,7 @@ await test('global search folds accents, ranks prefixes first, groups anime by s
  assert.deepEqual(searchAll('h',entries,anime),[],'needs two characters');
  assert.deepEqual(searchAll('pokemon',entries,anime).map(h=>h.title),['Pokémon']);
  const titan=searchAll('attack',entries,anime);assert.equal(titan.length,1);assert.equal(titan[0].title,'Attack on Titan');assert.equal(titan[0].subtitle,'2 temporadas y obras');
- assert.deepEqual(searchAll('elan',entries,anime).map(h=>[h.title,h.subtitle]),[['Élan','Personaje en Cuando el cielo olvidó']]);
+ assert.deepEqual(searchAll('elan',entries,anime).map(h=>[h.title,h.subtitle]),[['Élan','Personaje principal en Cuando el cielo olvidó']]);
  assert.deepEqual(searchAll('astral',entries,anime).map(h=>h.title),['Élan'],'transformation names find their character');
  assert.equal(searchAll('infancia',entries,anime)[0].title,'Pokémon','tags are searchable');
  const ho=searchAll('ho',entries,anime).filter(h=>h.world==='game').map(h=>h.title);assert.deepEqual(ho,['Horizon']);
@@ -188,7 +188,8 @@ await test('showcase and game page render real data, accessible meters and escap
 });
 
 // ---- Play layer: badges, roulette, cinema, ambient colour and the Konami code ----
-const {badges,nextBadge,longestStreak,bestWeek,tierNames,badgeUnit}=await mod('badges');
+const badgeLib=await mod('badges');
+const {badges,nextBadge,longestStreak,bestWeek,tierNames,badgeUnit}=badgeLib;
 const {BadgeGrid,BadgeTeaser}=await mod('badges-view');
 const {roulettePool,spinSequence,spinDelays}=await mod('roulette');
 const {default:BacklogRoulette}=await mod('roulette-view');
@@ -199,12 +200,13 @@ await test('badge tiers, progress and thresholds come from real numbers',()=>{
  const by=Object.fromEntries(list.map(b=>[b.id,b]));
  assert.equal(list.length,13);assert.equal(by.quill.value,0);assert.equal(by.architect.tier,-1);assert.equal(by.hunter.value,0);assert.equal(by.trajectory.tier,-1);
  assert.equal(by.completist.value,2);assert.equal(by.completist.tier,-1);assert.equal(by.completist.tierName,null);assert.equal(by.completist.next,5);assert.equal(by.completist.progress,0.4);
- assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Bronce');assert.equal(by.veteran.next,500);
+ assert.equal(by.veteran.value,270);assert.equal(by.veteran.tierName,'Acero','250 h, between Bronce and Plata');assert.equal(by.veteran.next,500);
  assert.equal(by.marathon.value,13,'Mon 23 Nov week: 6 + 6 + 1');assert.equal(by.streak.value,3);assert.equal(by.streak.tierName,'Bronce');
  assert.equal(by.otaku.value,77);assert.equal(by.creator.value,2);assert.equal(by.metamorphosis.value,0);
  assert.equal(by.collector.tier,-1);
- const top=badges(Array.from({length:1200},(_,i)=>({id:'g'+i,kind:'game',title:'G'+i,platform:'PlayStation',hours:0,characters:[]})),null,null).find(b=>b.id==='collector');
- assert.equal(top.tierName,'Leyenda');assert.equal(top.next,null);assert.equal(top.progress,1);assert.equal(tierNames.length,5);
+ const many=n=>badges(Array.from({length:n},(_,i)=>({id:'g'+i,kind:'game',title:'G'+i,platform:'PlayStation',hours:0,characters:[]})),null,null).find(b=>b.id==='collector');
+ const legend=many(1200);assert.equal(legend.tierName,'Leyenda');assert.equal(legend.next,1250,'Leyenda is no longer the top');assert.equal(legend.progress,0.8);
+ const top=many(8000);assert.equal(top.tierName,'NEXUS');assert.equal(top.tier,19);assert.equal(top.next,null);assert.equal(top.progress,1);assert.equal(tierNames.length,20);
 });
 await test('streak and best week read the history correctly',()=>{
  assert.equal(longestStreak([ev('a',0,1),ev('a',1,1),ev('b',1,2),ev('a',2,1),ev('a',5,1),ev('a',6,1)]),3);
@@ -220,6 +222,37 @@ await test('next badge is the closest one to its next tier',()=>{
  const one={...streak,value:2,next:3,progress:0.5,tier:-1};
  assert.ok(renderToStaticMarkup(createElement(BadgeTeaser,{badge:one,open(){}})).includes('Te falta 1 día seguido'));
  assert.ok(renderToStaticMarkup(createElement(BadgeGrid,{list:[{...streak,value:1}]})).includes('día seguido<'));
+});
+await test('twenty tiers: increasing ladders that keep the old five, eras and the same XP for old tiers',async()=>{
+ const {TIER_COUNT,LEGEND,tierLore,eraOf,eraNames,eraStarts}=badgeLib;const {nexusLevel}=await mod('level');
+ assert.equal(TIER_COUNT,20);assert.equal(tierNames[LEGEND],'Leyenda');assert.equal(tierNames[19],'NEXUS');assert.equal(tierLore.length,20);
+ assert.deepEqual([0,2,4,6,8].map(i=>tierNames[i]),['Bronce','Plata','Oro','Platino','Leyenda']);
+ assert.equal(eraNames.length,eraStarts.length);assert.deepEqual([-1,0,6,7,8,9,11,14,16,17,19].map(eraOf),[-1,0,0,1,1,2,3,4,4,5,5]);
+ const all=badges([...games,{id:'m',kind:'movie',title:'M',status:'Completado',characters:[]}],anime,null,null,null,null);
+ const old={completist:[5,15,50,100,200],collector:[25,100,250,500,1000],veteran:[100,500,1000,2500,5000],marathon:[5,10,20,35,50],streak:[3,7,14,30,60],hunter:[1,10,50,150,400],trajectory:[1,3,5,8,12],otaku:[50,200,500,1000,2000],constellation:[3,10,25,50,100],creator:[1,5,15,30,60],metamorphosis:[1,3,10,25,50],quill:[1000,10000,50000,100000,250000],architect:[1,10,30,75,150],cinephile:[5,25,100,250,500]};
+ for(const b of all){
+  assert.equal(b.tiers.length,20,b.id);assert.ok(b.tiers.every((t,i)=>i===0||t>b.tiers[i-1]),b.id+' increasing');
+  if(old[b.id])assert.deepEqual([0,2,4,6,8].map(i=>b.tiers[i]),old[b.id],b.id+' keeps the old five');
+ }
+ // XP: a badge sitting on an old tier gives exactly what it gave before (400 per old tier).
+ for(let t=0;t<5;t++){
+  const b={...all[0],tier:t*2};const lv=nexusLevel([],null,[b],0),by=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+  assert.equal(by.unlocked.xp+by.badges.xp,(t+1)*400,'old tier '+t);
+ }
+ assert.equal(nexusLevel([],null,[{...all[0],tier:-1}],0).xp,0,'a locked badge gives nothing');
+});
+await test('badge grid: rank strip by era, the whole ladder of each badge and the teaser level',()=>{
+ const list=badges(games,anime,{games:[ev('steam-1',0,6),ev('steam-1',1,6),ev('steam-1',2,1)],stories:[]});
+ const html=renderToStaticMarkup(createElement(BadgeGrid,{list}));
+ for(const t of ['Metales','Cumbre','Mitos','Estrellas','Cosmos','Absolutos','Singularidad','Ver los 20 niveles','Ninguna aún','DE 260 NIVELES'])assert.ok(html.includes(t),t);
+ const vet=list.find(b=>b.id==='veteran');assert.equal(vet.tier,1);
+ const card=renderToStaticMarkup(createElement(BadgeGrid,{list:[vet]}));
+ assert.match(card,/Acero<span class="badge-rank">2\/20/);assert.match(card,/class="done now"/);assert.match(card,/Faltan 230/);
+ assert.equal((card.match(/<li class="[^"]*"><i/g)||[]).length,20,'20 rows in the ladder');
+ assert.match(renderToStaticMarkup(createElement(BadgeTeaser,{badge:vet,open(){}})),/NIVEL 3 DE 20/);
+ const top={...vet,tier:19,tierName:'NEXUS',next:null,progress:1};
+ const max=renderToStaticMarkup(createElement(BadgeGrid,{list:[top]}));assert.match(max,/Nivel máximo alcanzado/);assert.match(max,/emblem era-5 nexus/);
+ assert.equal(renderToStaticMarkup(createElement(BadgeTeaser,{badge:top,open(){}})),'');
 });
 await test('roulette pools, reels without consecutive repeats and an easing that slows down',()=>{
  const lib=[...games,{id:'steam-9',kind:'game',title:'Nuevo',platform:'Steam',appid:9,hours:0,status:'Pendiente',characters:[]}];
@@ -276,7 +309,7 @@ await test('NEXUS level: XP curve, ranks and every source from real numbers',()=
  assert.equal(by.hours.count,270);assert.equal(by.achievements.count,22,'verified Steam unlocks only');assert.equal(by.perfect.count,2);
  assert.equal(by.episodes.count,77);assert.equal(by.anime.count,2);assert.equal(by.stories.count,1);assert.equal(by.characters.count,2);assert.equal(by.forms.count,0);
  assert.equal(by.badges.count,list.reduce((n,b)=>n+b.tier+1,0));assert.equal(by.missions.xp,2*MISSION_XP);
- assert.equal(lv.xp,lv.sources.reduce((n,s)=>n+s.xp,0));assert.equal(lv.xp,7065);
+ assert.equal(lv.xp,lv.sources.reduce((n,s)=>n+s.xp,0));assert.equal(lv.xp,7265,'7065 before the 20 tiers, plus 200 for Veterano Acero (250 h)');
  assert.equal(lv.level,14);assert.equal(lv.rank,'Explorador');assert.ok(lv.floor<=lv.xp&&lv.xp<lv.next);assert.ok(lv.progress>=0&&lv.progress<1);
  assert.equal(nexusLevel([],null,[],0).level,1);
 });
@@ -341,7 +374,7 @@ await test('missions, level and universe render accessible markup; sound and con
  assert.ok(board.includes('Misiones de la semana'));assert.ok(board.includes('role="meter"'));assert.ok(board.includes('QUEDAN 4 DÍAS'));assert.ok(board.includes('+300 XP'));
  assert.equal(renderToStaticMarkup(createElement(MissionBoard,{missions:[],now})),'');
  const lv=nexusLevel(games,anime,badges(games,anime,null),2);
- const panel=renderToStaticMarkup(createElement(LevelPanel,{data:lv}));assert.ok(panel.includes('Nivel NEXUS'));assert.ok(panel.includes('De dónde sale tu XP'));assert.ok(panel.includes('aria-current="step"'));assert.ok(panel.includes('7065')||panel.includes('7.065'));
+ const panel=renderToStaticMarkup(createElement(LevelPanel,{data:lv}));assert.ok(panel.includes('Nivel NEXUS'));assert.ok(panel.includes('De dónde sale tu XP'));assert.ok(panel.includes('aria-current="step"'));assert.ok(panel.includes('7265')||panel.includes('7.265'));assert.ok(panel.includes('Insignias desbloqueadas'));
  assert.ok(renderToStaticMarkup(createElement(SidebarLevel,{data:lv,open(){}})).includes('NIVEL 14 · EXPLORADOR'));
  assert.ok(renderToStaticMarkup(createElement(LevelUp,{level:15,rank:'Explorador',newRank:false,close(){}})).includes('¡SUBES DE NIVEL!'));
  const u=renderToStaticMarkup(createElement(Universe,{entries:games,anime,close(){},open(){}}));
@@ -410,7 +443,7 @@ await test('rhythm, 100 % timeline, this day and records',()=>{
 });
 await test('the log feeds badges, the yearly report and the Recap',()=>{
  const by=Object.fromEntries(badges(games,anime,null,log).map(b=>[b.id,b]));
- assert.equal(by.hunter.value,5);assert.equal(by.hunter.tierName,'Bronce');assert.equal(by.trajectory.value,5);assert.equal(by.trajectory.tierName,'Oro');
+ assert.equal(by.hunter.value,5);assert.equal(by.hunter.tierName,'Acero');assert.equal(by.trajectory.value,5);assert.equal(by.trajectory.tierName,'Oro');
  assert.equal(by.streak.value,5,'achievement days count towards the streak');
  assert.equal(longestStreak([],['2026-01-01','2026-01-02']),2);
  const r=yearReportLog(2024,games,{games:[],stories:[]},anime,log);
@@ -493,7 +526,7 @@ await test('La Forja feeds badges, level, missions, feed, report and Recap',()=>
  const stories=[{...tale,relations:F.pruneWorld(tale).relations}];
  const writing={stories:{'story-1':{chapters:3,words:12345,updated:at(0),last:{id:'c1',title:'El despertar'}}},log:[wev(9,400),wev(10,600),wev(0,250)]};
  const by=Object.fromEntries(badges(stories,null,null,null,writing).map(b=>[b.id,b]));
- assert.equal(by.quill.value,12345);assert.equal(by.quill.tierName,'Plata');assert.equal(by.architect.value,6,'4 relations + 2 events');assert.equal(by.architect.tierName,'Bronce');
+ assert.equal(by.quill.value,12345);assert.equal(by.quill.tierName,'Plata');assert.equal(by.architect.value,6,'4 relations + 2 events');assert.equal(by.architect.tierName,'Acero');
  const lv=nexusLevel(stories,null,[],0,writing),src=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
  assert.equal(src.words.xp,123*5);assert.equal(src.chapters.xp,180);assert.equal(src.world.xp,150);
  assert.equal(nexusLevel(stories,null,[],0).sources.find(s=>s.id==='words').xp,0);
@@ -524,5 +557,93 @@ await test('La Forja renders accessible markup: Taller, reader, map, timeline an
  assert.ok(renderToStaticMarkup(createElement(TimelineEditor,{characters:cast,timeline:tale.timeline,change(){}})).includes('type="checkbox"'));
  assert.equal(exportable('/api/files?key=u%2Fimg','https://nexus.test'),true);assert.equal(exportable('https://nexus.test/a.png','https://nexus.test'),true);
  assert.equal(exportable('https://cdn.example.com/a.png','https://nexus.test'),false);assert.equal(exportable('','https://nexus.test'),false);
+});
+// El álbum de las historias: nueve secciones.
+await test('album: nine sections, beings vs lore, variants gather every form, and old entries stay main characters',async()=>{
+ const A=await mod('album'),{entrySchema}=await mod('model');
+ assert.deepEqual(A.ALBUM.map(s=>s.role),['character','ally','antagonist','demon','tournament','variant','creature','object','place']);
+ assert.deepEqual(A.ALBUM.map(s=>s.label),['Personajes principales','Aliados y personajes secundarios','Antagonistas','Demonios y posesiones','Participantes del torneo regional','Transformaciones y variantes','Criaturas e invocaciones','Objetos, símbolos y reliquias','Escenarios y localizaciones']);
+ const world=[{name:'Xer',description:'Sin magia.',image:'',transformations:[{name:'Oni',description:'Cuernos rojos.',image:'/oni.png',abilities:'',trigger:''}]},
+  {name:'Ornn',description:'',image:'/ornn.png',role:'ally'},{name:'Diray',description:'',image:'',role:'demon',transformations:[{name:'Hacha gigante',description:'',image:'',abilities:'Hemorragia',trigger:''}]},
+  {name:'Cuerno de Lucifer',description:'Reliquia negra.',image:'',role:'object'},{name:'Rumil',description:'',image:'',role:'place'},{name:'La ira de Xer',description:'',image:'',role:'variant'},{name:'Kaizen',description:'Magia de Mantis.',image:'',role:'tournament'}];
+ assert.equal(A.roleOf(world[0]),'character','no role means a main character, like every entry before the album');
+ assert.equal(A.countBeings([{characters:world}]),4);assert.equal(A.countLore([{characters:world}]),3);assert.equal(A.countForms([{characters:world}]),2);
+ const v=A.albumCards(world,'variant');
+ assert.deepEqual(v.map(c=>[c.name,c.form,c.detail]),[['Oni',0,'Forma de Xer'],['Hacha gigante',0,'Forma de Diray'],['La ira de Xer',-1,'Variante']]);
+ assert.equal(v[0].image,'/oni.png');assert.equal(v[1].image,'','a form without image falls back to its owner (none here)');
+ const all=A.album(world);assert.equal(all.length,9);assert.equal(all.find(s=>s.section.role==='object').cards[0].name,'Cuerno de Lucifer');
+ assert.deepEqual(A.album(world,'mantis').filter(s=>s.cards.length).map(s=>s.section.role),['tournament'],'search reads descriptions without accents or case');
+ assert.deepEqual(A.album(world,'hemorragia').filter(s=>s.cards.length).map(s=>s.cards.map(c=>c.name)),[['Hacha gigante']],'search reads form abilities in the variants section');
+ assert.equal(A.sectionOf({role:'demon'}).one,'Demonio o posesión');assert.equal(A.sectionFor('nope'),undefined);assert.equal(A.sectionFor(null),undefined);
+ const story=entrySchema.parse({id:'s',kind:'story',title:'T',characters:world.map(c=>({...c,image:'',transformations:c.transformations?.map(t=>({...t,image:''}))}))});assert.equal(story.characters.length,7);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:[{name:'X',description:'',image:'',role:'dios'}]}).success,false);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:Array.from({length:300},(_,i)=>({name:'F'+i,description:'',image:'',role:'place'}))}).success,true);
+ assert.equal(entrySchema.safeParse({id:'s',kind:'story',title:'T',characters:Array.from({length:301},(_,i)=>({name:'F'+i,description:'',image:'',role:'place'}))}).success,false);
+ // Counting: only beings are characters (level, badge, Recap); objects and places give their own XP.
+ const lv=nexusLevel([{...tale,characters:world}],null,[],0),src=Object.fromEntries(lv.sources.map(s=>[s.id,s]));
+ assert.equal(src.characters.count,4);assert.equal(src.lore.count,3);assert.equal(src.lore.xp,120);
+ assert.equal(nexusLevel([tale],null,[],0).sources.find(s=>s.id==='lore').xp,0,'stories without lore keep their XP');
+ assert.equal(searchAll('cuerno',[{...tale,characters:world}],null).find(h=>h.title==='Cuerno de Lucifer').subtitle,'Objeto, símbolo o reliquia en Cuando el cielo olvidó');
+ // Relations only link beings, and a big cast grows the map instead of crowding it.
+ const big=Array.from({length:40},(_,i)=>({id:'p'+i,name:'P'+i,description:'',image:'',role:i%2?'ally':'antagonist'})).concat([{id:'obj',name:'Objeto',description:'',image:'',role:'object'}]);
+ const rel=big.slice(1,40).map(c=>({a:'p0',b:c.id,kind:'aliado',note:''})).concat([{a:'p0',b:'obj',kind:'aliado',note:''}]);
+ const g=F.relationGraph(big,rel,800,560);assert.equal(g.nodes.length,40);assert.ok(!g.nodes.some(n=>n.id==='obj'));assert.ok(g.width>800&&g.height>560);
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);let min=Infinity;for(let i=0;i<g.nodes.length;i++)for(let j=i+1;j<g.nodes.length;j++)min=Math.min(min,dist(g.nodes[i],g.nodes[j]));
+ assert.ok(min>=80,'no two characters overlap ('+Math.round(min)+' px)');
+ const small=F.relationGraph(cast,F.pruneWorld(tale).relations,800,560);assert.deepEqual([small.width,small.height],[800,560],'small casts keep their layout');
+});
+await test('album view: chips with counts, sections, placeholders by section and a profile that opens at a form',async()=>{
+ const {default:AlbumView}=await mod('album-view');
+ const world=[{id:'x',name:'Xer',description:'Sin magia.',image:'',transformations:[{name:'Oni',description:'Cuernos rojos.',image:'',abilities:'',trigger:''}]},{name:'Rumil',description:'Aldea.',image:'',role:'place'}];
+ const html=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]}}));
+ for(const t of ['Álbum','Buscar en el álbum','Todo <b>3</b>','Personajes principales','Transformaciones y variantes','Escenarios y localizaciones','album-placeholder','Forma de Xer','Sin fichas todavía'])assert.ok(html.includes(t),'album missing '+t);
+ const only=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},start:'demon'}));
+ assert.ok(only.includes('Todavía no hay fichas aquí'));assert.ok(!only.includes('Escenarios y localizaciones</h3>'));
+ const form=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},focus:{index:0,form:0}}));
+ assert.ok(form.includes('Cuernos rojos.'),'opens at the chosen form');assert.ok(form.includes('Carta de personaje'));
+ const place=renderToStaticMarkup(createElement(AlbumView,{story:{...tale,characters:world,relations:[]},focus:{index:1,form:-1}}));
+ assert.ok(place.includes('Carta de la ficha'));assert.ok(place.includes('Descripción'));assert.ok(!place.includes('story-form-tabs'),'no form tabs without forms');
+});
+
+
+await test('daily achievements keep separate games and days and count a perfect only once',async()=>{
+ const {achievementDays}=await mod('activity');
+ const rows=achievementDays([ev('a',1,2,'achievements'),ev('a',0,4,'achievements'),ev('a',0,10,'perfect'),ev('b',0,1,'achievements'),ev('a',0,6,'achievements'),ev('a',0,42)]);
+ assert.deepEqual(rows.map(r=>[r.event.game,r.gained,r.perfect]),[['a',10,true],['b',1,false],['a',2,false]]);
+});
+
+await test('home counts characters and excludes places in the same album',()=>{
+ const story={...tale,characters:[{name:'Ada'},{name:'Isla',role:'place'}]};
+ const html=renderToStaticMarkup(createElement(Spotlight,{data:spotlight([story],null,null,now),open(){}}));
+ assert.match(html,/1 personaje/);
+ assert.doesNotMatch(html,/2 personajes/);
+});
+await test('preferences tolerate damaged storage and restore missing widgets',async()=>{
+ const {parsePrefs,defaults}=await mod('preferences');
+ assert.deepEqual(parsePrefs('{'),defaults);
+ assert.equal(parsePrefs('{"color":"menta"}').minimal,true);
+ assert.equal(parsePrefs('{"minimal":false}').minimal,false);
+ const p=parsePrefs(JSON.stringify({color:'bad',order:['badge','badge','other'],hidden:['feed','feed','bogus']}));
+ assert.deepEqual(p.hidden,['feed']);assert.equal(p.color,defaults.color);
+ assert.equal(p.order[0],'badge');assert.equal(p.order.length,defaults.order.length);
+});
+await test('assistant calculates progress and monthly words without counting perfect games or deleted words',async()=>{
+ const {answer}=await mod('assistant');
+ const source={entries:[1,9,10].map(n=>({kind:'game',id:String(n),platform:'Steam',title:'Game '+n,hours:n,achievements:{state:'verified',unlocked:n,total:10}})),anime:null,activity:null,writing:{log:[{delta:120,at:at(1)},{delta:-4,at:at(2)},{delta:22,at:at(35)}]}};
+ assert.deepEqual(answer('close',source).links.map(x=>x.target.id),['9','1']);
+ assert.equal(answer('games',source).links[0].target.id,'10');
+ assert.match(answer('writing',source,now).text,/120 palabras/);
+ assert.match(answer('anime',source).text,/no está disponible/);
+ assert.match(answer('week',source).text,/no está disponible/);
+ assert.match(answer('unknown',source).text,/No he identificado/);
+});
+await test('game calendar: leap day, local midnight, two games, no double count at 100%',async()=>{
+ const {gameCalendar}=await mod('calendar');
+ const stamp=new Date(2024,1,29,23,59).toISOString();
+ const data=gameCalendar([ev('a',0,1.5,'playtime',{at:stamp}),ev('b',0,2,'playtime',{at:stamp}),ev('a',0,1,'achievements',{at:stamp}),ev('a',0,60,'perfect',{at:stamp}),ev('a',0,2,'achievements',{at:new Date(2024,2,1,0,1).toISOString()}),ev('a',0,7,'playtime',{at:new Date(2023,11,31).toISOString()})],2024,new Date(2024,2,2));
+ assert.equal(data.months[1].hours,3.5);assert.equal(data.hours,3.5);assert.equal(data.unlocks,3);
+ assert.equal(data.months[1].unlocks,1);assert.equal(data.days.get('2024-02-29').games.size,2);
+ assert.equal(data.days.get('2024-02-29').games.get('a').perfect,true);
+ assert.equal(data.grid.weeks.flat().filter(c=>c.inYear).length,366);
 });
 console.log(passed+' evolution tests passed.');

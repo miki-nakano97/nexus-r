@@ -2,6 +2,7 @@
 import {ArrowDown,ArrowUp,Hourglass,Plus,Trash2} from 'lucide-react';
 import type {Entry} from '../lib/model';
 import {move,newId,timelineView,type WorldEvent} from '../lib/forge';
+import {isBeing} from '../lib/album';
 
 type Character=Entry['characters'][number];
 const initial=(c:Character)=>(c.name.trim()||'?').slice(0,1).toUpperCase();
@@ -26,7 +27,7 @@ export function WorldTimeline({story,open}:{story:Entry;open:(index:number)=>voi
 
 /** Edit mode: events with a free-form date ("Año 312", "Era de las Sombras"), text and the characters involved. */
 export function TimelineEditor({characters,timeline,change}:{characters:Character[];timeline:WorldEvent[];change:(t:WorldEvent[])=>void}){
- const cast=characters.filter(c=>c.id);
+ const cast=characters.filter(c=>c.id&&isBeing(c));
  const patch=(i:number,v:Partial<WorldEvent>)=>change(timeline.map((e,n)=>n===i?{...e,...v}:e));
  return <section className="story-character-editor forge-timeline-editor">
   <div className="story-heading"><div><h2>Cronología</h2><p>{timeline.length} {timeline.length===1?'acontecimiento':'acontecimientos'}. Ordénalos con las flechas.</p></div><button type="button" disabled={timeline.length>=200} onClick={()=>change([...timeline,{id:newId(),when:'',title:'Nuevo acontecimiento',text:'',characters:[]}])}><Plus size={15}/> Añadir acontecimiento</button></div>

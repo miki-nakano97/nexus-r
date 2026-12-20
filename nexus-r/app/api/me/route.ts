@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     const parsed = profileSchema.safeParse(await readJson(req, 2000));
     if (!parsed.success) throw new HttpError(400, parsed.error.issues[0]?.message || 'Revisa tu nombre y tu usuario de PSN.');
     try {
-      await env.DB!.prepare('INSERT INTO profiles(user,data,updated) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET data=excluded.data, updated=excluded.updated')
+      await env.DB!.prepare("INSERT INTO profiles(user,data,updated) VALUES(?,?,?) ON CONFLICT(user) DO UPDATE SET data=json_patch(profiles.data,excluded.data), updated=excluded.updated")
         .bind(user, JSON.stringify(parsed.data), new Date().toISOString()).run();
     } catch (e) { if (missingTable(e)) throw new HttpError(503, 'Reinicia NEXUS para preparar los perfiles.'); throw e; }
     const email = (await getChatGPTUser())?.email || '';

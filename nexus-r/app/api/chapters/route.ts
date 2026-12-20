@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { z } from 'zod';
 import { authorize, failure, HttpError, readJson } from '../../lib/server';
-import { countWords, saveSchema, SESSION_MINUTES, MAX_BODY, type ChapterMeta, type Chapter, type WritingEvent } from '../../lib/writing';
+import { chapterStatuses, countWords, saveSchema, SESSION_MINUTES, MAX_BODY, type ChapterMeta, type Chapter, type WritingEvent } from '../../lib/writing';
 
 /**
  * La Forja: chapters written inside NEXUS-R (tables story_chapters and writing_log, migration 0005).
@@ -9,14 +9,21 @@ import { countWords, saveSchema, SESSION_MINUTES, MAX_BODY, type ChapterMeta, ty
  *  GET ?id=ID             one chapter with its body
  *  GET ?view=summary      per-story totals and the writing history (last 400 days)
  *  GET ?view=export       everything, for the full backup in "Tus datos"
- *  POST {action:'create', story, title?} · {action:'save', id, revision, title, body, status}
+ *  POST {action:'create', story, title?, body?, status?} (with body: an import, never a writing session)
+ *       {action:'save', id, revision, title, body, status}
  *       {action:'move', id, by:-1|1} · {action:'delete', id}
  * A save with a stale revision is a 409 that carries the stored chapter, so the writer can choose.
  */
 const headers = { 'Cache-Control': 'no-store' };
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/);
 const meta = 'id,story,position,title,words,status,created,updated,revision';
-const createSchema = z.object({ action: z.literal('create'), story: id, title: z.string().trim().max(160).optional() });
+// With `body` it is an import (a manuscript written elsewhere): the text is stored as is and is NOT a writing session,
+// so it never inflates today's words, the streak or the missions.
+const createSchema = z.object({
+  action: z.literal('create'), story: id, title: z.string().trim().max(160).optional(),
+  body: z.string().max(MAX_BODY, 'El capítulo supera los 400 000 caracteres. Divídelo en dos.').optional(),
+  status: z.enum(chapterStatuses).optional(),
+});
 const moveSchema = z.object({ action: z.literal('move'), id: z.string().uuid(), by: z.union([z.literal(-1), z.literal(1)]) });
 const deleteSchema = z.object({ action: z.literal('delete'), id: z.string().uuid() });
 type LogRow = { id: string; story: string; chapter: string; story_title: string; title: string; started: string; at: string; delta: number; total: number };
@@ -78,15 +85,17 @@ export async function POST(req: Request) {
 
     if (raw?.action === 'create') {
       const input = createSchema.safeParse(raw);
-      if (!input.success) throw new HttpError(400, 'Datos del capítulo no válidos.');
+      if (!input.success) throw new HttpError(400, input.error.issues[0]?.path[0] === 'body' ? input.error.issues[0].message : 'Datos del capítulo no válidos.');
       await storyTitle(user, input.data.story);
       const stats = await env.DB!.prepare('SELECT COUNT(*) AS n,MAX(position) AS last FROM story_chapters WHERE user=? AND story=?').bind(user, input.data.story).all<{ n: number; last: number | null }>();
       const { n, last } = stats.results[0];
       if (n >= 500) throw new HttpError(409, 'Una historia admite hasta 500 capítulos.');
-      const created: Chapter = { id: crypto.randomUUID(), story: input.data.story, position: (last ?? 0) + 1, title: input.data.title || 'Capítulo ' + (n + 1), body: '', words: 0, status: 'Borrador', created: now, updated: now, revision: 1 };
+      const body = input.data.body ?? '';
+      const created: Chapter = { id: crypto.randomUUID(), story: input.data.story, position: (last ?? 0) + 1, title: input.data.title || 'Capítulo ' + (n + 1), body, words: countWords(body), status: input.data.status ?? 'Borrador', created: now, updated: now, revision: 1 };
       await env.DB!.prepare('INSERT INTO story_chapters (user,id,story,position,title,body,words,status,created,updated,revision) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-        .bind(user, created.id, created.story, created.position, created.title, '', 0, created.status, now, now, 1).run();
-      return Response.json({ chapter: created }, { headers });
+        .bind(user, created.id, created.story, created.position, created.title, body, created.words, created.status, now, now, 1).run();
+      // The list in the Taller does not need the text back.
+      return Response.json({ chapter: { ...created, body: undefined } }, { headers });
     }
 
     if (raw?.action === 'save') {

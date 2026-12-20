@@ -21,7 +21,7 @@ function weeklyHours(events:GameEvent[],game:string,now=new Date()){
  });
 }
 
-export default function GameDetail({entry,events,busy,edit,remove}:{entry:Entry;events:GameEvent[]|null;busy:boolean;edit:()=>void;remove:()=>void}){
+export default function GameDetail({entry,events,busy,edit,remove,organization}:{organization?:React.ReactNode;entry:Entry;events:GameEvent[]|null;busy:boolean;edit:()=>void;remove:()=>void}){
  const progress=achievementProgress(entry);
  const history=events?gameHistory(events,entry.id,12):[];
  const played=events?.filter(e=>e.game===entry.id&&e.kind==='playtime')||[];
@@ -39,6 +39,7 @@ export default function GameDetail({entry,events,busy,edit,remove}:{entry:Entry;
     {entry.rating>0&&<span className="gd-rating">{entry.rating.toLocaleString('es-ES')} / 10</span>}
    </div>
   </header>
+  {organization}
   <div className="gd-stats">
    <article><span>Horas totales</span><strong>{formatDuration(entry.hours)}</strong></article>
    <article><span>Esta semana</span><strong>{week>0?formatDuration(week):'—'}</strong></article>

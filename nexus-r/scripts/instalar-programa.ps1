@@ -103,11 +103,18 @@ if ($Quitar) {
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (-not (Test-Path -LiteralPath $csc)) { throw 'No se encuentra el compilador de C# de Windows (.NET Framework 4, de 64 bits). Viene con Windows 10 y 11.' }
-$source = Join-Path $projectRoot 'programa\NexusR.cs'
+$sources = @((Join-Path $projectRoot 'programa\NexusR.cs'), (Join-Path $projectRoot 'programa\Observador.cs'))
 $sdk = Join-Path $projectRoot 'programa\webview2'
 $parts = @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll')
-foreach ($file in @($source) + @($parts | ForEach-Object { Join-Path $sdk $_ })) {
+foreach ($file in $sources + @($parts | ForEach-Object { Join-Path $sdk $_ })) {
   if (-not (Test-Path -LiteralPath $file)) { throw ('Falta ' + $file + '. Recupera la carpeta programa de NEXUS.') }
+}
+# El observador (Observador.cs, 15/12/2026) lee el texto de las capturas con el lector que trae Windows (WinRT):
+# se compila contra los metadatos de System32\WinMetadata, sin el SDK de Windows.
+$winrt = @('Windows.Foundation', 'Windows.Graphics', 'Windows.Media', 'Windows.Storage', 'Windows.Globalization', 'Windows.Security') |
+  ForEach-Object { Join-Path $env:WINDIR ('System32\WinMetadata\' + $_ + '.winmd') }
+foreach ($file in $winrt) {
+  if (-not (Test-Path -LiteralPath $file)) { throw ('Falta ' + $file + ' (viene con Windows 10 y 11): sin él no se puede compilar el observador.') }
 }
 $runtime = $false
 foreach ($key in @('HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'HKCU:\Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}')) {
@@ -122,7 +129,8 @@ Remove-Item -LiteralPath $fresh -Force -ErrorAction SilentlyContinue
 $arguments = @('/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001',
   ('/win32icon:' + (Join-Path $projectRoot 'public\nexus.ico')), ('/win32manifest:' + (Join-Path $projectRoot 'programa\NexusR.manifest')),
   ('/r:' + (Join-Path $sdk 'Microsoft.Web.WebView2.Core.dll')), ('/r:' + (Join-Path $sdk 'Microsoft.Web.WebView2.WinForms.dll')),
-  '/r:System.Web.Extensions.dll', ('/out:' + $fresh), $source)
+  '/r:System.Web.Extensions.dll', '/r:System.Security.dll', '/r:System.Runtime.dll', '/r:System.Runtime.InteropServices.WindowsRuntime.dll') +
+  @($winrt | ForEach-Object { '/r:' + $_ }) + @(('/out:' + $fresh)) + $sources
 # Se lee toda la salida antes de mirar el código: cortar la tubería a medias cambia $LASTEXITCODE (ver CLAUDE.md).
 $output = @(& $csc $arguments 2>&1 | ForEach-Object { [string]$_ })
 $code = $LASTEXITCODE
