@@ -1,5 +1,7 @@
 # 7. Datos, copias y secretos
 
+[English](en/07-data-backups-and-secrets.md) · **Español**
+
 La regla: **en este repositorio hay código y documentación. Los datos y las claves viven solo en el PC.**
 
 ## Qué no se sube nunca
@@ -9,6 +11,8 @@ La regla: **en este repositorio hay código y documentación. Los datos y las cl
 | Web | Base de datos y archivos (juegos, anime, historias, fotos) | `nexus-r\.wrangler\state` | Son tus datos |
 | Web | Clave con la que se cifra la clave de Steam | `nexus-r\.dev.vars` | Es un secreto |
 | Web | Estado del lanzador, móviles emparejados, registros | `nexus-r\.sites-runtime` | Es de esta máquina |
+| Web | El programa de escritorio: `NEXUS-R.exe`, el perfil de su ventana y su registro | `Documents\NEXUS-R-programa` | Se compila al instalar y lo demás es de esta máquina |
+| Web | Rutina: tiempos, capturas de pantalla y resúmenes, todo cifrado | `Documents\NEXUS-R-programa\rutina` | Son tus datos, y los más privados |
 | Bot | Token de Discord y clave de Riot | `bot-discord\.env` | Son secretos |
 | Bot | Base de datos y sus copias | `bot-discord\data` | Son datos de las comunidades |
 | Búnker | Configuración, estado, registros y fotos | `%LOCALAPPDATA%\BunkerDiario` | Son tus datos |
@@ -23,6 +27,8 @@ Cada proyecto tiene su `.gitignore` que lo garantiza, y `sincronizar.ps1` vuelve
 - Los archivos `.env`, `.dev.vars`, `.wrangler` y `data` no aparecen en ningún commit.
 - El código de Bunker Diario no lleva nombres, rutas ni correos.
 
+La comprobación de claves y de archivos prohibidos se repite sola en cada subida (`sincronizar.ps1`). En la del 20/12/2026 no encontró nada en 654 archivos.
+
 ## Datos personales que sí hay en el historial
 
 El historial de `nexus-r/` nació como proyecto privado de una sola persona y se nota en unos pocos archivos: rutas de carpetas con el nombre de usuario de Windows, un identificador de PlayStation, el identificador de un proyecto privado de alojamiento y notas internas fechadas.
@@ -34,10 +40,12 @@ Nada de eso es una clave ni da acceso a nada. Con el repositorio **privado** no 
 ### NEXUS-R
 
 - **Qué copia:** la base de datos y los archivos, la clave de cifrado y los datos de Bunker Diario.
-- **Cuándo:** al abrir NEXUS si la última copia tiene más de 20 horas, y con el servidor encendido, a los 10 minutos y cada hora.
+- **Cuándo:** al abrir NEXUS si la última copia tiene más de 20 horas, y con el servidor encendido, a los 10 minutos de arrancar y después cada hora.
 - **Dónde:** `Documentos\NEXUS-copias\automaticas\<fecha>`. Se conservan las 8 últimas. La carpeta se cambia en *Tus datos*.
 - **A mano:** `npm run copia`, o «Hacer una copia ahora» en *Tus datos*.
 - **Restaurar:** `scripts\restaurar-copia.ps1`. Lista las copias, pide confirmación, aparta lo actual (no lo borra) y pone la elegida.
+- **Los vídeos de Momentos** (Historias) van en estas copias, porque copian la carpeta de datos entera. No van en la «copia completa» en un solo archivo que se descarga desde *Tus datos*: esa los deja fuera y los enumera.
+- **Lo que apunta la Rutina no entra en ninguna copia.** Va cifrado con una clave atada a tu usuario de Windows, así que una copia no serviría en otro PC ni con otro usuario.
 
 La portada avisa si la última copia falló o tiene más de 3 días.
 
@@ -61,6 +69,7 @@ Todas esas copias están en el mismo PC. Si el disco muere, mueren con él. Para
 |---|---|---|
 | `.dev.vars` | La clave de Steam guardada deja de poder leerse | Volver a pegar tu clave de Steam en Conexiones |
 | `.wrangler\state` | Todos los datos de la web | Restaurar una copia |
+| La carpeta `rutina` o tu usuario de Windows | Todo lo apuntado por la Rutina | No se recupera: está cifrado para ese usuario y no hay copia |
 | `.env` del bot | El bot no arranca | Generar otro token en Discord y volver a poner la clave de Riot |
 | `data\bot.sqlite` | Partidas, ranking y vinculaciones | Restaurar una copia |
 | El código | Nada grave | Volver a clonar este repositorio |

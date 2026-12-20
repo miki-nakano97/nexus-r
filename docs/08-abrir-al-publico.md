@@ -1,5 +1,7 @@
 # 8. Abrir al público
 
+[English](en/08-going-public.md) · **Español**
+
 Qué significa «público» para cada pieza, en qué punto está y qué hay que decidir. Este documento no describe nada hecho: es la lista de lo que falta.
 
 ## El bot

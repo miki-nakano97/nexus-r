@@ -1,71 +1,89 @@
 # NEXUS-R
 
-Tres programas que funcionan juntos, hechos para uso propio y pensados para poder compartirse:
+**English** · [Español](README.es.md)
 
-| Carpeta | Qué es | Dónde corre | Hecho con |
+Three programs that work together, built for personal use and designed so they can be shared:
+
+| Folder | What it is | Where it runs | Built with |
 |---|---|---|---|
-| [`nexus-r/`](nexus-r/) | **NEXUS-R, la web.** Un archivo personal de lo que juegas, ves, escribes y cumples: Gaming, Anime, Películas, Historias, Disciplina, Ruleta LoL, Crónica e Informe. | En tu PC (`http://127.0.0.1:5173`) y, opcionalmente, en el móvil o en internet | Next 16 sobre Vinext/Vite, React 19, Cloudflare Workers emulado en local, D1 y R2 |
-| [`bot-discord/`](bot-discord/) | **Nexus-R, el bot de Discord.** Organiza partidas de League of Legends en un servidor: inscripción con botones, equipos al azar, resultado confirmado, ranking, historial y estadísticas. | En un PC o servidor encendido | Node 24+, discord.js, SQLite, API oficial de Riot |
-| [`bunker-diario/`](bunker-diario/) | **Bunker Diario.** Bloquea el PC a una hora cada día hasta que cumples tus hábitos. | Windows | Un solo archivo C# (WinForms), sin dependencias |
+| [`nexus-r/`](nexus-r/) | **NEXUS-R, the web app.** A personal archive of what you play, watch, write and keep up with: Gaming, LoL Roulette, Anime, Movies, Stories, Discipline, Routine, Chronicle and Report. It opens as a desktop program (`NEXUS-R.exe`). | On your PC (`http://127.0.0.1:5173`) and, optionally, on your phone | Next 16 on Vinext/Vite, React 19, Cloudflare Workers emulated locally, D1 and R2. The program window is C# with WebView2 |
+| [`bot-discord/`](bot-discord/) | **Nexus-R, the Discord bot.** Organises League of Legends games in a server: sign-up with buttons, random teams, confirmed result, ranking, history and statistics. | On a PC or server that stays on | Node 24+, discord.js, SQLite, the official Riot API |
+| [`bunker-diario/`](bunker-diario/) | **Bunker Diario.** Locks the PC at a set time every day until you have done your habits. | Windows | A single C# file (WinForms), no dependencies |
 
-La web es el centro: lee el estado del bot y los datos del búnker y los enseña junto a todo lo demás. Ninguno de los tres necesita a los otros para funcionar.
+The web app is the centre: it reads the bot's status and the bunker's data and shows them next to everything else. None of the three needs the others to work.
+
+The interface of all three is in Spanish. So are the code comments and the internal notes; this README and the documents in `docs/en/` are the English way in.
 
 ```mermaid
 flowchart LR
-  subgraph PC["Tu PC"]
-    N["NEXUS-R (web)<br/>127.0.0.1:5173"]
-    B["Bunker Diario<br/>API local 127.0.0.1:47913"]
-    D["Nexus-R (bot)<br/>API local 127.0.0.1:47914"]
-    N -- "lee el resumen (solo lectura)" --> B
-    N -- "lee el resumen (solo lectura)" --> D
+  subgraph PC["Your PC"]
+    N["NEXUS-R (web app)<br/>127.0.0.1:5173"]
+    B["Bunker Diario<br/>local API 127.0.0.1:47913"]
+    D["Nexus-R (bot)<br/>local API 127.0.0.1:47914"]
+    O["Routine (the observer, inside NEXUS-R.exe)<br/>local API 127.0.0.1:47915"]
+    IA["Ollama (local AI)"]
+    N -- "reads the summary (read-only)" --> B
+    N -- "reads the summary (read-only)" --> D
+    N -- "reads and adjusts, with a key" --> O
+    O -- "screenshots, never leaving the PC" --> IA
   end
   D <--> Discord["Discord"]
-  D --> Riot["API oficial de Riot"]
-  N --> Fuentes["Steam · Kitsu · Wikidata · Data Dragon"]
-  M["Tu móvil"] -- "Tailscale + emparejado" --> N
+  D --> Riot["Official Riot API"]
+  N --> Sources["Steam · Kitsu · Wikidata · Data Dragon"]
+  M["Your phone"] -- "Tailscale + paired" --> N
 ```
 
-## Por dónde empezar
+## Where to start
 
-Si es la primera vez que ves esto, lee en este orden. Cada documento está escrito para entenderse sin haber leído el código.
+If this is the first time you see this, read in this order. Each document is written to be understood without having read the code, and all of them exist in English (`docs/en/`) and in Spanish (`docs/`).
 
-| Nº | Documento | Para qué |
+| No. | Document | What for |
 |---|---|---|
-| 1 | [Visión general](docs/01-vision-general.md) | Qué es cada cosa, para quién y en qué estado está |
-| 2 | [NEXUS-R, la web](docs/02-nexus-r-la-web.md) | Sus secciones una a una, cómo está hecha y cómo se prueba |
-| 3 | [Nexus-R, el bot](docs/03-nexus-r-el-bot.md) | Comandos, cómo funciona una partida, datos y límites de Riot |
-| 4 | [Bunker Diario](docs/04-bunker-diario.md) | Qué bloquea, tipos de tarea, cómo se instala y dónde guarda todo |
-| 5 | [Cómo se hablan entre sí](docs/05-como-se-hablan.md) | Puertos, rutas y reglas de las tres piezas |
-| 6 | [Instalar desde cero](docs/06-instalar-desde-cero.md) | Paso a paso en un PC nuevo |
-| 7 | [Datos, copias y secretos](docs/07-datos-copias-y-secretos.md) | Qué hay en este repositorio, qué no, y dónde vive lo que no |
-| 8 | [Abrir al público](docs/08-abrir-al-publico.md) | Lo que falta y lo que hay que decidir antes |
-| 9 | [Mantener este repositorio](docs/09-mantener-este-repositorio.md) | Cómo se actualiza con el trabajo nuevo |
-| 10 | [Glosario](docs/10-glosario.md) | Las palabras raras, explicadas |
+| 1 | [Overview](docs/en/01-overview.md) | What each thing is, who it is for and what state it is in |
+| 2 | [NEXUS-R, the web app](docs/en/02-nexus-r-the-web-app.md) | Its sections one by one, how it is built and how it is tested |
+| 3 | [Nexus-R, the bot](docs/en/03-nexus-r-the-bot.md) | Commands, how a game works, data and Riot's limits |
+| 4 | [Bunker Diario](docs/en/04-bunker-diario.md) | What it locks, task types, how to install it and where it keeps everything |
+| 5 | [How they talk to each other](docs/en/05-how-they-talk-to-each-other.md) | Ports, routes and rules between the pieces |
+| 6 | [Install from scratch](docs/en/06-install-from-scratch.md) | Step by step on a new PC |
+| 7 | [Data, backups and secrets](docs/en/07-data-backups-and-secrets.md) | What is in this repository, what is not, and where the rest lives |
+| 8 | [Going public](docs/en/08-going-public.md) | What is missing and what has to be decided first |
+| 9 | [Maintaining this repository](docs/en/09-maintaining-this-repository.md) | How it is updated with new work |
+| 10 | [Glossary](docs/en/10-glossary.md) | The odd words, explained |
 
-## Estado a 14/12/2026
+## Status on 20 December 2026
 
-| Pieza | Estado |
+| Piece | Status |
 |---|---|
-| NEXUS-R (web) | En uso diario en local. Acceso desde el móvil preparado (Tailscale). La versión para internet (Cloudflare) está escrita y probada en local, **sin desplegar**. |
-| Nexus-R (bot) | Terminado y en marcha. Es público: cualquiera puede añadirlo a su servidor. Usa una clave personal de Riot; para un bot público Riot pide la de producción. |
-| Bunker Diario | Versión 2.3, en uso. |
+| NEXUS-R (web app) | In daily use locally, as an always-on desktop program. **Private by its author's decision** since 14 December 2026. Phone access is ready (Tailscale). The internet version (Cloudflare) is written and tested locally, **never deployed**. |
+| Nexus-R (bot) | Finished and running. It is public: anyone can add it to their server. It uses a personal Riot key; for a public bot Riot requires a production key. |
+| Bunker Diario | Version 2.3, in use. |
 
-## Qué no está aquí
+## The other repositories
 
-Este repositorio guarda **código y documentación**, nunca datos ni claves:
+The same author's games live in separate repositories, also private. Each has its `README.md` in English and its `README.es.md` in Spanish.
 
-- la base de datos y los archivos de NEXUS-R (`.wrangler/state`) y su clave de cifrado (`.dev.vars`);
-- el token de Discord y la clave de Riot del bot (`.env`) y su base de datos (`data/`);
-- los datos de Bunker Diario (`%LOCALAPPDATA%\BunkerDiario`) y su `.exe`, que se compila al instalar.
+| Repository | What it is | Built with |
+|---|---|---|
+| [`dear-conchi`](https://github.com/miki-nakano97/dear-conchi) | **Dear Conchi: The Last Chance.** A 2D narrative game, with its Unity version in the `unity/` folder. | Godot 4 (and Unity) |
+| [`dear-conchi-hordas`](https://github.com/miki-nakano97/dear-conchi-hordas) | **Dear Conchi: Hordas.** An incremental horde game. | Unity 6 |
 
-El detalle, y cómo se comprueba antes de cada subida, está en [Datos, copias y secretos](docs/07-datos-copias-y-secretos.md).
+## What is not here
 
-## Cómo está montado el repositorio
+This repository holds **code and documentation**, never data or keys:
 
-`nexus-r/` y `bot-discord/` llevan dentro **todo su historial de cambios**: se trajeron de sus repositorios locales con `git subtree`. `bunker-diario/` no tenía historial y entra como copia del código. El trabajo del día a día se sigue haciendo en las carpetas de siempre del PC; este repositorio se pone al día con [`sincronizar.ps1`](sincronizar.ps1).
+- NEXUS-R's database and files (`.wrangler/state`) and its encryption key (`.dev.vars`);
+- what Routine records (times, screenshots and summaries), which lives encrypted in the program's folder;
+- the bot's Discord token and Riot key (`.env`) and its database (`data/`);
+- Bunker Diario's data (`%LOCALAPPDATA%\BunkerDiario`) and its `.exe`, which is compiled on install.
 
-## Avisos
+The details, and how this is checked before every upload, are in [Data, backups and secrets](docs/en/07-data-backups-and-secrets.md).
 
-- Nexus-R y la Ruleta LoL no están respaldados por Riot Games ni reflejan las opiniones de Riot Games ni de nadie implicado oficialmente en la producción o gestión de sus propiedades. Riot Games y todas las propiedades asociadas son marcas comerciales o marcas registradas de Riot Games, Inc.
-- NEXUS-R usa datos públicos de Steam, Kitsu, Wikidata/Wikipedia, Data Dragon y Meraki Analytics. No está afiliado a ninguno de ellos.
-- Sin licencia de uso por ahora: el código es de su autor y no se concede permiso para reutilizarlo. Elegir una licencia es una de las decisiones de [Abrir al público](docs/08-abrir-al-publico.md).
+## How the repository is put together
+
+`nexus-r/` and `bot-discord/` carry **their whole change history**: they were brought in from their local repositories with `git subtree`. `bunker-diario/` had no history and comes in as a copy of the code. Day-to-day work still happens in the usual folders on the PC; this repository is brought up to date with [`sincronizar.ps1`](sincronizar.ps1).
+
+## Notices
+
+- Nexus-R and the LoL Roulette are not endorsed by Riot Games and do not reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+- NEXUS-R uses public data from Steam, Kitsu, Wikidata/Wikipedia, Data Dragon and Meraki Analytics. It is not affiliated with any of them.
+- No licence for now: the code belongs to its author and no permission to reuse it is granted. Choosing a licence is one of the decisions in [Going public](docs/en/08-going-public.md).

@@ -1,5 +1,7 @@
 # 9. Mantener este repositorio
 
+[English](en/09-maintaining-this-repository.md) · **Español**
+
 ## La idea
 
 Se trabaja **en las carpetas de siempre del PC**, cada una con su propio git. Este repositorio es el archivo común que se sube a GitHub, y se pone al día con un solo script.
@@ -10,7 +12,7 @@ Se trabaja **en las carpetas de siempre del PC**, cada una con su propio git. Es
 | Bot | La carpeta `bot-lol-discord` del PC | `main` | `bot-discord/` |
 | Búnker | La carpeta de Bunker Diario (sin git) | — | `bunker-diario/` |
 
-No edites `nexus-r/`, `bot-discord/` ni `bunker-diario/` directamente aquí: el siguiente sincronizado podría chocar con esos cambios. Lo que sí se edita aquí es el `README.md`, la carpeta `docs/` y el propio script.
+No edites `nexus-r/`, `bot-discord/` ni `bunker-diario/` directamente aquí: el siguiente sincronizado podría chocar con esos cambios. Lo que sí se edita aquí son los dos README (`README.md` en inglés y `README.es.md` en español), la carpeta `docs/` (en español, con su versión inglesa en `docs/en/`) y el propio script. Si cambias un documento, cambia también su versión en el otro idioma.
 
 ## Ponerlo al día
 
@@ -54,6 +56,31 @@ git commit -m "Lo que hayas cambiado"
 ```powershell
 git push
 ```
+
+## Los otros dos repositorios
+
+Los juegos no pasan por este script. Cada uno es un repositorio normal, con su propio GitHub privado, y se sube desde su carpeta:
+
+| Juego | Dónde se trabaja | Repositorio |
+|---|---|---|
+| Dear Conchi: The Last Chance | La carpeta `dear-conchi` del PC | [`dear-conchi`](https://github.com/miki-nakano97/dear-conchi) |
+| Dear Conchi: Hordas | La carpeta `dear-conchi-hordas` del PC | [`dear-conchi-hordas`](https://github.com/miki-nakano97/dear-conchi-hordas) |
+
+Para guardar el trabajo nuevo, desde la carpeta del juego:
+
+```powershell
+git add -A
+```
+
+```powershell
+git commit -m "Lo que hayas cambiado"
+```
+
+```powershell
+git push
+```
+
+Sus `.gitignore` dejan fuera lo que Godot y Unity generan solos y los juegos ya exportados, así que lo que sube es el proyecto, no los ejecutables. GitHub rechaza archivos de más de 100 MB: si algún día un recurso pasa de ahí, hay que dejarlo fuera o usar Git LFS.
 
 ## Si algo va mal
 

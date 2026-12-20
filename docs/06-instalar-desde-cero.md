@@ -1,5 +1,7 @@
 # 6. Instalar desde cero
 
+[English](en/06-install-from-scratch.md) · **Español**
+
 Para un PC con Windows 10 u 11 que no tiene nada. Cada pieza se instala por separado y puedes quedarte solo con la que quieras.
 
 ## Antes de empezar

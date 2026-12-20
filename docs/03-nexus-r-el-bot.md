@@ -1,5 +1,7 @@
 # 3. Nexus-R, el bot de Discord
 
+[English](en/03-nexus-r-the-bot.md) · **Español**
+
 Carpeta: [`bot-discord/`](../bot-discord/). Sus propios documentos: [README](../bot-discord/README.md) (puesta en marcha), [ARQUITECTURA](../bot-discord/docs/ARQUITECTURA.md) (diseño, base de datos, límites de Riot) y [DESPLIEGUE](../bot-discord/docs/DESPLIEGUE.md) (tenerlo encendido, copias, qué hacer si falla).
 
 ## Qué hace

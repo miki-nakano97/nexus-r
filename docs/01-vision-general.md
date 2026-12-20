@@ -1,5 +1,7 @@
 # 1. Visión general
 
+[English](en/01-overview.md) · **Español**
+
 ## La idea en una frase
 
 NEXUS-R es un sitio propio donde queda registrado lo que haces en tu tiempo libre y con tu disciplina, contado como un juego: niveles, insignias, misiones y un resumen del año. Alrededor de esa web viven dos programas más, que ella enseña pero no controla.
@@ -8,7 +10,7 @@ NEXUS-R es un sitio propio donde queda registrado lo que haces en tu tiempo libr
 
 ### NEXUS-R, la web (`nexus-r/`)
 
-Una página que se abre en el navegador de tu propio PC. No hay que subir nada a ningún sitio: el servidor arranca en tu máquina y los datos se quedan en una carpeta de tu disco.
+Una web que vive en tu propio PC y se abre en su propia ventana, como un programa más (`NEXUS-R.exe`). No hay que subir nada a ningún sitio: el servidor arranca en tu máquina y los datos se quedan en una carpeta de tu disco.
 
 Tiene «mundos», cada uno con su sección:
 
@@ -16,8 +18,9 @@ Tiene «mundos», cada uno con su sección:
 - **Ruleta LoL**: sortea campeón, build y equipos para League of Legends, y tiene la pestaña del bot Nexus-R.
 - **Anime**: series, temporadas y episodios, con el catálogo de Kitsu.
 - **Películas**: vistas y por ver, con el catálogo de Wikidata.
-- **Historias**: lo que escribes (PDF, capítulos, personajes, relaciones, cronología).
+- **Historias**: lo que escribes (PDF, capítulos, relaciones, cronología), el álbum con las fichas de su mundo y los momentos, que son vídeos de sus escenas.
 - **Disciplina**: tus días de Bunker Diario, peso, medidas y entrenamiento.
+- **Rutina**: en qué se te va el tiempo delante del PC. Lo apunta un observador que vive dentro del programa y lo resume una IA que corre en tu propio ordenador. Está apagada hasta que la enciendes.
 
 Y secciones que lo cruzan todo: **Archivo** (portada), **Crónica** (historial de logros), **Informe** (resumen del año, nivel, insignias) y **Recap**.
 
@@ -39,7 +42,7 @@ NEXUS-R **solo lee** de los otros dos, por una dirección local de solo lectura 
 
 - **Para una persona en su PC**: es el uso para el que nació y el que está probado a diario.
 - **Para pasárselo a otra persona**: NEXUS-R trae un empaquetador (`npm run empaquetar`) que saca una copia sin ningún dato del dueño, con su instalador. Cada persona guarda lo suyo en su PC.
-- **Para el público**: el bot ya es público. La web tiene escrita una versión para internet con una cuenta por persona, sin desplegar. Qué falta: [Abrir al público](08-abrir-al-publico.md).
+- **Para el público**: el bot ya es público. La web tiene escrita una versión para internet con una cuenta por persona, sin desplegar, y desde el 14/12/2026 su autor ha decidido que se queda privada. Qué faltaría: [Abrir al público](08-abrir-al-publico.md).
 
 ## Principios que se repiten en los tres
 
@@ -48,6 +51,7 @@ NEXUS-R **solo lee** de los otros dos, por una dirección local de solo lectura 
 3. **Las claves, fuera del código.** Van en archivos locales que git ignora.
 4. **Copias antes de cambiar nada.** La web y el bot hacen copias automáticas y una extra antes de cada cambio de esquema.
 5. **Si una pieza de fuera falla, lo demás sigue.** Una imagen que no carga, Steam que limita, el bot apagado: se avisa y se continúa.
+6. **Lo más privado no sale del PC.** La Rutina nunca registra teclas, la IA que lee sus capturas es local y sus datos no se ven ni desde el móvil.
 
 ## Lo que deliberadamente no hay
 

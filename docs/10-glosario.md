@@ -1,5 +1,7 @@
 # 10. Glosario
 
+[English](en/10-glossary.md) · **Español**
+
 Las palabras que aparecen en la documentación, en llano.
 
 ## De la web
@@ -11,7 +13,13 @@ Las palabras que aparecen en la documentación, en llano.
 | **Archivo** | La portada de NEXUS-R, y también el conjunto de todas tus fichas |
 | **Crónica** | El historial de logros de Steam con su fecha real y su rareza |
 | **La Forja** | La parte de Historias para escribir: capítulos, personajes, relaciones, cronología |
+| **Álbum** | En Historias, las fichas del mundo de una historia repartidas en nueve secciones: personajes, aliados, antagonistas, criaturas, objetos, escenarios… |
+| **Momentos** | En Historias, los vídeos de escenas de una historia, cada uno colocado en su capítulo |
+| **Rutina** | La sección que enseña en qué se te va el tiempo delante del PC, con lo que apunta el observador |
+| **Observador** | La parte de `NEXUS-R.exe` que apunta qué ventana tienes delante y hace capturas, que lee una IA local. Nunca registra teclas y nada sale del PC |
 | **Nivel NEXUS** | Tu nivel, calculado con la experiencia que dan horas, logros, episodios, palabras, días de búnker… |
+| **Programa** | `NEXUS-R.exe`: la ventana propia en la que se abre la web, sin navegador. Se queda en la bandeja y, con la tarea «siempre encendido» instalada, arranca con Windows |
+| **Bloqueo «solo el programa»** | Con él, en el PC solo la ventana de NEXUS-R puede abrir la web; un navegador recibe un aviso |
 | **Lanzador** | El script que abre NEXUS-R y repara lo que encuentre roto antes de arrancar |
 | **Portero** | La pieza del servidor que decide qué peticiones de fuera del PC pasan (solo móviles emparejados por Tailscale) |
 | **Emparejar** | Autorizar un móvil con un código de un solo uso, enseñado como QR |
@@ -44,7 +52,10 @@ Las palabras que aparecen en la documentación, en llano.
 | Término | Qué es |
 |---|---|
 | **Loopback / 127.0.0.1** | La dirección con la que un PC habla consigo mismo. Lo que escucha ahí no se ve desde otra máquina |
-| **Puerto** | El «número de puerta» de un programa dentro del PC: 5173 la web, 47913 el búnker, 47914 el bot |
+| **Puerto** | El «número de puerta» de un programa dentro del PC: 5173 la web, 47913 el búnker, 47914 el bot, 47915 el observador |
+| **WebView2** | El motor de Edge que Windows ya trae. Con él la ventana de NEXUS-R enseña la web sin abrir un navegador |
+| **Ollama** | Un programa que ejecuta modelos de IA en tu propio PC. Lo usa la Rutina para leer las capturas sin enviarlas a ningún sitio |
+| **DPAPI** | El cifrado de Windows atado a tu usuario. Lo que se guarda con él solo lo abre ese usuario en ese PC |
 | **API** | La forma ordenada que tiene un programa de dar datos a otro |
 | **Worker (Cloudflare)** | Un programa pequeño que Cloudflare ejecuta en sus servidores. La web está hecha para poder ser uno |
 | **D1 / R2** | La base de datos y el almacén de archivos de Cloudflare. En local son carpetas de tu disco |

@@ -1,5 +1,7 @@
 # 4. Bunker Diario
 
+[English](en/04-bunker-diario.md) · **Español**
+
 Carpeta: [`bunker-diario/`](../bunker-diario/). Son tres archivos: `BunkerDiario.cs` (todo el programa, unas 6000 líneas), `instalar.bat` y `desinstalar.bat`.
 
 ## Qué hace
