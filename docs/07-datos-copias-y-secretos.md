@@ -45,6 +45,7 @@ Nada de eso es una clave ni da acceso a nada. Con el repositorio **privado** no 
 - **A mano:** `npm run copia`, o «Hacer una copia ahora» en *Tus datos*.
 - **Restaurar:** `scripts\restaurar-copia.ps1`. Lista las copias, pide confirmación, aparta lo actual (no lo borra) y pone la elegida.
 - **Los vídeos de Momentos** (Historias) van en estas copias, porque copian la carpeta de datos entera. No van en la «copia completa» en un solo archivo que se descarga desde *Tus datos*: esa los deja fuera y los enumera.
+- **La «copia completa» en un solo archivo** lleva las fichas de todos los mundos, los favoritos y colecciones de juegos, el anime, el historial de juego, lo escrito en La Forja y los archivos que usan (portadas, PDF, imágenes). No lleva la clave de Steam, los vídeos de Momentos ni tu nombre de perfil, y todavía no se puede restaurar desde la web: es para guardar una copia legible fuera del PC.
 - **Lo que apunta la Rutina no entra en ninguna copia.** Va cifrado con una clave atada a tu usuario de Windows, así que una copia no serviría en otro PC ni con otro usuario.
 
 La portada avisa si la última copia falló o tiene más de 3 días.

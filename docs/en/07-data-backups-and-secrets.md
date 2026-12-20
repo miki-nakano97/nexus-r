@@ -45,6 +45,7 @@ None of that is a key or gives access to anything. With the repository **private
 - **By hand:** `npm run copia`, or «Hacer una copia ahora» ("Make a backup now") in *Your data*.
 - **Restore:** `scripts\restaurar-copia.ps1`. It lists the backups, asks for confirmation, sets aside what is current (it does not delete it) and puts the chosen one in place.
 - **The Moments videos** (Stories) are in these backups, because they copy the entire data folder. They are not in the single-file "full backup" that is downloaded from *Your data*: that one leaves them out and lists them.
+- **The single-file "full backup"** carries the entries of every world, the favourite games and game collections, the anime, the play history, what was written in The Forge and the files they use (covers, PDFs, images). It does not carry the Steam key, the Moments videos or your profile name, and it cannot yet be restored from the web app: it is for keeping a readable copy off the PC.
 - **What Routine records is not in any backup.** It is encrypted with a key tied to your Windows user, so a backup would be of no use on another PC or with another user.
 
 The home page (Archive, «Archivo») warns you if the last backup failed or is more than 3 days old.
